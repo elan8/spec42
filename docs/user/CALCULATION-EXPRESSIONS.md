@@ -16,6 +16,27 @@ Use [model-export](CLI-REFERENCE.md#model-export) to read each candidate's resul
 an input attribute has no value binding, the export can name it by its authored path,
 such as `supply.mass`.
 
+## Quantities and units
+
+The unit in square brackets is a reference. Spec42 resolves it through imports and scopes like
+any other name, and calculates with the unit it resolves to, not with its text:
+
+- Different names for the same unit, such as `[SI::kg]` and `[SI::kilogram]`, are the same unit
+  in arithmetic and comparisons.
+- A unit must be visible. `30 [A]` without importing `SI` reports `unresolved_reference`. Use
+  `[SI::A]` or import the unit.
+- A local name hides a unit of the same name. With `part def kg;` in scope, `3 [kg]` reports
+  `unknown_unit_symbol`, because that `kg` is not a measurement reference.
+- Operators check dimensions. With a speed `v_inf`, a force `mu_Moon` and a length
+  `r_periapsis`, the expression `v_inf^2 + 2*mu_Moon/r_periapsis` reports
+  `incompatible_quantity_dimensions`, because it adds L^2·T^-2 to M·T^-2. An operand whose type
+  is unknown is not reported.
+- A measured value bound to a scalar feature, such as `attribute mixed : Real = 2 [SI::kg];`,
+  reports `attribute_value_type_mismatch`.
+
+Spec42 does not convert between units or apply temperature offsets. See
+[Quantity diagnostics](VALIDATION.md#quantity-diagnostics) for Celsius temperatures.
+
 ## Collection callbacks
 
 A collection body has its own scope for parameters, local members and the result expression:

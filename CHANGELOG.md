@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0]
+
+- **Quantities and units.** Units are evaluated by the unit they resolve to, so aliases
+  such as `[SI::kg]` and `[SI::kilogram]` are the same unit in arithmetic and comparisons,
+  and a local name that hides a unit is no longer taken for it. Operators that combine
+  incompatible quantity dimensions are reported, and so is a measured quantity bound to a
+  scalar feature. The standard Celsius unit is accepted on Celsius temperature values, and
+  volts no longer raise a false dimension warning on electric potential differences.
+- **Modeling.** Part and constraint usages in state bodies resolve and are validated.
+  Attribute values are accepted as flow and message payloads. State definitions no longer
+  report a missing initial transition, which SysML v2 leaves optional.
+- **Diagnostics.** A failed required constraint names its enclosing requirement, and the
+  constraint when it has a name.
+- **Doc42 in the editor.** The ModelApps sidebar section installs Doc42, finds the document
+  views in the workspace, builds one or all of them, and previews the PDFs with continuous
+  scrolling, Fit Page and zoom. It checks and saves the workstation's Elan8 API token, shows
+  whether Doc42 access is verified, and links to the Elan8 plans.
+- **Conformance.** The nightly job reports diagnostics on the pinned OMG SysML v2 corpus per
+  corpus and code, and fails on any change from the committed baseline.
+
 ## [0.63.0]
 
 - **Upgrade notes.** Diagram products now use schema 13. Update consumers that read
