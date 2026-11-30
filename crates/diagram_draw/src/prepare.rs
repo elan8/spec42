@@ -3121,6 +3121,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         }
     }
     let selected_name = selected.get("name")?.as_str()?;
+    let rendering_kind = field(field(input, "rendering"), "kind").as_str();
+    if rendering_kind == Some("textual-notation") {
+        return Some(input.get("textualNotation").and_then(Value::as_str)
+            .ok_or_else(|| "the projected textual notation is missing".to_owned())
+            .map(|text| json!({
+                "title": selected_name, "view": "textual-notation", "nodes": [], "edges": [],
+                "meta": { "text": text, "projectionLimitations": field(field(input, "completeness"), "reasons") },
+            })));
+    }
     let projection_nodes = projection.get("nodes")?.as_array()?;
     let projection_edges = projection.get("edges")?.as_array()?;
     let navigation: NavigationFn<'_> = Box::new(move |index: &Value| {
@@ -3484,9 +3493,11 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         attributes.insert("typedCompartments".into(), Value::Array(compartments));
         nodes[owner_index]["attributes"] = Value::Object(attributes);
     }
+    let tree = rendering_kind == Some("tree-diagram");
     let edges: Vec<Value> = projection_edges
         .iter()
         .enumerate()
+        .filter(|(_, edge)| !tree || matches!(field(edge, "kind").as_str(), Some("containment" | "noncomposite-membership")))
         .map(|(index, edge)| {
             let origin = field(edge, "origin").as_u64().map(|i| format!("n:{i}"));
             json!({
@@ -3494,7 +3505,7 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                 "source": format!("n:{}", as_string(field(edge, "source"), "")),
                 "target": format!("n:{}", as_string(field(edge, "target"), "")),
                 "label": "",
-                "edgeKind": normalize_edge_kind(&as_string(field(edge, "kind"), "relationship")),
+                "edgeKind": if tree { "decomposition".to_owned() } else { normalize_edge_kind(&as_string(field(edge, "kind"), "relationship")) },
                 "attributes": {
                     "typedProjection": true,
                     "originNodeId": origin,
@@ -3539,6 +3550,12 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     });
     if let Some(sequence_diagram) = sequence_diagram {
         meta["sequenceDiagram"] = sequence_diagram;
+    }
+    if tree {
+        meta["treeDiagram"] = json!(true);
+        for node in &mut nodes {
+            node["attributes"]["typedCompartments"] = json!([]);
+        }
     }
     let mut prepared = json!({
         "title": selected_name,

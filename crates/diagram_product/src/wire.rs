@@ -20,6 +20,9 @@ pub struct DiagramProduct {
     #[serde(default)]
     #[ts(optional)]
     pub element_table: Option<ElementTable>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub textual_notation: Option<String>,
     pub completeness: Completeness,
     pub projection: Projection,
 }

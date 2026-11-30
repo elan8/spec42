@@ -315,6 +315,52 @@ pub fn render_grid_view_svg(
     render_svg_document(theme, width, height, &prepared.title, bounds, None, root)
 }
 
+pub fn render_textual_notation_svg(
+    prepared: &PreparedView,
+    theme: &Theme,
+    width: f64,
+    height: f64,
+) -> String {
+    let source = prepared
+        .meta
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let mut text = svg::Element::new("text")
+        .attr("class", "textual-notation-source")
+        .attr("xml:space", "preserve")
+        .style("white-space", "pre")
+        .style("font-family", "monospace")
+        .style("font-size", "14px")
+        .style("fill", theme.text_primary);
+    let mut line_count = 0;
+    let mut longest_line = 0;
+    for (index, line) in source.lines().enumerate() {
+        line_count += 1;
+        longest_line = longest_line.max(line.chars().count());
+        text = text.child(
+            svg::Element::new("tspan")
+                .attr_f("x", 28.0)
+                .attr_f("y", 32.0 + index as f64 * 20.0)
+                .text(line),
+        );
+    }
+    render_svg_document(
+        theme,
+        width,
+        height,
+        &prepared.title,
+        (
+            0.0,
+            0.0,
+            (longest_line as f64 * 9.0 + 56.0).max(240.0),
+            line_count as f64 * 20.0 + 56.0,
+        ),
+        None,
+        svg::Element::new("g").attr("class", "viz-root").child(text),
+    )
+}
+
 /// Port of `renderGeometryView` in `views/standard-views-render.ts`.
 pub fn render_geometry_view_svg(
     prepared: &PreparedView,

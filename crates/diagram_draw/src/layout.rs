@@ -22,7 +22,9 @@ const IBD_PORT_LABEL_HEIGHT: f64 = 10.0;
 pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::LayoutError> {
     let view = as_string(field(prepared, "view"), "general-view");
     match view.as_str() {
-        "sequence-view" | "browser-view" | "grid-view" | "geometry-view" => Ok(prepared.clone()),
+        "sequence-view" | "browser-view" | "grid-view" | "geometry-view" | "textual-notation" => {
+            Ok(prepared.clone())
+        }
         "action-flow-view" | "state-transition-view" => {
             let direction = as_string(field(field(prepared, "meta"), "layoutDirection"), "");
             let horizontal = direction.eq_ignore_ascii_case("horizontal");
@@ -435,8 +437,7 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     } else {
         None
     };
-    Some(GeneralElkGraphBuild {
-        graph: json!({
+    let mut graph = json!({
             "id": "root",
             "layoutOptions": build_elk_layout_options(
                 ElkViewKind::General,
@@ -444,7 +445,12 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
             ),
             "children": children,
             "edges": edges,
-        }),
+    });
+    if field(field(prepared, "meta"), "treeDiagram") == &Value::Bool(true) {
+        graph["layoutOptions"]["elk.direction"] = json!("DOWN");
+    }
+    Some(GeneralElkGraphBuild {
+        graph,
         diagram_nodes,
         diagram_edges,
     })

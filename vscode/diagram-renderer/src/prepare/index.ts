@@ -148,6 +148,13 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
     case "ambiguous":
       throw new Error("The view rendering is ambiguous.");
   }
+  if (input.rendering?.status === "supported" && input.rendering.kind === "textual-notation") {
+    if (input.textualNotation === undefined) throw new Error("The projected textual notation is missing.");
+    return {
+      title: selected.name, view: "textual-notation", nodes: [], edges: [],
+      meta: { text: input.textualNotation },
+    };
+  }
   const navigation = (index: unknown) => {
     const source = typeof index === "number" ? sources[index] : undefined;
     const document = source ? documents[source.document] : undefined;
@@ -307,6 +314,7 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       },
     };
   });
+  const tree = input.rendering?.status === "supported" && input.rendering.kind === "tree-diagram";
   const sequenceDiagram = projection.kind === "sequence-view"
     ? sequenceDiagramFromScene(selected.name, nodes, projection.scene)
     : undefined;
@@ -343,11 +351,14 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
     title: selected.name,
     view: selected.kind,
     nodes,
-    edges,
+    edges: tree ? edges.filter((_, index) =>
+      ["containment", "noncomposite-membership"].includes(projection.edges[index].kind),
+    ).map(edge => ({ ...edge, edgeKind: "decomposition" })) : edges,
     meta: {
       selectedDiagramReference: references[selected.reference],
       exposedRoots: projection.exposedRoots.map((index) => `n:${index}`),
       viewMetadata: projection.metadata,
+      ...(tree ? { treeDiagram: true } : {}),
       ...(sequenceDiagram ? { sequenceDiagram } : {}),
       ...gridFields,
     },

@@ -1665,6 +1665,7 @@ pub struct DiagramViewProjection {
     pub scene: DiagramScene,
     pub rendering: Option<DiagramRendering>,
     pub element_table: Option<DiagramElementTable>,
+    pub textual_notation: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1883,7 +1884,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x041f18d674096c4b,
+            SCHEMA_FINGERPRINT, 0x007b1a718a27ea47,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1891,7 +1892,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x547110d662212685,
+            COMPATIBILITY_TOKEN, 0x13a3a380a4fcfad6,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

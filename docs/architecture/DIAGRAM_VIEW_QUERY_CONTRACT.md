@@ -148,6 +148,13 @@ selects cells of that relationship family. Target rows transpose the matrix whil
 the original direction and identity of each edge. Grid views with default rendering still
 use their existing layout.
 
+General views support `asTreeDiagram`. Their ownership edges feed a top-down decomposition
+layout while the complete semantic graph remains in the projection. For `asTextualNotation`,
+the projection selects the authored source ranges of exposed roots and excludes owned
+declarations rejected by the view's filters. The product formats those excerpts from the
+same immutable source revision resolved by the model. The `textualNotation` field carries
+the result for rendering and export.
+
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
 and public semantic references are interned once. All integer references are zero-based foreign

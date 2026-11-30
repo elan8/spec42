@@ -1594,6 +1594,11 @@ impl GeneratorModelView {
                 .element_table
                 .map(|table| self.diagram_element_table(table))
                 .transpose()?,
+            textual_notation: projection
+                .textual_fragments
+                .as_deref()
+                .map(|fragments| self.diagram_textual_notation(fragments))
+                .transpose()?,
         })
     }
 
@@ -2037,6 +2042,48 @@ impl GeneratorModelView {
             })?,
             source_domain: diagram_source_domain(registered.source),
         })
+    }
+
+    fn diagram_textual_notation(
+        &self,
+        fragments: &[sysml_query::resolved_slice::DiagramTextualFragment],
+    ) -> Result<String, ModelQueryError> {
+        use language_service::formatting::{format_document_text, FormatOptions};
+        use language_service::text::position_to_byte_offset;
+        let invalid =
+            || ModelQueryError::Unresolved("diagram source range is unavailable".to_owned());
+        let mut excerpts = Vec::new();
+        for fragment in fragments {
+            let source = self
+                .model
+                .source_text(fragment.source.document)
+                .ok_or_else(invalid)?;
+            let offset = |position: sysml_query::resolved_slice::TextPosition| {
+                position_to_byte_offset(source, position.line, position.character)
+                    .ok_or_else(invalid)
+            };
+            let mut cursor = offset(fragment.source.range.start)?;
+            let end = offset(fragment.source.range.end)?;
+            let mut excerpt = String::new();
+            for range in &fragment.excluded {
+                let excluded_start = offset(range.start)?;
+                if cursor < excluded_start {
+                    excerpt.push_str(source.get(cursor..excluded_start).ok_or_else(invalid)?);
+                }
+                cursor = cursor.max(offset(range.end)?);
+            }
+            excerpt.push_str(source.get(cursor..end).ok_or_else(invalid)?);
+            excerpts.push(excerpt.trim().to_owned());
+        }
+        Ok(format_document_text(
+            &excerpts.join("\n\n"),
+            FormatOptions {
+                tab_size: 4,
+                insert_spaces: true,
+            },
+        )
+        .trim_end()
+        .to_owned())
     }
 
     fn diagram_element_table(

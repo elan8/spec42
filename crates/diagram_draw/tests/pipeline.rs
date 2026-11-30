@@ -197,6 +197,34 @@ fn relationship_matrix_transposes_cells_without_reversing_edges() {
 }
 
 #[test]
+fn tree_and_textual_rendering_use_the_selected_view_content() {
+    let tree = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_tree.md"
+    ));
+    assert_eq!(tree["projection"]["kind"], "general-view");
+    let prepared = draw_input_from_payload(&tree).expect("tree lays out");
+    assert_eq!(prepared["meta"]["treeDiagram"], true);
+    let edges = prepared["edges"].as_array().unwrap();
+    assert_eq!(edges.len(), 3);
+    assert!(edges.iter().all(|edge| edge["edgeKind"] == "decomposition"));
+    let svg = render_svg_from_payload(&tree, 800.0, 600.0).expect("tree draws");
+    for label in ["Assembly", "chassis", "controller", "board"] {
+        assert!(svg.contains(label));
+    }
+
+    let textual = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_textual.md"
+    ));
+    assert_eq!(textual["projection"]["kind"], "general-view");
+    let notation = textual["textualNotation"].as_str().unwrap();
+    assert_eq!(notation, "part def Assembly {\n    part nested;\n\n}");
+    let svg = render_svg_from_payload(&textual, 800.0, 600.0).expect("notation draws");
+    assert!(svg.contains("textual-notation-source"));
+    assert!(svg.contains("    part nested;"));
+    assert!(!svg.contains("temperature"));
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

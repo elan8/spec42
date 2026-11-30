@@ -28,45 +28,46 @@ pub use sysml_resolution::{
     DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
     DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTraceabilityKind,
-    DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewKind, DiagramViewProjection,
-    DocumentId, DocumentToken, Documentation, EffectiveType, EffectiveTypeEntry,
-    EffectiveTypeOrigin, EffectiveTyping, ElementDerivedDocumentationCollection, ElementDetails,
-    ElementDetailsAt, ElementEvaluation, ElementInspection, ElementInspectionAt, ElementKind,
-    ElementModifier, ElementRelationship, ElementSearch, ElementSource, EvaluatedScalar,
-    EvaluationFailure, EvaluationState, ExpectedMeasurement, ExpressionNode, ExpressionNodeKind,
-    ExpressionOperator, ExpressionOutcome, ExpressionResultTyping,
-    FeatureDerivedRelationshipCollection, FeatureDirection, ImplicitRedefinitionRepair,
-    ImportCandidate, ImportChoice, ImportPlan, ImportRemainder, ImportRemainderReason,
-    InheritedFeature, LibraryElementInclusion, LibrarySpecializationAnchorBranch, MembershipFacts,
-    MembershipId, MembershipKind, MembershipRelationship, MembershipRole, MetadataAnnotationForm,
-    MetadataAnnotationValue, MultiplicityBound, MultiplicityFacts,
-    NamespaceDerivedElementCollection, NamespaceImportDerivedElement, NavigationTarget,
-    OccurrenceRole, PortionKind, ProjectedContextualEvaluation, ProjectedElement,
-    ProjectedExposure, ProjectedMultiplicity, ProjectionEnvelope, ProjectionPhase,
-    ProjectionTruncation, PublicationCompleteness, PublicationIdentity, PublicationModelDigest,
-    PublicationObstacle, PublishedActionBody, PublishedActionBranch, PublishedActionStep,
-    PublishedConnectionGraph, PublishedConnector, PublishedConnectorEnd, PublishedDiagnostics,
-    PublishedEffect, PublishedElement, PublishedExpression, PublishedGuard,
-    PublishedMetadataAnnotation, PublishedModelProjection, PublishedState, PublishedStateMachine,
-    PublishedTransition, PublishedTrigger, QualificationCandidate, QualifiedElementReference,
-    QualifiedReferenceOutcome, QualifiedReferenceTarget, QueryAnswer, QueryOutcome,
-    RedefinitionCheckKind, RedefinitionCheckOutcome, RedefinitionCheckPrerequisite, ReferenceAt,
-    ReferenceRepair, ReferenceRepairOutcome, ReferencedDetails, RelatedLocation,
-    RelationshipFamily, RelationshipOutcome, RelationshipProvenance, RelationshipTarget,
-    RenameOutcome, RepairNamespace, RepairSlot, RequirementConstraintKind,
-    RequirementDerivedFactCollection, RequirementDerivedFactKind, RequirementDerivedFactOutcome,
-    RequirementDerivedFactPrerequisite, RequirementUsageTyping, RequirementVerification,
-    ResolvedUnit, SatisfyEndpoint, SatisfyPolarity, SatisfyRelationship, SourceLocation,
-    SpecializationCheckKind, SpecializationCheckOutcome, SpecializationCheckPrerequisite,
-    SpecializationScope, StateSubactionKind, SubsettingConformance, SymbolEntry, SymbolId,
-    SymbolToken, TextId, TextPosition, TextRange, TriggerKind, TypeDerivedElementCollection,
-    TypeDerivedFactCollection, TypeDerivedFactKind, TypeDerivedFactOutcome,
-    TypeDerivedFactPrerequisite, TypeDerivedFactValue, TypeDerivedRelationshipCollection,
-    TypeFeaturingCheckKind, TypeFeaturingCheckOutcome, TypeFeaturingCheckPrerequisite,
-    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, ValueKind,
-    VerificationOutcome, VerificationRequirement, ViewExposedElements, ViewExposureObstacle,
-    Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
+    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
+    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewKind,
+    DiagramViewProjection, DocumentId, DocumentToken, Documentation, EffectiveType,
+    EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
+    ElementDerivedDocumentationCollection, ElementDetails, ElementDetailsAt, ElementEvaluation,
+    ElementInspection, ElementInspectionAt, ElementKind, ElementModifier, ElementRelationship,
+    ElementSearch, ElementSource, EvaluatedScalar, EvaluationFailure, EvaluationState,
+    ExpectedMeasurement, ExpressionNode, ExpressionNodeKind, ExpressionOperator, ExpressionOutcome,
+    ExpressionResultTyping, FeatureDerivedRelationshipCollection, FeatureDirection,
+    ImplicitRedefinitionRepair, ImportCandidate, ImportChoice, ImportPlan, ImportRemainder,
+    ImportRemainderReason, InheritedFeature, LibraryElementInclusion,
+    LibrarySpecializationAnchorBranch, MembershipFacts, MembershipId, MembershipKind,
+    MembershipRelationship, MembershipRole, MetadataAnnotationForm, MetadataAnnotationValue,
+    MultiplicityBound, MultiplicityFacts, NamespaceDerivedElementCollection,
+    NamespaceImportDerivedElement, NavigationTarget, OccurrenceRole, PortionKind,
+    ProjectedContextualEvaluation, ProjectedElement, ProjectedExposure, ProjectedMultiplicity,
+    ProjectionEnvelope, ProjectionPhase, ProjectionTruncation, PublicationCompleteness,
+    PublicationIdentity, PublicationModelDigest, PublicationObstacle, PublishedActionBody,
+    PublishedActionBranch, PublishedActionStep, PublishedConnectionGraph, PublishedConnector,
+    PublishedConnectorEnd, PublishedDiagnostics, PublishedEffect, PublishedElement,
+    PublishedExpression, PublishedGuard, PublishedMetadataAnnotation, PublishedModelProjection,
+    PublishedState, PublishedStateMachine, PublishedTransition, PublishedTrigger,
+    QualificationCandidate, QualifiedElementReference, QualifiedReferenceOutcome,
+    QualifiedReferenceTarget, QueryAnswer, QueryOutcome, RedefinitionCheckKind,
+    RedefinitionCheckOutcome, RedefinitionCheckPrerequisite, ReferenceAt, ReferenceRepair,
+    ReferenceRepairOutcome, ReferencedDetails, RelatedLocation, RelationshipFamily,
+    RelationshipOutcome, RelationshipProvenance, RelationshipTarget, RenameOutcome,
+    RepairNamespace, RepairSlot, RequirementConstraintKind, RequirementDerivedFactCollection,
+    RequirementDerivedFactKind, RequirementDerivedFactOutcome, RequirementDerivedFactPrerequisite,
+    RequirementUsageTyping, RequirementVerification, ResolvedUnit, SatisfyEndpoint,
+    SatisfyPolarity, SatisfyRelationship, SourceLocation, SpecializationCheckKind,
+    SpecializationCheckOutcome, SpecializationCheckPrerequisite, SpecializationScope,
+    StateSubactionKind, SubsettingConformance, SymbolEntry, SymbolId, SymbolToken, TextId,
+    TextPosition, TextRange, TriggerKind, TypeDerivedElementCollection, TypeDerivedFactCollection,
+    TypeDerivedFactKind, TypeDerivedFactOutcome, TypeDerivedFactPrerequisite, TypeDerivedFactValue,
+    TypeDerivedRelationshipCollection, TypeFeaturingCheckKind, TypeFeaturingCheckOutcome,
+    TypeFeaturingCheckPrerequisite, TypeReference, UnitResolution, UnsupportedConstruct,
+    UnsupportedConstructId, ValueKind, VerificationOutcome, VerificationRequirement,
+    ViewExposedElements, ViewExposureObstacle, Visibility, VisibilityProvenance, VisibleMemberRef,
+    VisibleMembers,
 };
 
 pub use sysml_resolution::source::RootDigest;
@@ -85,11 +86,29 @@ pub use sysml_resolution::{EffectiveIdentification, EffectiveName, EffectiveName
 #[derive(Debug)]
 pub struct PublishedModel {
     inner: sysml_resolution::PublishedResolution,
+    source_texts: std::collections::BTreeMap<Box<str>, std::sync::Arc<str>>,
 }
 
 impl PublishedModel {
-    pub(crate) fn from_resolution(inner: sysml_resolution::PublishedResolution) -> Self {
-        Self { inner }
+    pub(crate) fn from_resolution(
+        inner: sysml_resolution::PublishedResolution,
+        documents: &[crate::source::SourceDocument],
+    ) -> Self {
+        let source_texts = documents
+            .iter()
+            .map(|document| (document.uri().as_str().into(), document.content_arc()))
+            .collect();
+        Self {
+            inner,
+            source_texts,
+        }
+    }
+
+    /// The immutable source revision this publication resolved, for source-fidelity presentation.
+    pub fn source_text(&self, document: DocumentId) -> Option<&str> {
+        self.source_texts
+            .get(self.document_identity(document)?)
+            .map(AsRef::as_ref)
     }
 }
 

@@ -352,6 +352,10 @@ export function parseDiagramProduct(text: string): DiagramProduct {
       !Array.isArray(references) || !references.every((reference) => isProductReference(reference, documents.length, sources.length, references.length)) ||
       !isRendering(product.rendering, references.length) ||
       !isElementTable(product.elementTable, product.rendering, references.length, sources.length) ||
+      ((product.rendering as Record<string, unknown> | undefined)?.status === "supported" &&
+        (product.rendering as Record<string, unknown>).kind === "textual-notation"
+          ? typeof product.textualNotation !== "string"
+          : product.textualNotation !== undefined) ||
       !view || !DIAGRAM_VIEWS.some((candidate) => candidate.id === view.kind) ||
       !indexIn(view.reference, references.length) || !indexIn(view.source, sources.length) || typeof view.name !== "string" ||
       !completeness || !["complete", "incomplete"].includes(String(completeness.status)) || !Array.isArray(completeness.reasons) ||

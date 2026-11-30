@@ -27,7 +27,7 @@ type NodeIndex = usize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DiagramProduct {
+struct DiagramProduct<'a> {
     schema_version: u32,
     model_digest: String,
     documents: Vec<DocumentRecord>,
@@ -38,6 +38,8 @@ struct DiagramProduct {
     rendering: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     element_table: Option<wire::ElementTable>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    textual_notation: Option<&'a str>,
     completeness: Completeness,
     projection: Value,
 }
@@ -155,6 +157,7 @@ fn product_json(
         selected_view,
         rendering,
         element_table,
+        textual_notation: projection.textual_notation.as_deref(),
         completeness: Completeness {
             status: if reasons.is_empty() {
                 "complete"
@@ -1392,6 +1395,7 @@ mod tests {
             scene: model::DiagramScene::General,
             rendering: None,
             element_table: None,
+            textual_notation: None,
         }
     }
 

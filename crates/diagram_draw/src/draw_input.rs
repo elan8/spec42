@@ -87,11 +87,19 @@ pub fn render_svg_from_json_with_theme(
     // unsupported input must keep its error rather than becoming an apparently valid view.
     let rendered = render_validated_svg(input, theme, width, height)?;
     let prepared = input.get("prepared").unwrap_or(input);
-    if prepared
-        .get("nodes")
-        .and_then(Value::as_array)
-        .is_some_and(Vec::is_empty)
-    {
+    let empty = if view_of(input) == "textual-notation" {
+        prepared
+            .get("meta")
+            .and_then(|meta| meta.get("text"))
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    } else {
+        prepared
+            .get("nodes")
+            .and_then(Value::as_array)
+            .is_some_and(Vec::is_empty)
+    };
+    if empty {
         let title = prepared.get("title").and_then(Value::as_str).unwrap_or("");
         let empty_state = crate::svg::Element::new("g")
             .attr("class", "viz-empty-state")
@@ -180,6 +188,12 @@ fn render_validated_svg(
         "grid-view" => {
             let prepared: PreparedView = decode(input, "grid-view draw input")?;
             Ok(render_grid_view_svg(&prepared, theme, width, height))
+        }
+        "textual-notation" => {
+            let prepared: PreparedView = decode(input, "textual notation draw input")?;
+            Ok(crate::render_textual_notation_svg(
+                &prepared, theme, width, height,
+            ))
         }
         "geometry-view" => {
             let prepared: PreparedView = decode(input, "geometry-view draw input")?;

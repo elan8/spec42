@@ -33,6 +33,7 @@ impl Published for PublishedModel {
 #[derive(Debug)]
 pub struct PreparedPublication {
     inner: sysml_resolution::publication::PreparedPublication,
+    documents: Vec<SourceDocument>,
 }
 
 impl PreparedPublication {
@@ -138,7 +139,7 @@ impl PublicationService {
                 standard_library_availability,
                 reported_documents,
             )
-            .map(|inner| Arc::new(PublishedModel::from_resolution(inner)))
+            .map(|inner| Arc::new(PublishedModel::from_resolution(inner, documents)))
     }
 
     /// Publishes through this process's authority and returns measurements captured by the phase
@@ -169,7 +170,7 @@ impl PublicationService {
             )
             .map(|(inner, measurements)| {
                 (
-                    Arc::new(PublishedModel::from_resolution(inner)),
+                    Arc::new(PublishedModel::from_resolution(inner, documents)),
                     measurements,
                 )
             })
@@ -204,7 +205,7 @@ impl PublicationService {
             )
             .map(|(inner, measurements)| {
                 (
-                    Arc::new(PublishedModel::from_resolution(inner)),
+                    Arc::new(PublishedModel::from_resolution(inner, documents)),
                     measurements,
                 )
             })
@@ -235,7 +236,10 @@ impl PublicationService {
                 standard_library_availability,
                 reported_documents,
             )
-            .map(|inner| PreparedPublication { inner })
+            .map(|inner| PreparedPublication {
+                inner,
+                documents: documents.to_vec(),
+            })
     }
 
     pub fn prepare_cancellable(
@@ -247,7 +251,10 @@ impl PublicationService {
     ) -> Result<PreparedPublication, PublicationBuildFailure> {
         self.inner
             .prepare_cancellable(documents, availability, reported, cancellation)
-            .map(|inner| PreparedPublication { inner })
+            .map(|inner| PreparedPublication {
+                inner,
+                documents: documents.to_vec(),
+            })
     }
 
     /// Performs the expensive construction. Call it off the host's executor; it parses any
@@ -260,7 +267,10 @@ impl PublicationService {
             .build_measured()
         {
             Ok((inner, measurements)) => (
-                Ok(Arc::new(PublishedModel::from_resolution(inner))),
+                Ok(Arc::new(PublishedModel::from_resolution(
+                    inner,
+                    &build.prepared.documents,
+                ))),
                 Some(measurements),
             ),
             Err(error) => (Err(error), None),

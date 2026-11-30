@@ -468,6 +468,7 @@ pub struct DiagramViewProjection {
     pub view: DiagramViewCatalogEntry,
     pub rendering: Option<DiagramRendering>,
     pub element_table: Option<DiagramElementTable>,
+    pub textual_fragments: Option<Box<[DiagramTextualFragment]>>,
     pub exposed_roots: Box<[SymbolId]>,
     pub elements: Box<[DiagramElement]>,
     pub relationships: Box<[DiagramRelationship]>,
@@ -546,6 +547,13 @@ pub struct DiagramTableRow {
     pub source: SourceLocation,
     /// One cell per column, in column order. An empty cell has no value.
     pub cells: Box<[Option<Box<str>>]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramTextualFragment {
+    pub source: SourceLocation,
+    /// Owned declarations excluded by the view's active filters.
+    pub excluded: Box<[crate::TextRange]>,
 }
 
 /// Connectors whose ports belong to one family of related port definitions.
@@ -734,6 +742,13 @@ impl PublishedResolution {
             .map(|_| DiagramIncompleteReason::NonConverged)
             .collect::<BTreeSet<_>>();
         let rendering = self.diagram_rendering(view, view_entry.kind);
+        let textual = matches!(
+            rendering,
+            Some(DiagramRendering::Supported {
+                kind: DiagramRenderingKind::TextualNotation,
+                ..
+            })
+        );
         match rendering.as_ref() {
             Some(DiagramRendering::Unsupported { .. }) => {
                 reasons.insert(DiagramIncompleteReason::ViewRenderingUnsupported);
@@ -1832,6 +1847,7 @@ impl PublishedResolution {
         if view_entry.kind == DiagramViewKind::Geometry
             && !elements.is_empty()
             && element_table.is_none()
+            && !textual
         {
             reasons.insert(DiagramIncompleteReason::GeometryFactsUnavailable);
         }
@@ -1840,11 +1856,61 @@ impl PublishedResolution {
         } else {
             Box::default()
         };
+        let textual_fragments = textual.then(|| {
+            projected_roots
+                .iter()
+                .filter_map(|root| {
+                    let entry = usable_value(self.inspect(*root))?;
+                    let source = SourceLocation {
+                        range: entry.declaration_range,
+                        ..entry.location
+                    };
+                    let mut queue = VecDeque::from([*root]);
+                    let mut excluded = BTreeSet::new();
+                    while let Some(owner) = queue.pop_front() {
+                        for child in direct_children
+                            .get(&owner)
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|id| all.get(id))
+                        {
+                            if child.location.document != source.document
+                                || is_declaration_structure(child.kind)
+                            {
+                                continue;
+                            }
+                            let Some(inspection) = usable_value(self.inspect(child.identity))
+                            else {
+                                continue;
+                            };
+                            let range = inspection.declaration_range;
+                            if range == source.range
+                                || range.start < source.range.start
+                                || range.end > source.range.end
+                            {
+                                continue;
+                            }
+                            if self.diagram_candidate_selected(view, child.identity, &mut reasons) {
+                                queue.push_back(child.identity);
+                            } else {
+                                excluded.insert(range);
+                            }
+                        }
+                    }
+                    Some(DiagramTextualFragment {
+                        source,
+                        excluded: excluded.into_iter().collect(),
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_boxed_slice()
+        });
         self.model
             .query_outcome(QueryAnswer::Resolved(DiagramViewProjection {
                 view: view_entry,
                 rendering,
                 element_table,
+                textual_fragments,
                 exposed_roots: projected_roots
                     .into_iter()
                     .collect::<Vec<_>>()
@@ -2057,6 +2123,16 @@ impl PublishedResolution {
                 target,
                 kind: DiagramRenderingKind::ElementTable,
             },
+            (_, Some(DiagramRenderingKind::TextualNotation)) => DiagramRendering::Supported {
+                target,
+                kind: DiagramRenderingKind::TextualNotation,
+            },
+            (DiagramViewKind::General, Some(DiagramRenderingKind::TreeDiagram)) => {
+                DiagramRendering::Supported {
+                    target,
+                    kind: DiagramRenderingKind::TreeDiagram,
+                }
+            }
             (
                 DiagramViewKind::Interconnection,
                 Some(DiagramRenderingKind::InterconnectionDiagram),
