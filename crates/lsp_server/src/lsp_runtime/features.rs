@@ -1,5 +1,6 @@
 mod completion;
 mod editing_features;
+mod inlay_hints;
 mod navigation_requests;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,6 +24,7 @@ pub(crate) use editing_features::{
     code_action, document_symbol, folding_range, formatting, prepare_rename, rename,
     signature_help, workspace_symbol,
 };
+pub(crate) use inlay_hints::inlay_hint;
 pub(crate) use navigation_requests::{
     document_highlight, document_link, goto_definition, hover, references, selection_range,
 };
@@ -57,15 +59,6 @@ pub(crate) fn code_lens(
         );
     }
     Ok(Some(lenses))
-}
-
-pub(crate) fn inlay_hint(
-    state: &ServerState,
-    uri: Url,
-    range: Range,
-) -> Result<Option<Vec<InlayHint>>> {
-    let _ = (state, uri, range);
-    Ok(Some(Vec::new()))
 }
 
 pub(crate) fn semantic_tokens_full_request(

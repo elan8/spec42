@@ -19,6 +19,7 @@ mod feature_inspector;
 mod generation;
 mod harness;
 mod hover;
+mod inlay_hints;
 mod layout;
 mod library_identity;
 mod lifecycle;
