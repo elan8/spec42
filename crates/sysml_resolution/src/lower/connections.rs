@@ -204,12 +204,18 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
-        if let Some(relationship) = &node.value.crosses {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::Crosses,
+            &node.value.crosses,
+        )?;
         if let Some(relationship) = &node.value.intersects {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
@@ -380,8 +386,6 @@ impl SemanticModelBuilder {
         }
         for relationship in [
             node.value.redefines.as_ref(),
-            node.value.references.as_ref(),
-            node.value.crosses.as_ref(),
             node.value.intersects.as_ref(),
         ]
         .into_iter()
@@ -389,14 +393,22 @@ impl SemanticModelBuilder {
         {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(end) = &node.value.connect_from {
-            self.lower_connector_end(document, declaration, end)?;
-        }
-        if let Some(end) = &node.value.connect_to {
-            self.lower_connector_end(document, declaration, end)?;
-        }
-        for end in &node.value.connect_extra_ends {
-            self.lower_connector_end(document, declaration, end)?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::Crosses,
+            &node.value.crosses,
+        )?;
+        if let Some(connector) = &node.value.connector {
+            for end in connector_part_ends(connector) {
+                self.lower_connector_end(document, declaration, end)?;
+            }
         }
         self.lower_connection_body(document, declaration, &node.value.body)
     }
@@ -607,24 +619,16 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.typing {
             self.lower_typing_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            for target in relationship.value.target.iter().copied() {
-                let span = self.documents[document.index()]
-                    .parsed
-                    .qualified_reference(target)
-                    .ok_or(ConstructionError::InvalidParserReference)?
-                    .metadata
-                    .span;
-                self.push_reference(PendingReference {
-                    source: declaration,
-                    kind: ReferenceKind::ConnectorEnd,
-                    document,
-                    local: target,
-                    flags: RelationshipFlags::default(),
-                    span,
-                    import: None,
-                })?;
-            }
+        // A reference-only end (`end e ::> target;`) names the connected feature.
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::ConnectorEnd,
+            &node.value.references,
+        )?;
+        // `end e ::> a :> b`: an ordinary subsetting beside the reference subsetting.
+        if let Some(relationship) = &node.value.subsets {
+            self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
@@ -674,9 +678,7 @@ impl SemanticModelBuilder {
         owner: DeclarationId,
         node: &Node<ConnectStmt>,
     ) -> Result<(), ConstructionError> {
-        self.lower_connector_end(document, owner, &node.value.from)?;
-        self.lower_connector_end(document, owner, &node.value.to)?;
-        for end in &node.value.extra_ends {
+        for end in connector_part_ends(&node.value.connector) {
             self.lower_connector_end(document, owner, end)?;
         }
         // `ConnectionUsage`'s body is `UsageBody`, so a braced `connect a to b { ... }` owns the
@@ -998,7 +1000,7 @@ impl SemanticModelBuilder {
             } => (
                 subsets.as_ref(),
                 redefines.as_ref(),
-                references.as_ref(),
+                references.as_slice(),
                 Some(part),
                 body,
             ),
@@ -1008,7 +1010,13 @@ impl SemanticModelBuilder {
                 part,
                 body,
                 ..
-            } => (subsets.as_ref(), redefines.as_ref(), None, Some(part), body),
+            } => (
+                subsets.as_ref(),
+                redefines.as_ref(),
+                &[][..],
+                Some(part),
+                body,
+            ),
             ParserInterfaceUsage::Declaration {
                 subsets,
                 redefines,
@@ -1018,7 +1026,7 @@ impl SemanticModelBuilder {
             } => (
                 subsets.as_ref(),
                 redefines.as_ref(),
-                references.as_ref(),
+                references.as_slice(),
                 None,
                 body,
             ),
@@ -1075,9 +1083,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            references,
+        )?;
         if let Some(part) = ends {
             self.lower_interface_part(document, declaration, part)?;
         }
@@ -1545,9 +1556,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         if let Some(source) = &node.value.source {
             self.lower_kerml_connector_end(
                 document,
@@ -1622,6 +1636,9 @@ impl SemanticModelBuilder {
             // count starts at zero, as a connection usage's does, so a named (`references`) end,
             // which is its own end declaration, is counted alongside a bare one.
             DeclarationFacts {
+                modifiers: occurrence_prefix_modifiers(&node.value.prefix),
+                direction: occurrence_prefix_direction(&node.value.prefix),
+                portion_kind: portion_kind_node_fact(node.value.prefix.portion()),
                 owned_end_feature_count: Some(0),
                 ..DeclarationFacts::none()
             },
@@ -1629,11 +1646,16 @@ impl SemanticModelBuilder {
         self.push_membership(
             declaration,
             MembershipKind::Feature,
-            Visibility::Default,
+            self.member_visibility(
+                &node.value.membership,
+                ParserMembershipKind::FeatureMembership,
+            )?,
             node.span,
         )?;
-        self.lower_connector_end(document, declaration, &node.value.from)?;
-        self.lower_connector_end(document, declaration, &node.value.to)?;
+        self.lower_occurrence_prefix_members(document, declaration, &node.value.prefix)?;
+        for end in connector_part_ends(&node.value.connector) {
+            self.lower_connector_end(document, declaration, end)?;
+        }
         if let Some(relationship) = &node.value.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
@@ -1645,4 +1667,20 @@ impl SemanticModelBuilder {
         }
         Ok(())
     }
+}
+
+/// The ends of a binary (`a to b`) or parenthesized (`(a, b, c)`) connector, in authored order.
+fn connector_part_ends(
+    part: &sysml_v2_parser::ast::ConnectorPart,
+) -> impl Iterator<Item = &Node<sysml_v2_parser::ast::ConnectionEnd>> {
+    use sysml_v2_parser::ast::ConnectorPart;
+    let (first, second, remaining): (_, _, &[_]) = match part {
+        ConnectorPart::Binary { from, to } => (from, to, &[]),
+        ConnectorPart::Nary {
+            first,
+            second,
+            remaining,
+        } => (first, second, remaining),
+    };
+    [first, second].into_iter().chain(remaining)
 }

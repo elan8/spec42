@@ -73,15 +73,15 @@ package FeatureAdvancedCoverage {
       )
       (diagnostic
         (severity error)
-        (code "unexpected_keyword_in_scope")
+        (code "recovered_calc_body_element")
         (source "parser")
         (range (start 21 8) (end 22 8))
       )
       (diagnostic
-        (severity error)
-        (code "recovered_package_body_element")
+        (severity warning)
+        (code "recovery_cascade_suppressed")
         (source "parser")
-        (range (start 25 4) (end 25 17))
+        (range (start 21 8) (end 22 8))
       )
       (diagnostic
         (severity error)

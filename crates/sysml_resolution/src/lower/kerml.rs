@@ -28,7 +28,7 @@ use crate::model::ReferenceKind;
 use crate::model::Visibility;
 use sysml_v2_parser::ast::{
     FeaturePrefixHead, FeatureRelationshipPart, FeatureSpecialization, KermlBindingMember,
-    KermlClassifierDecl, KermlConnectorEnd, KermlConnectorMember, KermlFeature,
+    KermlClassifierDecl, KermlConnectorEnd, KermlConnectorForm, KermlConnectorMember, KermlFeature,
     KermlInvariantMember, KermlRelationshipDecl, KermlRelationshipKeyword, KermlSuccessionMember,
     KermlTypeRelationship, KermlTypeRelationshipKeyword, MembershipKind as ParserMembershipKind,
     Node, OwnedCrossFeature,
@@ -340,10 +340,24 @@ impl SemanticModelBuilder {
                     )?;
                 }
                 FeatureSpecialization::Subsetting { relationship, .. }
-                | FeatureSpecialization::ReferenceSubsetting(relationship)
-                | FeatureSpecialization::CrossSubsetting(relationship)
                 | FeatureSpecialization::Redefinition(relationship) => {
                     self.lower_subsetting_relationship(document, declaration, relationship)?;
+                }
+                FeatureSpecialization::ReferenceSubsetting(relationship) => {
+                    self.lower_single_target_subsettings(
+                        document,
+                        declaration,
+                        ReferenceKind::References,
+                        std::slice::from_ref(relationship),
+                    )?;
+                }
+                FeatureSpecialization::CrossSubsetting(relationship) => {
+                    self.lower_single_target_subsettings(
+                        document,
+                        declaration,
+                        ReferenceKind::Crosses,
+                        std::slice::from_ref(relationship),
+                    )?;
                 }
             }
         }
@@ -411,23 +425,7 @@ impl SemanticModelBuilder {
         )?;
         // `FeatureDeclaration`'s `ConjugationPart`, the alternative to its
         // `FeatureSpecializationPart` (KerML 8.2.4.3.1), lowers as a classifier's does.
-        if let Some(conjugation) = &node.value.conjugates {
-            let span = self.documents[document.index()]
-                .parsed
-                .qualified_reference(conjugation.value.target)
-                .ok_or(ConstructionError::InvalidParserReference)?
-                .metadata
-                .span;
-            self.push_reference(PendingReference {
-                source: declaration,
-                kind: ReferenceKind::Conjugation,
-                document,
-                local: conjugation.value.target,
-                flags: RelationshipFlags::default(),
-                span,
-                import: None,
-            })?;
-        }
+        self.lower_feature_conjugation(document, declaration, node.value.conjugates.as_ref())?;
         self.lower_kerml_feature_relationship_parts(
             document,
             declaration,
@@ -446,20 +444,22 @@ impl SemanticModelBuilder {
     }
 
     /// Lowers a KerML connector member (`KermlConnectorMember`), e.g. `connector fixWheel :
-    /// BikeWheelFixed from [1] rollsOn to [1] holdsWheel;` (KerML Spec Annex A-3-3, gap: this
-    /// construct was previously entirely unlowered -- see `DeclarationKind::KermlConnector`).
-    /// Mirrors `lower_connection_def`: ownership, membership, an optional `:` typing target, and
-    /// `from`/`to` ends resolved through `lower_kerml_connector_end` (the same
-    /// `ReferenceKind::ConnectorEnd` reference kind `connection def`/`interface def` use). `is_all`
-    /// and body content beyond the shared `lower_calc_def_body` walk are not modeled as distinct
-    /// facts here.
+    /// BikeWheelFixed from [1] rollsOn to [1] holdsWheel;` (KerML Spec Annex A-3-3) or the
+    /// parenthesized `connector c : C (a, b, c);`. The feature declaration lowers as a KerML
+    /// feature's does (prefix, identification, specializations, conjugation and relationship
+    /// parts). Binary and n-ary ends resolve through `lower_kerml_connector_end` as
+    /// `ReferenceKind::ConnectorEnd`, the kind `connection def`/`interface def` use. A connector
+    /// without inline ends may carry a feature value; its body can own `end` features.
     pub(crate) fn lower_kerml_connector_member(
         &mut self,
         document: DocumentIdx,
         owner: DeclarationId,
+        family: UnsupportedFamily,
         node: &Node<KermlConnectorMember>,
     ) -> Result<(), ConstructionError> {
-        let name = self.intern_declaration_name(document, node.value.name)?;
+        let identification = &node.value.identification;
+        let name = self.intern_declaration_name(document, identification.name)?;
+        let short_name = self.intern_short_name(document, identification.short_name)?;
         let declaration = self.push_typed_declaration(
             document,
             Some(owner),
@@ -467,12 +467,14 @@ impl SemanticModelBuilder {
             name,
             node.span,
             DeclarationFacts {
+                short_name,
                 modifiers: DeclarationModifiers {
                     all: node.value.is_all,
                     ordered: node.value.multiplicity_modifiers.is_ordered(),
                     nonunique: !node.value.multiplicity_modifiers.is_unique(),
-                    ..DeclarationModifiers::default()
+                    ..kerml_feature_prefix_modifiers(&node.value.prefix)
                 },
+                direction: direction_node_fact(node.value.prefix.direction()),
                 multiplicity: multiplicity_facts(node.value.multiplicity.as_ref()),
                 ..DeclarationFacts::none()
             },
@@ -480,32 +482,101 @@ impl SemanticModelBuilder {
         self.push_membership(
             declaration,
             MembershipKind::Feature,
-            Visibility::Default,
-            node.span,
+            self.member_visibility(
+                &node.value.membership,
+                ParserMembershipKind::FeatureMembership,
+            )?,
+            node.value.membership.span,
         )?;
         self.lower_feature_specializations(
             document,
             declaration,
             &node.value.specializations,
-            None,
+            direction_node_fact(node.value.prefix.direction()),
         )?;
-        if let Some(end) = &node.value.from {
-            self.lower_kerml_connector_end(
-                document,
-                declaration,
-                ReferenceKind::ConnectorEnd,
-                end,
-            )?;
-        }
-        if let Some(end) = &node.value.to {
-            self.lower_kerml_connector_end(
-                document,
-                declaration,
-                ReferenceKind::ConnectorEnd,
-                end,
-            )?;
+        self.lower_feature_conjugation(document, declaration, node.value.conjugates.as_ref())?;
+        self.lower_kerml_feature_relationship_parts(
+            document,
+            declaration,
+            &node.value.relationship_parts,
+        )?;
+        match &node.value.form {
+            // A connector without inline ends is a feature declaration whose ends, if any, are
+            // owned by its body.
+            KermlConnectorForm::Feature { value } => {
+                if let Some(feature_value) = value {
+                    let endpoints =
+                        self.record_feature_value(document, declaration, feature_value)?;
+                    let expression = feature_value.value.expression.clone();
+                    self.push_evaluation_fact(
+                        endpoints.expression,
+                        self.calc_expression_site(document, &expression.value),
+                    );
+                    self.lower_calc_expression(
+                        document,
+                        endpoints.expression,
+                        family,
+                        &expression,
+                    )?;
+                }
+            }
+            KermlConnectorForm::Binary { from, to, .. } => {
+                for end in [from, to] {
+                    self.lower_kerml_connector_end(
+                        document,
+                        declaration,
+                        ReferenceKind::ConnectorEnd,
+                        end,
+                    )?;
+                }
+            }
+            KermlConnectorForm::Nary {
+                first,
+                second,
+                remaining,
+                ..
+            } => {
+                let following = std::iter::once(second).chain(remaining);
+                for end in std::iter::once(first).chain(following.map(|end| &end.end)) {
+                    self.lower_kerml_connector_end(
+                        document,
+                        declaration,
+                        ReferenceKind::ConnectorEnd,
+                        end,
+                    )?;
+                }
+            }
         }
         self.lower_calc_def_body(document, declaration, &node.value.body)
+    }
+
+    /// Lowers a `FeatureDeclaration`'s `ConjugationPart` (`conjugates`/`~`), the alternative to
+    /// its `FeatureSpecializationPart` (KerML 8.2.4.3.1). The spelling is emission provenance.
+    fn lower_feature_conjugation(
+        &mut self,
+        document: DocumentIdx,
+        declaration: DeclarationId,
+        conjugation: Option<&Node<sysml_v2_parser::ast::Conjugation>>,
+    ) -> Result<(), ConstructionError> {
+        let Some(conjugation) = conjugation else {
+            return Ok(());
+        };
+        let span = self.documents[document.index()]
+            .parsed
+            .qualified_reference(conjugation.value.target)
+            .ok_or(ConstructionError::InvalidParserReference)?
+            .metadata
+            .span;
+        self.push_reference(PendingReference {
+            source: declaration,
+            kind: ReferenceKind::Conjugation,
+            document,
+            local: conjugation.value.target,
+            flags: RelationshipFlags::default(),
+            span,
+            import: None,
+        })?;
+        Ok(())
     }
 
     /// Lowers a KerML binding connector member (`KermlBindingMember`), e.g. `binding [1]
@@ -574,19 +645,8 @@ impl SemanticModelBuilder {
         kind: ReferenceKind,
         end: &Node<KermlConnectorEnd>,
     ) -> Result<(), ConstructionError> {
-        let (source, target) = if let Some(target) = end.value.references {
-            let parsed = &self.documents[document.index()].parsed;
-            let declared = parsed
-                .qualified_reference(end.value.target)
-                .ok_or(ConstructionError::InvalidParserReference)?;
-            if declared.metadata.is_absolute || declared.segments.len() != 1 {
-                return Err(ConstructionError::InvalidParserReference);
-            }
-            let decoded = declared
-                .segment_decoded_text(0)
-                .ok_or(ConstructionError::InvalidParserReference)?
-                .into_owned();
-            let name = self.intern_declared_name(&decoded)?;
+        let (source, target) = if let Some(declared) = &end.value.declared_name {
+            let name = self.intern_declaration_name(document, Some(declared.name))?;
             let positional_end = self.next_positional_end_ordinal(owner)?;
             let declaration = self.push_typed_declaration(
                 document,
@@ -606,7 +666,7 @@ impl SemanticModelBuilder {
                 Visibility::Default,
                 end.span,
             )?;
-            (declaration, target)
+            (declaration, end.value.target)
         } else {
             (owner, end.value.target)
         };
@@ -728,10 +788,12 @@ impl SemanticModelBuilder {
                     ..DeclarationModifiers::default()
                 },
                 multiplicity: multiplicity_facts(node.value.multiplicity.as_ref()),
-                succession_end_multiplicities: SuccessionEndMultiplicities::authored(
-                    kerml_bare_end_multiplicity(&node.value.first),
-                    kerml_bare_end_multiplicity(&node.value.then),
-                ),
+                succession_end_multiplicities: node.value.inline_ends.as_ref().and_then(|ends| {
+                    SuccessionEndMultiplicities::authored(
+                        kerml_bare_end_multiplicity(&ends.first),
+                        kerml_bare_end_multiplicity(&ends.then),
+                    )
+                }),
                 ..DeclarationFacts::none()
             },
         )?;
@@ -741,19 +803,18 @@ impl SemanticModelBuilder {
             Visibility::Default,
             node.span,
         )?;
-        self.lower_kerml_connector_end(
-            document,
-            declaration,
-            ReferenceKind::Succession,
-            &node.value.first,
-        )?;
-        self.lower_kerml_connector_end(
-            document,
-            declaration,
-            ReferenceKind::Succession,
-            &node.value.then,
-        )?;
-        Ok(())
+        // Without inline `first ... then ...` ends, the succession's type body owns them.
+        if let Some(ends) = &node.value.inline_ends {
+            for end in [&ends.first, &ends.then] {
+                self.lower_kerml_connector_end(
+                    document,
+                    declaration,
+                    ReferenceKind::Succession,
+                    end,
+                )?;
+            }
+        }
+        self.lower_calc_def_body(document, declaration, &node.value.body)
     }
 
     /// Lowers a KerML invariant member (`KermlInvariantMember`), e.g. `inv unitBound { -1.0 <=
@@ -857,13 +918,13 @@ impl SemanticModelBuilder {
     }
 }
 
-/// The multiplicity of a bare (`references`-free) KerML connector end, which has no end-feature
-/// declaration of its own and so is recorded as its connector's end fact. A `references` end is
+/// The multiplicity of a bare (unnamed) KerML connector end, which has no end-feature
+/// declaration of its own and so is recorded as its connector's end fact. A named end is
 /// lowered as its own end feature carrying the multiplicity, so it contributes nothing here.
 pub(crate) fn kerml_bare_end_multiplicity(
     end: &Node<KermlConnectorEnd>,
 ) -> Option<MultiplicityRecord> {
-    if end.value.references.is_some() {
+    if end.value.declared_name.is_some() {
         return None;
     }
     multiplicity_facts(end.value.multiplicity.as_ref())

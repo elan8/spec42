@@ -89,6 +89,34 @@ impl SemanticModelBuilder {
                     ViewDefBodyElement::AttributeUsage(node) => {
                         self.lower_attribute_usage(document, Some(declaration), node)?;
                     }
+                    ViewDefBodyElement::SharedDefinitionBodyItem(member) => {
+                        self.lower_package_element(document, Some(declaration), member.member())?;
+                    }
+                    ViewDefBodyElement::SourceSuccession(succession) => {
+                        self.lower_view_source_succession(document, declaration, succession)?;
+                    }
+                    ViewDefBodyElement::VariantUsage(node) => {
+                        self.lower_variant_usage(
+                            document,
+                            declaration,
+                            UnsupportedFamily::ViewDefinitionMember,
+                            node,
+                        )?;
+                    }
+                    ViewDefBodyElement::PartUsage(node) => {
+                        self.lower_part_usage(document, Some(declaration), node)?;
+                    }
+                    ViewDefBodyElement::ItemUsage(node) => {
+                        self.lower_item_usage(document, Some(declaration), node)?;
+                    }
+                    ViewDefBodyElement::DefaultReferenceUsage(node) => {
+                        self.lower_default_reference_usage(
+                            document,
+                            Some(declaration),
+                            UnsupportedFamily::ViewDefinitionMember,
+                            node,
+                        )?;
+                    }
                     ViewDefBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -166,6 +194,26 @@ impl SemanticModelBuilder {
         Ok(())
     }
 
+    /// Lowers a view body's `then <occurrence usage>` (SysML `SourceSuccessionMember`): the usage
+    /// is declared as a shared member, and continues from the preceding occurrence sibling as an
+    /// action body's `then` does. The source multiplicity is not modeled.
+    fn lower_view_source_succession(
+        &mut self,
+        document: DocumentIdx,
+        declaration: DeclarationId,
+        succession: &sysml_v2_parser::ast::ViewSourceSuccession,
+    ) -> Result<(), ConstructionError> {
+        let first_new = self.declarations.len();
+        let source = self.then_source(declaration, first_new);
+        self.lower_package_element(document, Some(declaration), succession.usage())?;
+        let declared = (first_new..self.declarations.len())
+            .find(|index| self.declarations[*index].owner == Some(declaration));
+        if let (Some(source), Some(declared)) = (source, declared) {
+            self.declaration_facts[declared].then_source = Some(source);
+        }
+        Ok(())
+    }
+
     /// Lowers a `view` feature member (BNF ViewUsage) at package level or nested in a view or view
     /// definition body, mirroring `lower_part_usage`: ownership, feature membership, the
     /// `OccurrenceUsagePrefix` modifiers, direction and extension keywords, every typing target,
@@ -222,17 +270,24 @@ impl SemanticModelBuilder {
                 None,
             )?;
         }
-        for relationship in [
-            &node.value.subsets,
-            &node.value.references,
-            &node.value.crosses,
-            &node.value.redefines,
-        ]
-        .into_iter()
-        .flatten()
+        for relationship in [&node.value.subsets, &node.value.redefines]
+            .into_iter()
+            .flatten()
         {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::Crosses,
+            &node.value.crosses,
+        )?;
         self.lower_view_usage_body(document, declaration, &node.value.body)
     }
 
@@ -250,6 +305,37 @@ impl SemanticModelBuilder {
                 match &element.value {
                     ViewBodyElement::AttributeUsage(node) => {
                         self.lower_attribute_usage(document, Some(declaration), node)?;
+                    }
+                    ViewBodyElement::ViewpointUsage(viewpoint_usage) => {
+                        self.lower_viewpoint_usage(document, Some(declaration), viewpoint_usage)?;
+                    }
+                    ViewBodyElement::SharedDefinitionBodyItem(member) => {
+                        self.lower_package_element(document, Some(declaration), member.member())?;
+                    }
+                    ViewBodyElement::SourceSuccession(succession) => {
+                        self.lower_view_source_succession(document, declaration, succession)?;
+                    }
+                    ViewBodyElement::VariantUsage(node) => {
+                        self.lower_variant_usage(
+                            document,
+                            declaration,
+                            UnsupportedFamily::ViewDefinitionMember,
+                            node,
+                        )?;
+                    }
+                    ViewBodyElement::PartUsage(node) => {
+                        self.lower_part_usage(document, Some(declaration), node)?;
+                    }
+                    ViewBodyElement::ItemUsage(node) => {
+                        self.lower_item_usage(document, Some(declaration), node)?;
+                    }
+                    ViewBodyElement::DefaultReferenceUsage(node) => {
+                        self.lower_default_reference_usage(
+                            document,
+                            Some(declaration),
+                            UnsupportedFamily::ViewDefinitionMember,
+                            node,
+                        )?;
                     }
                     ViewBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
@@ -387,9 +473,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         self.lower_rendering_usage_body(document, declaration, &node.value.body)
     }
 

@@ -235,12 +235,6 @@ package TimeVaryingFeaturesEnhanced {
         (range (start 70 35) (end 70 45))
       )
       (diagnostic
-        (severity error)
-        (code "unexpected_keyword_in_scope")
-        (source "parser")
-        (range (start 96 8) (end 101 8))
-      )
-      (diagnostic
         (severity warning)
         (code "unresolved_reference")
         (source "semantic")
@@ -295,7 +289,7 @@ package TimeVaryingFeaturesEnhanced {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:215802589fcf6558839d65deac54fd9e6ae15c92c184d46c0f2082379c8a4190"))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:215802589fcf6558839d65deac54fd9e6ae15c92c184d46c0f2082379c8a4190"))
   (declarations
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ExtendedOccurrences") (import (shape namespace) (recursive false))))))
@@ -344,6 +338,7 @@ package TimeVaryingFeaturesEnhanced {
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind kerml-structure) (name "Car1")) (named (kind kerml-feature) (name "driver")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind kerml-structure) (name "Car1")) (named (kind kerml-feature) (name "driver")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 1)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (succession (reference "operated")) (succession (reference "inOperable")))))
+    (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind kerml-connector) (membership (kind feature) (visibility default)) (facts (modifiers var)) (authored (membership (kind feature) (visibility default)) (relationships (connectorEnd (reference "engine")) (connectorEnd (reference "transmission")))))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::driver"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers var) (multiplicity (lower 0) (upper 1))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "Person")))))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (named (kind kerml-feature) (name "driver")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (named (kind kerml-feature) (name "driver")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (named (kind kerml-feature) (name "driver")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
@@ -466,6 +461,12 @@ package TimeVaryingFeaturesEnhanced {
     (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (ordinal 1))
       (authored-target "inOperable")
       (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::inOperable")))))
+    (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 0))
+      (authored-target "engine")
+      (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::engine")))))
+    (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 1))
+      (authored-target "transmission")
+      (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::transmission")))))
     (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::driver"))) (kind featureTyping) (ordinal 0))
       (authored-target "Person")
       (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Person")))))
@@ -503,6 +504,8 @@ package TimeVaryingFeaturesEnhanced {
     (relationship (kind typing) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car1::driver"))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Person"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car1::driver"))) (kind featureTyping) (ordinal 0)))
     (relationship (kind succession) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::operated"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (ordinal 0)))
     (relationship (kind succession) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::inOperable"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (ordinal 1)))
+    (relationship (kind connectorEnd) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::engine"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 0)))
+    (relationship (kind connectorEnd) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::transmission"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 1)))
     (relationship (kind typing) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::driver"))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Person"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::driver"))) (kind featureTyping) (ordinal 0)))
     (relationship (kind redefinition) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (named (kind kerml-feature) (name "operated")) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::driver"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (named (kind kerml-feature) (name "operated")) (anonymous (kind kerml-feature) (ordinal 0))))) (kind redefinition) (ordinal 0)))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "CC1")) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::CC1"))) (provenance implied))
@@ -774,6 +777,12 @@ package TimeVaryingFeaturesEnhanced {
   (declaration (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Person")) (named (kind kerml-feature) (name "speed")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 1))))
 )
 ~~~
+# CONNECTIONS
+~~~sexpr
+(connections
+  (connector (id (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connection) (end bare (feature (resolved (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::engine"))))) (end bare (feature (resolved (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::transmission"))))))
+)
+~~~
 # NAVIGATION
 ~~~sexpr
 (navigation
@@ -900,6 +909,16 @@ package TimeVaryingFeaturesEnhanced {
   (query (document "memory://snapshot/time_varying_features_enhanced.md") (range (start 104 39) (end 104 49)) (probe (position 104 39))
     (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (path (named (kind package) (name "TimeVaryingFeaturesEnhanced")) (named (kind class-def) (name "Car")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (ordinal 1) (authored-target "inOperable")
       (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::inOperable")))))
+    )
+  )
+  (query (document "memory://snapshot/time_varying_features_enhanced.md") (range (start 96 33) (end 96 39)) (probe (position 96 33))
+    (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 0) (authored-target "engine")
+      (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::engine")))))
+    )
+  )
+  (query (document "memory://snapshot/time_varying_features_enhanced.md") (range (start 96 43) (end 96 55)) (probe (position 96 43))
+    (reference (id (source (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::drive"))) (kind connectorEnd) (ordinal 1) (authored-target "transmission")
+      (outcome (status resolved) (target (node (document "memory://snapshot/time_varying_features_enhanced.md") (qualified-name "TimeVaryingFeaturesEnhanced::Car::transmission")))))
     )
   )
   (query (document "memory://snapshot/time_varying_features_enhanced.md") (range (start 51 29) (end 51 35)) (probe (position 51 29))

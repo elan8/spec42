@@ -1,7 +1,7 @@
 # Upstream sysml-v2-parser gaps
 
-The parser baseline is `elan8/sysml-v2-parser@ef6817efb160faea1b2993689277c7be4de989f6`
-(v0.61.0, AST 295). This file records remaining parser and lowering gaps. The immutable dependency
+The parser baseline is `elan8/sysml-v2-parser@eb6cf5bcadd68073ffe89e3e93fda7bb5d312ed8`
+(v0.62.0, AST 305). This file records remaining parser and lowering gaps. The immutable dependency
 pin is owned by `Cargo.toml`; consumed parser changes are covered by the semantic snapshot corpus.
 
 ## Ownership and evidence rules

@@ -136,6 +136,15 @@ impl SemanticModelBuilder {
             ActionDefBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
+            ActionDefBodyElement::Package(node) => {
+                self.lower_package(document, Some(owner), node)?
+            }
+            ActionDefBodyElement::LibraryPackage(node) => {
+                self.lower_library_package(document, Some(owner), node)?
+            }
+            ActionDefBodyElement::ConstraintUsage(node) => {
+                self.lower_constraint_usage(document, Some(owner), node)?;
+            }
             ActionDefBodyElement::ExtendedUsage(node) => {
                 self.lower_extended_usage(document, Some(owner), node)?;
             }
@@ -473,9 +482,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         // `ActionUsageDeclaration = UsageDeclaration ValuePart?`.
         if let Some(feature_value) = &node.value.value {
             self.record_feature_value(document, declaration, feature_value)?;
@@ -618,6 +630,12 @@ impl SemanticModelBuilder {
         match &element.value {
             ActionUsageBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
+            }
+            ActionUsageBodyElement::Package(node) => {
+                self.lower_package(document, Some(owner), node)?
+            }
+            ActionUsageBodyElement::LibraryPackage(node) => {
+                self.lower_library_package(document, Some(owner), node)?
             }
             ActionUsageBodyElement::ExtendedUsage(node) => {
                 self.lower_extended_usage(document, Some(owner), node)?;

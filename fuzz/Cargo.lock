@@ -1010,8 +1010,8 @@ dependencies = [
 
 [[package]]
 name = "sysml-v2-parser"
-version = "0.61.0"
-source = "git+https://github.com/elan8/sysml-v2-parser.git?rev=ef6817efb160faea1b2993689277c7be4de989f6#ef6817efb160faea1b2993689277c7be4de989f6"
+version = "0.62.0"
+source = "git+https://github.com/elan8/sysml-v2-parser.git?rev=eb6cf5bcadd68073ffe89e3e93fda7bb5d312ed8#eb6cf5bcadd68073ffe89e3e93fda7bb5d312ed8"
 dependencies = [
  "log",
  "memchr",

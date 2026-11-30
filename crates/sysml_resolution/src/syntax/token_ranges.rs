@@ -204,6 +204,27 @@ pub(super) fn semantic_token_roles(
     out
 }
 
+/// A package or library package nested in a definition or usage body: its name, then its
+/// members as at package level.
+fn collect_semantic_ranges_nested_package(
+    ctx: &RangeCtx<'_>,
+    identification: &sysml_v2_parser::ast::QualifiedIdentification,
+    body: &PackageBody,
+    out: &mut Vec<(SyntaxRange, SyntaxRole)>,
+) {
+    push_qualified_identification_definition_spans(
+        ctx.document,
+        identification,
+        SyntaxRole::Namespace,
+        out,
+    );
+    if let PackageBody::Brace { elements, .. } = body {
+        for element in elements {
+            collect_semantic_ranges_package_body_element(ctx, element, out);
+        }
+    }
+}
+
 fn collect_semantic_ranges_package_body_element(
     ctx: &RangeCtx<'_>,
     node: &sysml_v2_parser::Node<PackageBodyElement>,
@@ -1218,6 +1239,22 @@ fn collect_semantic_ranges_state_def_body_element(
     use StateDefBodyElement as SDBE;
     match &node.value {
         SDBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
+        SDBE::Package(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        SDBE::LibraryPackage(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        SDBE::ItemUsage(_)
+        | SDBE::OccurrenceUsage(_)
+        | SDBE::ConnectionUsage(_)
+        | SDBE::InterfaceUsage(_)
+        | SDBE::AllocationUsage(_)
+        | SDBE::FlowUsage(_)
+        | SDBE::ViewUsage(_)
+        | SDBE::RenderingUsage(_) => {
+            out.push((span_to_source_range(&node.span), SyntaxRole::Property))
+        }
         SDBE::ExtendedUsage(node) => collect_extended_usage(ctx, node, out),
         SDBE::VariantUsage(node) => {
             out.push((span_to_source_range(&node.span), SyntaxRole::Property))
@@ -1270,6 +1307,12 @@ fn collect_semantic_ranges_occurrence_body_element(
     use OccurrenceBodyElement as OBE;
     match &node.value {
         OBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
+        OBE::Package(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        OBE::LibraryPackage(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
         OBE::ExtendedUsage(node) => collect_extended_usage(ctx, node, out),
         OBE::PortUsage(node) => collect_semantic_ranges_port_usage(node, out),
         OBE::DefaultReferenceUsage(node) => {
@@ -1902,6 +1945,12 @@ fn collect_semantic_ranges_requirement_def_body_element(
     use RequirementDefBodyElement as RDBE;
     match &node.value {
         RDBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
+        RDBE::Package(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        RDBE::LibraryPackage(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
         RDBE::ExtendedUsage(node) => collect_extended_usage(ctx, node, out),
         RDBE::DefaultReferenceUsage(node) => {
             if let Some(name) = node.value.name {
@@ -2063,6 +2112,15 @@ fn collect_semantic_ranges_action_def_body_element(
     use ActionDefBodyElement as ADBE;
     match &node.value {
         ADBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
+        ADBE::Package(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        ADBE::LibraryPackage(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        ADBE::ConstraintUsage(usage) => {
+            out.push((span_to_source_range(&usage.span), SyntaxRole::Property))
+        }
         ADBE::ExtendedUsage(node) => collect_extended_usage(ctx, node, out),
         ADBE::PartDef(node) => {
             push_identification_definition_spans(&node.identification, None, SyntaxRole::Type, out)
@@ -2200,6 +2258,12 @@ fn collect_semantic_ranges_action_usage_body_element(
     use sysml_v2_parser::ast::ActionUsageBodyElement as AUBE;
     match &node.value {
         AUBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
+        AUBE::Package(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
+        AUBE::LibraryPackage(package) => {
+            collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
+        }
         AUBE::ExtendedUsage(node) => collect_extended_usage(ctx, node, out),
         AUBE::PartDef(node) => {
             push_identification_definition_spans(&node.identification, None, SyntaxRole::Type, out)

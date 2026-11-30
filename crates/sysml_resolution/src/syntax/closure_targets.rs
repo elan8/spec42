@@ -56,6 +56,19 @@ fn subsetting_target<'a>(
         .map(|view| view.authored_text())
 }
 
+/// Pushes the target of every reference- or cross-subsetting clause.
+fn push_single_target_references(
+    document: &ParsedRoot,
+    relationships: &[sysml_v2_parser::ast::Node<sysml_v2_parser::ast::SingleTargetSubsetting>],
+    out: &mut RefSink,
+) {
+    for relationship in relationships {
+        if let Some(view) = document.qualified_reference(relationship.value.target) {
+            push_type_reference(view.authored_text(), out);
+        }
+    }
+}
+
 pub(super) fn typing_target_display(
     document: &ParsedRoot,
     relationship: Option<&sysml_v2_parser::ast::TypingRelationship>,
@@ -323,14 +336,8 @@ pub(crate) fn walk_port_usage_type_refs(
         subsetting_target(document, port_usage.redefines.as_deref()),
         out,
     );
-    push_optional_type_reference(
-        subsetting_target(document, port_usage.references.as_deref()),
-        out,
-    );
-    push_optional_type_reference(
-        subsetting_target(document, port_usage.crosses.as_deref()),
-        out,
-    );
+    push_single_target_references(document, &port_usage.references, out);
+    push_single_target_references(document, &port_usage.crosses, out);
     if let Some((subsets, _)) = &port_usage.subsets {
         for target in &subsets.value.target {
             push_optional_type_reference(reference_text(document, Some(*target)).as_deref(), out);
@@ -374,14 +381,8 @@ pub(crate) fn walk_attribute_usage_type_refs(
         subsetting_target(document, attribute_usage.redefines.as_deref()),
         out,
     );
-    push_optional_type_reference(
-        subsetting_target(document, attribute_usage.references.as_deref()),
-        out,
-    );
-    push_optional_type_reference(
-        subsetting_target(document, attribute_usage.crosses.as_deref()),
-        out,
-    );
+    push_single_target_references(document, &attribute_usage.references, out);
+    push_single_target_references(document, &attribute_usage.crosses, out);
     if let Some(value) = attribute_usage.value.as_deref() {
         walk_expression_reference_targets(document, &value.expression, out);
     }
@@ -424,11 +425,8 @@ pub(crate) fn walk_default_reference_usage_type_refs(
 ) {
     push_optional_typing_reference(document, usage.typing.as_deref(), out);
     push_optional_type_reference(subsetting_target(document, usage.redefines.as_deref()), out);
-    push_optional_type_reference(
-        subsetting_target(document, usage.references.as_deref()),
-        out,
-    );
-    push_optional_type_reference(subsetting_target(document, usage.crosses.as_deref()), out);
+    push_single_target_references(document, &usage.references, out);
+    push_single_target_references(document, &usage.crosses, out);
     if let Some(value) = usage.value.as_deref() {
         walk_expression_reference_targets(document, &value.expression, out);
     }
