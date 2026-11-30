@@ -7218,13 +7218,13 @@ fn load_repository_sources(
                         | std::path::Component::Prefix(_)
                 )
             })
-            || !relative.starts_with("examples/")
+            || !(relative.starts_with("examples/") || relative.starts_with("tests/fixtures/"))
             || relative_path
                 .extension()
                 .is_none_or(|extension| extension != "sysml")
         {
             return Err(format!(
-                "{}: repositorySources entry must be a repository-relative examples/*.sysml path: {relative:?}",
+                "{}: repositorySources entry must be a .sysml path under examples/ or tests/fixtures/: {relative:?}",
                 fixture_path.display()
             ));
         }

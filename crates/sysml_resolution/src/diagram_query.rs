@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE, INCLUDE_USE_CASE_EDGE};
+
 use crate::{
     ElementDetails, ElementKind, ElementSearch, ElementSource, FeatureDirection,
     PublishedResolution, QueryAnswer, QueryOutcome, RelationshipOutcome, RelationshipProvenance,
@@ -1156,6 +1158,12 @@ impl PublishedResolution {
                 if projected_owner.as_ref() != Some(&owner.occurrence_id) {
                     continue;
                 }
+                if view_entry.kind == DiagramViewKind::General
+                    && is_use_case(owner.kind)
+                    && self.case_parameter_edge(*child).is_some()
+                {
+                    continue;
+                }
                 let Some(kind) = element_kinds
                     .get(child)
                     .and_then(|kind| compartment_kind(*kind))
@@ -1305,13 +1313,36 @@ impl PublishedResolution {
                 .iter()
                 .enumerate()
                 .filter_map(|(origin, element)| {
-                    element.owner.as_ref().map(|owner| DiagramEdge {
+                    let owner = element.owner.as_ref()?;
+                    let in_use_case = view_entry.kind == DiagramViewKind::General
+                        && all
+                            .get(&owner.semantic_id())
+                            .is_some_and(|entry| is_use_case(entry.kind));
+                    let parameter = in_use_case
+                        .then(|| self.case_parameter_edge(element.semantic_id))
+                        .flatten();
+                    let (source, target) = if parameter.is_some() {
+                        (&element.occurrence_id, owner)
+                    } else {
+                        (owner, &element.occurrence_id)
+                    };
+                    Some(DiagramEdge {
                         origin: origin as u32,
-                        source: owner.clone(),
-                        source_semantic_id: owner.semantic_id(),
-                        target: element.occurrence_id.clone(),
-                        target_semantic_id: element.semantic_id,
-                        kind: if matches!(
+                        source: source.clone(),
+                        source_semantic_id: source.semantic_id(),
+                        target: target.clone(),
+                        target_semantic_id: target.semantic_id(),
+                        kind: if let Some(parameter) = parameter {
+                            DiagramEdgeKind::Relationship(parameter.into())
+                        } else if in_use_case
+                            && self
+                                .model
+                                .declaration_of(element.semantic_id)
+                                .and_then(|id| self.model.storage.declaration_facts(id))
+                                .is_some_and(|facts| facts.is_included_use_case)
+                        {
+                            DiagramEdgeKind::Relationship(INCLUDE_USE_CASE_EDGE.into())
+                        } else if matches!(
                             view_entry.kind,
                             DiagramViewKind::General | DiagramViewKind::Interconnection
                         ) && self.model.declaration_of(element.semantic_id).and_then(
@@ -1338,6 +1369,22 @@ impl PublishedResolution {
                 .iter()
                 .filter(|relationship| relationship.source == element.occurrence_id)
                 .collect::<Vec<_>>();
+            if view_entry.kind == DiagramViewKind::General && is_use_case(element.kind) {
+                for relationship in &outgoing {
+                    if relationship.kind != DiagramRelationshipKind::IncludeUseCase {
+                        continue;
+                    }
+                    if let Some(target) = resolved_target(&relationship.target) {
+                        edges.push(edge_from_relationships(
+                            origin as u32,
+                            &element.occurrence_id,
+                            target,
+                            DiagramEdgeKind::Relationship(INCLUDE_USE_CASE_EDGE.into()),
+                            std::slice::from_ref(relationship),
+                        ));
+                    }
+                }
+            }
             if matches!(
                 view_entry.kind,
                 DiagramViewKind::General | DiagramViewKind::Grid
@@ -1995,6 +2042,15 @@ impl PublishedResolution {
         ends
     }
 
+    fn case_parameter_edge(&self, symbol: SymbolId) -> Option<&'static str> {
+        let declaration = self.model.declaration_of(symbol)?;
+        match self.model.effective_membership_role(declaration)? {
+            crate::MembershipRole::Actor => Some(CASE_ACTOR_EDGE),
+            crate::MembershipRole::Subject => Some(CASE_SUBJECT_EDGE),
+            _ => None,
+        }
+    }
+
     fn diagram_entries_for(&self, source: ElementSource) -> BTreeMap<SymbolId, SymbolEntry> {
         let mut entries = BTreeMap::new();
         for &kind in ElementKind::ALL {
@@ -2012,6 +2068,13 @@ fn is_declaration_structure(kind: ElementKind) -> bool {
     !kind.conforms_to(ElementKind::Usage)
         && (kind.conforms_to(ElementKind::Multiplicity)
             || kind.conforms_to(ElementKind::Expression))
+}
+
+fn is_use_case(kind: ElementKind) -> bool {
+    matches!(
+        kind,
+        ElementKind::UseCaseDefinition | ElementKind::UseCaseUsage
+    )
 }
 
 fn relationship_is_required(view: DiagramViewKind, kind: DiagramRelationshipKind) -> bool {

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::{json, Map, Value};
+use sysml_contract::CASE_ACTOR_EDGE;
 
 use crate::graph_normalization::{
     is_connector_usage_element_type, is_overview_visual_element_type, normalize_edge_kind,
@@ -227,10 +228,18 @@ fn general_node_box(node: &Value) -> (f64, f64, crate::sysml_node::Compartments)
     let label = as_string(field(node, "label"), "");
     let kind = as_string(field(node, "kind"), "");
     let attributes = node_attributes(node);
-    let compartments = collect_compartments(&label, &kind, &attributes);
+    let compartments = crate::nodes::general_compartments(
+        collect_compartments(&label, &kind, &attributes),
+        &attributes,
+    );
     let state = node_chrome_state_from_attributes(&attributes);
     let width = compute_node_width(&compartments, &state);
     let height = compute_node_height(&compartments, width, &state);
+    let height = if crate::nodes::is_case_actor(&attributes) {
+        height.max(84.0)
+    } else {
+        height
+    };
     (width, height, compartments)
 }
 
@@ -437,13 +446,21 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     } else {
         None
     };
+    let mut layout_options = build_elk_layout_options(
+        ElkViewKind::General,
+        &[("elk.hierarchyHandling", hierarchy_handling)],
+    );
+    // Side attachments keep actor lines clear of the labels below the figures.
+    if diagram_edges
+        .iter()
+        .any(|edge| field(edge, "edgeKind").as_str() == Some(CASE_ACTOR_EDGE))
+    {
+        layout_options.insert("elk.direction".into(), json!("RIGHT"));
+    }
     Some(GeneralElkGraphBuild {
         graph: json!({
             "id": "root",
-            "layoutOptions": build_elk_layout_options(
-                ElkViewKind::General,
-                &[("elk.hierarchyHandling", hierarchy_handling)],
-            ),
+            "layoutOptions": layout_options,
             "children": children,
             "edges": edges,
         }),

@@ -1,17 +1,129 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::Value;
+use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE};
 
 use crate::ibd_node::render_ibd_node;
 use crate::node_notation::{notation_role_from_attributes, resolve_node_chrome, ChromeOptions};
 use crate::svg::{format_number as n, Element};
 use crate::sysml_node::{
-    collect_compartments, node_chrome_state_from_attributes, render_node, RenderNodeOptions,
+    collect_compartments, node_chrome_state_from_attributes, render_node, wrap_element_name,
+    Compartments, RenderNodeOptions,
 };
 use crate::theme::{stroke_color_for_node, Theme};
 use crate::types::{
-    attr_bool, InterconnectionLayoutDto, InterconnectionLayoutNodeDto, LaidOutNode,
+    attr_bool, InterconnectionLayoutDto, InterconnectionLayoutNodeDto, LaidOutNode, Point,
     IBD_NODE_HEIGHT, IBD_NODE_WIDTH,
 };
 
+const ACTOR_HEAD_TOP: f64 = 5.0;
+const ACTOR_ARM_Y: f64 = 21.0;
+const ACTOR_ARM_HALF_SPAN: f64 = 9.0;
+
+pub(crate) fn is_case_actor(attributes: &BTreeMap<String, Value>) -> bool {
+    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_ACTOR_EDGE)
+}
+
+/// Continue from the layout bounds to the actor figure while avoiding its label.
+pub(crate) fn actor_attachment(node: &LaidOutNode, contact: Point) -> Vec<Point> {
+    let center = node.x + node.width / 2.0;
+    let arm_y = node.y + ACTOR_ARM_Y;
+    let side_delta = contact.x - center;
+    if side_delta.abs() >= node.width / 2.0 - 1.0 {
+        return vec![
+            Point {
+                x: center + ACTOR_ARM_HALF_SPAN.copysign(side_delta),
+                y: arm_y,
+            },
+            Point {
+                x: contact.x,
+                y: arm_y,
+            },
+        ];
+    }
+    if contact.y < node.y + node.height / 2.0 {
+        return vec![
+            Point {
+                x: center,
+                y: node.y + ACTOR_HEAD_TOP,
+            },
+            Point {
+                x: center,
+                y: contact.y,
+            },
+        ];
+    }
+    let margin = node.x + node.width - 3.0;
+    vec![
+        Point {
+            x: center + ACTOR_ARM_HALF_SPAN,
+            y: arm_y,
+        },
+        Point {
+            x: margin,
+            y: arm_y,
+        },
+        Point {
+            x: margin,
+            y: contact.y,
+        },
+    ]
+}
+
+fn is_case_subject(attributes: &BTreeMap<String, Value>) -> bool {
+    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_SUBJECT_EDGE)
+}
+
+pub(crate) fn general_compartments(
+    mut compartments: Compartments,
+    attributes: &BTreeMap<String, Value>,
+) -> Compartments {
+    if is_case_subject(attributes) {
+        compartments.stereotype = "subject".to_owned();
+    }
+    compartments
+}
+
+fn draw_case_actor(compartments: &Compartments, width: f64, theme: &Theme) -> Element {
+    let x = width / 2.0;
+    let stroke = stroke_color_for_node(theme);
+    let mut actor = Element::new("g")
+        .attr("class", "case-actor-symbol")
+        .child(
+            Element::new("circle")
+                .attr_f("cx", x)
+                .attr_f("cy", ACTOR_HEAD_TOP * 2.0)
+                .attr("r", "5")
+                .style("fill", "none")
+                .style("stroke", stroke),
+        )
+        .child(
+            Element::new("path")
+                .attr("transform", format!("translate({x},0)"))
+                .attr("d", format!(
+                    "M0,15V32 M-{ACTOR_ARM_HALF_SPAN},{ACTOR_ARM_Y}H{ACTOR_ARM_HALF_SPAN} M-8,43L0,32L8,43"
+                ))
+                .style("fill", "none")
+                .style("stroke", stroke),
+        );
+    let name = match compartments.typing_line() {
+        Some(typing) => format!("{} {typing}", compartments.name),
+        None => compartments.name.clone(),
+    };
+    let limit = ((width - 12.0) / 6.0).max(8.0) as usize;
+    for (index, line) in wrap_element_name(&name, limit, 2).into_iter().enumerate() {
+        actor = actor.child(
+            Element::new("text")
+                .attr_f("x", x)
+                .attr_f("y", 59.0 + index as f64 * 13.0)
+                .attr("text-anchor", "middle")
+                .attr("font-size", "11")
+                .style("fill", theme.text_primary)
+                .text(line),
+        );
+    }
+    actor
+}
 /// Port of the non-interconnection branch of `drawNodes` in `render/drawing.ts`. The
 /// interconnection/IBD branch (`renderIbdNode`) is out of scope for this spike.
 pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
@@ -50,10 +162,13 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
             .compartments
             .clone()
             .unwrap_or_else(|| collect_compartments(&node.label, &node.kind, &node.attributes));
-        let chrome = resolve_node_chrome(
-            notation_role_from_attributes(&node.attributes),
-            ChromeOptions::default(),
-        );
+        let compartments = general_compartments(compartments, &node.attributes);
+        let role = if is_case_subject(&node.attributes) {
+            crate::node_notation::NotationRole::Definition
+        } else {
+            notation_role_from_attributes(&node.attributes)
+        };
+        let chrome = resolve_node_chrome(role, ChromeOptions::default());
         let state = node_chrome_state_from_attributes(&node.attributes);
         let width = if node.width > 0.0 { node.width } else { 200.0 };
         let height = if node.height > 0.0 { node.height } else { 70.0 };
@@ -74,6 +189,10 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
             .attributes
             .get("generalContainerHeaderHeight")
             .and_then(|value| value.as_f64());
+        if is_case_actor(&node.attributes) {
+            layer = layer.child(outer.child(draw_case_actor(&compartments, width, theme)));
+            continue;
+        }
         outer = outer.child(render_node(
             &compartments,
             RenderNodeOptions {
@@ -83,6 +202,7 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
                 height: header_height.unwrap_or(height),
                 node_class: String::new(),
                 data_element_name: &node.label,
+                heading: is_case_subject(&node.attributes).then_some("subject"),
                 stroke_color: stroke_color_for_node(theme),
                 selected: false,
                 chrome,

@@ -3307,6 +3307,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             &navigation,
         )));
     }
+    let case_parameters: HashMap<_, _> = projection_edges
+        .iter()
+        .filter_map(|edge| {
+            use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE};
+            let role = field(edge, "kind").as_str()?;
+            matches!(role, CASE_ACTOR_EDGE | CASE_SUBJECT_EDGE)
+                .then_some((field(edge, "source").as_u64()?, role))
+        })
+        .collect();
     let mut nodes: Vec<Value> = projection_nodes
         .iter()
         .enumerate()
@@ -3375,6 +3384,9 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             })
         })
         .collect();
+    for (index, role) in case_parameters {
+        nodes[index as usize]["attributes"]["caseParameter"] = json!(role);
+    }
     for (owner_index, raw) in projection_nodes.iter().enumerate() {
         let compartments: Vec<Value> = as_array(field(raw, "compartments"))
             .iter()
