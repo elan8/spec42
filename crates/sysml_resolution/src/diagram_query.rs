@@ -741,7 +741,7 @@ impl PublishedResolution {
             .filter(|obstacle| matches!(obstacle, crate::PublicationObstacle::NonConverged))
             .map(|_| DiagramIncompleteReason::NonConverged)
             .collect::<BTreeSet<_>>();
-        let rendering = self.diagram_rendering(view, view_entry.kind);
+        let mut rendering = self.diagram_rendering(view, view_entry.kind);
         let textual = matches!(
             rendering,
             Some(DiagramRendering::Supported {
@@ -790,6 +790,30 @@ impl PublishedResolution {
                 true
             })
             .collect::<BTreeSet<_>>();
+        let mut interconnection_presentation = view_entry.kind == DiagramViewKind::Interconnection;
+        if view_entry.kind == DiagramViewKind::General {
+            if let Some(DiagramRendering::Supported {
+                kind: DiagramRenderingKind::InterconnectionDiagram,
+                target,
+            }) = rendering
+            {
+                interconnection_presentation = roots.iter().all(|root| {
+                    all.get(root).is_some_and(|entry| {
+                        matches!(
+                            entry.kind,
+                            ElementKind::PartDefinition | ElementKind::PartUsage
+                        )
+                    })
+                });
+                if !interconnection_presentation {
+                    rendering = Some(DiagramRendering::Unsupported {
+                        target,
+                        kind: Some(DiagramRenderingKind::InterconnectionDiagram),
+                    });
+                    reasons.insert(DiagramIncompleteReason::ViewRenderingUnsupported);
+                }
+            }
+        }
         reasons.extend(exposed.obstacles.iter().map(diagram_exposure_reason));
 
         let mut direct_children = BTreeMap::<SymbolId, Vec<SymbolId>>::new();
@@ -1327,6 +1351,9 @@ impl PublishedResolution {
                         );
                         continue;
                     };
+                    let required = relationship_is_required(view_entry.kind, kind)
+                        || (interconnection_presentation
+                            && kind == DiagramRelationshipKind::ConnectorEnd);
                     let target = match &relationship.target {
                         RelationshipTarget::Resolved(target) => {
                             let endpoint = contextual_endpoint(
@@ -1339,7 +1366,7 @@ impl PublishedResolution {
                             // SysML 8.2.3.13: a flow between features of two ports is shown
                             // on the line between those ports. Its end is a feature the view
                             // does not draw, so remember the element of its path that it does.
-                            if view_entry.kind == DiagramViewKind::Interconnection
+                            if interconnection_presentation
                                 && matches!(
                                     kind,
                                     DiagramRelationshipKind::FlowSource
@@ -1364,7 +1391,7 @@ impl PublishedResolution {
                             DiagramRelationshipTarget::Resolved(endpoint)
                         }
                         RelationshipTarget::Ambiguous(candidates) => {
-                            if relationship_is_required(view_entry.kind, kind) {
+                            if required {
                                 reasons.insert(DiagramIncompleteReason::RelationshipAmbiguous {
                                     relationship: kind,
                                 });
@@ -1386,7 +1413,7 @@ impl PublishedResolution {
                             )
                         }
                         RelationshipTarget::Unresolved => {
-                            if relationship_is_required(view_entry.kind, kind) {
+                            if required {
                                 reasons.insert(DiagramIncompleteReason::RelationshipUnresolved {
                                     relationship: kind,
                                 });
@@ -1394,7 +1421,7 @@ impl PublishedResolution {
                             DiagramRelationshipTarget::Unresolved
                         }
                         RelationshipTarget::Unsupported => {
-                            if relationship_is_required(view_entry.kind, kind) {
+                            if required {
                                 reasons.insert(DiagramIncompleteReason::RelationshipUnsupported {
                                     relationship: kind,
                                 });
@@ -1489,7 +1516,8 @@ impl PublishedResolution {
             if matches!(
                 view_entry.kind,
                 DiagramViewKind::General | DiagramViewKind::Grid
-            ) {
+            ) && !(interconnection_presentation && is_binding_connector(element.kind))
+            {
                 if let Some((source_kind, target_kind, kind)) =
                     general_binary_relationship(element.kind)
                 {
@@ -1540,7 +1568,7 @@ impl PublishedResolution {
                 continue;
             }
             // A flow whose ends are features of ports runs between those ports.
-            if view_entry.kind == DiagramViewKind::Interconnection {
+            if interconnection_presentation {
                 let end = |wanted: DiagramRelationshipKind| {
                     outgoing
                         .iter()
@@ -1574,9 +1602,7 @@ impl PublishedResolution {
             // A `bind a = b.c` usage publishes `bindSource` plus one `memberAccessOperand` for the
             // dotted side. Those are the binding's two ends. Counting only the member-access
             // operand makes a delegation look like an unresolved `connectorEnd`.
-            if view_entry.kind == DiagramViewKind::Interconnection
-                && is_binding_connector(element.kind)
-            {
+            if interconnection_presentation && is_binding_connector(element.kind) {
                 let mut ends = outgoing
                     .iter()
                     .filter(|relationship| {
@@ -1646,10 +1672,9 @@ impl PublishedResolution {
             // a connection is an edge, not a peer box. An end that is unresolved, ambiguous, or
             // resolved outside the projection is a typed incomplete reason, never a guessed line.
             {
-                // The dotted `connect a.b to c.d` ends and the typed incomplete reasons are an
-                // Interconnection View concern; other views keep the prior plain-`connectorEnd`
-                // behaviour untouched. Binding connectors are composed above from their own ends.
-                let dotted_ends = view_entry.kind == DiagramViewKind::Interconnection
+                // Interconnection notation draws dotted ends and reports their limitations.
+                // Binding connectors are composed above from their own ends.
+                let dotted_ends = interconnection_presentation
                     && is_connector_edge_element(element.kind)
                     && !is_binding_connector(element.kind);
                 let ends = outgoing
@@ -1851,7 +1876,7 @@ impl PublishedResolution {
         {
             reasons.insert(DiagramIncompleteReason::GeometryFactsUnavailable);
         }
-        let port_families = if view_entry.kind == DiagramViewKind::Interconnection {
+        let port_families = if interconnection_presentation {
             self.interconnection_port_families(&elements, &edges)
         } else {
             Box::default()
@@ -2134,7 +2159,7 @@ impl PublishedResolution {
                 }
             }
             (
-                DiagramViewKind::Interconnection,
+                DiagramViewKind::Interconnection | DiagramViewKind::General,
                 Some(DiagramRenderingKind::InterconnectionDiagram),
             ) => DiagramRendering::Supported {
                 target,

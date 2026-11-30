@@ -243,13 +243,14 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       },
     };
   }
-  if (projection.kind === "interconnection-view") {
+  const interconnection = projection.kind === "interconnection-view" ? projection.metadata : input.interconnectionMetadata;
+  if (interconnection) {
     return prepareInterconnectionFromTypedProjection({
       name: selected.name,
       nodes: projection.nodes,
       edges: projection.edges,
       exposedRoots: projection.exposedRoots,
-      metadata: projection.metadata,
+      metadata: interconnection,
       references,
       navigation,
     });

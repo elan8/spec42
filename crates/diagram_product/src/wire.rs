@@ -23,6 +23,9 @@ pub struct DiagramProduct {
     #[serde(default)]
     #[ts(optional)]
     pub textual_notation: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub interconnection_metadata: Option<InterconnectionMetadata>,
     pub completeness: Completeness,
     pub projection: Projection,
 }

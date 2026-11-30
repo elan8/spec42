@@ -119,8 +119,8 @@ The selected rendering leaves the view's exposed and filtered content intact.
 The optional top-level `rendering` fact selects the presentation. Its absence uses the view kind's
 default notation. A resolved fact records the rendering target as an interned semantic reference,
 the recognized kind, and whether the pairing is supported. A custom rendering with no recognized
-specialization has a null kind. Element tables work on every view kind, and interconnection
-rendering works on interconnection views. Other pairings and ambiguous or unresolved selections produce a typed completeness
+specialization has a null kind. Element tables and textual rendering work on every view kind.
+Pairings outside the supported combinations and ambiguous or unresolved selections produce a typed completeness
 reason and a drawing diagnostic in the viewer or SVG export. The JSON product remains available.
 
 Schema 15 adds `elementTable` for `asElementTable` and its specializations. Each exposed element
@@ -154,6 +154,12 @@ the projection selects the authored source ranges of exposed roots and excludes 
 declarations rejected by the view's filters. The product formats those excerpts from the
 same immutable source revision resolved by the model. The `textualNotation` field carries
 the result for rendering and export.
+
+Interconnection notation works on interconnection views and on general views whose exposed
+roots are parts or part definitions. In the latter case the product retains the general
+projection and supplies `interconnectionMetadata` over the same occurrences. The drawing
+uses the typed interconnection metadata, connector edges and port families. A nonstructural
+exposed root produces the typed unsupported-rendering reason.
 
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,

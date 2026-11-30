@@ -225,6 +225,40 @@ fn tree_and_textual_rendering_use_the_selected_view_content() {
 }
 
 #[test]
+fn structural_general_views_can_draw_in_interconnection_notation() {
+    let payload = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_interconnection_general.md"
+    ));
+    assert_eq!(payload["selectedView"]["kind"], "general-view");
+    assert_eq!(payload["projection"]["kind"], "general-view");
+    assert_eq!(payload["completeness"]["status"], "complete");
+    assert_eq!(payload["rendering"]["status"], "supported");
+    assert_eq!(
+        payload["interconnectionMetadata"]["ports"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(payload["projection"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "connector"));
+    let svg = render_svg_from_payload(&payload, 800.0, 600.0).expect("interconnection drawing");
+    for label in ["Assembly", "sender", "receiver", "output", "input"] {
+        assert!(svg.contains(label), "{label} is missing from the drawing");
+    }
+
+    let unsupported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_interconnection_unsupported.md"
+    ));
+    assert_eq!(unsupported["rendering"]["status"], "unsupported");
+    assert_eq!(unsupported["projection"]["nodes"][0]["name"], "systemNeed");
+    assert!(render_svg_from_payload(&unsupported, 800.0, 600.0).is_err());
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

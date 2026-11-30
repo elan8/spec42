@@ -3380,13 +3380,24 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             },
         })));
     }
-    if selected_kind == "interconnection-view" {
+    if selected_kind == "interconnection-view" || rendering_kind == Some("interconnection-diagram")
+    {
+        let metadata = if selected_kind == "interconnection-view" {
+            field(projection, "metadata")
+        } else {
+            field(input, "interconnectionMetadata")
+        };
+        if !metadata.is_object() {
+            return Some(Err(
+                "the projected interconnection metadata is missing".to_owned()
+            ));
+        }
         return Some(Ok(prepare_interconnection_from_typed_projection(
             selected_name,
             projection_nodes,
             projection_edges,
             field(projection, "exposedRoots"),
-            field(projection, "metadata"),
+            metadata,
             &references,
             as_array(field(projection, "relationships")),
             &navigation,

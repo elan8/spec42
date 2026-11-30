@@ -1551,6 +1551,26 @@ impl GeneratorModelView {
             .rendering
             .map(|rendering| self.diagram_rendering(rendering))
             .transpose()?;
+        let interconnection_metadata = (view.kind == DiagramViewKind::GeneralView
+            && matches!(
+                rendering,
+                Some(spec42_generator_protocol::DiagramRendering::Supported {
+                    kind: spec42_generator_protocol::DiagramRenderingKind::InterconnectionDiagram,
+                    ..
+                })
+            ))
+        .then(|| {
+            diagram_metadata(
+                DiagramViewKind::InterconnectionView,
+                &roots,
+                &elements,
+                &relationships,
+                &edges,
+                &scene,
+                Vec::new(),
+                port_families.clone(),
+            )
+        });
         let metadata =
             if let Some(spec42_generator_protocol::DiagramRendering::Matrix { selection, .. }) =
                 &rendering
@@ -1599,6 +1619,7 @@ impl GeneratorModelView {
                 .as_deref()
                 .map(|fragments| self.diagram_textual_notation(fragments))
                 .transpose()?,
+            interconnection_metadata,
         })
     }
 
@@ -2632,26 +2653,26 @@ fn grid_metadata(
     let relationships = edges
         .iter()
         .enumerate()
-        .filter(
-            |(_, edge)| match (&edge.kind, selection.map(|value| value.relationship)) {
-                (DiagramEdgeKind::Relationship(_), None) => true,
-                (
-                    DiagramEdgeKind::Relationship(
-                        RelationshipKind::Satisfy | RelationshipKind::NotSatisfy,
-                    ),
-                    Some(DiagramMatrixRelationship::Satisfaction),
-                )
-                | (
-                    DiagramEdgeKind::Relationship(RelationshipKind::Verify),
-                    Some(DiagramMatrixRelationship::Verification),
-                )
-                | (
-                    DiagramEdgeKind::Relationship(RelationshipKind::Derivation),
-                    Some(DiagramMatrixRelationship::Derivation),
-                ) => true,
-                _ => false,
-            },
-        )
+        .filter(|(_, edge)| {
+            matches!(
+                (&edge.kind, selection.map(|value| value.relationship)),
+                (DiagramEdgeKind::Relationship(_), None)
+                    | (
+                        DiagramEdgeKind::Relationship(
+                            RelationshipKind::Satisfy | RelationshipKind::NotSatisfy,
+                        ),
+                        Some(DiagramMatrixRelationship::Satisfaction),
+                    )
+                    | (
+                        DiagramEdgeKind::Relationship(RelationshipKind::Verify),
+                        Some(DiagramMatrixRelationship::Verification),
+                    )
+                    | (
+                        DiagramEdgeKind::Relationship(RelationshipKind::Derivation),
+                        Some(DiagramMatrixRelationship::Derivation),
+                    )
+            )
+        })
         .filter(|(_, edge)| roots.contains(&edge.source_occurrence))
         .filter(|(_, edge)| roots.contains(&edge.target_occurrence))
         .collect::<Vec<_>>();
@@ -2673,27 +2694,26 @@ fn grid_metadata(
             cells: Vec::new(),
         };
     }
-    let along = |end: fn(&DiagramEdge) -> &DiagramOccurrenceIdentity| {
+    type EdgeEnd = fn(&DiagramEdge) -> &DiagramOccurrenceIdentity;
+    let along = |end: EdgeEnd| {
         roots
             .iter()
             .filter(|root| relationships.iter().any(|(_, edge)| end(edge) == *root))
             .cloned()
             .collect::<Vec<_>>()
     };
-    let (row, column): (
-        fn(&DiagramEdge) -> &DiagramOccurrenceIdentity,
-        fn(&DiagramEdge) -> &DiagramOccurrenceIdentity,
-    ) = if selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target) {
-        (
-            |edge| &edge.target_occurrence,
-            |edge| &edge.source_occurrence,
-        )
-    } else {
-        (
-            |edge| &edge.source_occurrence,
-            |edge| &edge.target_occurrence,
-        )
-    };
+    let (row, column): (EdgeEnd, EdgeEnd) =
+        if selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target) {
+            (
+                |edge| &edge.target_occurrence,
+                |edge| &edge.source_occurrence,
+            )
+        } else {
+            (
+                |edge| &edge.source_occurrence,
+                |edge| &edge.target_occurrence,
+            )
+        };
     DiagramViewMetadata::Grid {
         layout: DiagramGridLayout::RelationshipMatrix,
         rows: along(row),

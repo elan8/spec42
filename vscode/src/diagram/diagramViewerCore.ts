@@ -368,6 +368,18 @@ export function parseDiagramProduct(text: string): DiagramProduct {
     throw new Error(`Generated diagram product does not match schema version ${DIAGRAM_PRODUCT_SCHEMA_VERSION}.`);
   }
   const presentationKeys = (projection.nodes as Array<{ presentationKey: string }>).map(node => node.presentationKey);
+  const rendering = product.rendering as Record<string, unknown> | undefined;
+  const crossKindInterconnection = rendering?.status === "supported" &&
+    rendering.kind === "interconnection-diagram" && view.kind !== "interconnection-view";
+  const interconnection = product.interconnectionMetadata as Record<string, unknown> | undefined;
+  if (crossKindInterconnection
+    ? !interconnection || !["parts", "ports", "connectors"].every(key => {
+      const members = interconnection[key];
+      return Array.isArray(members) && members.every(index => indexIn(index, (projection.nodes as unknown[]).length));
+    }) || !Array.isArray(interconnection.portFamilies)
+    : interconnection !== undefined) {
+    throw new Error("Generated diagram product has invalid interconnection metadata.");
+  }
   if (new Set(presentationKeys).size !== presentationKeys.length) {
     throw new Error("Generated diagram product has duplicate presentation keys.");
   }

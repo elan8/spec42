@@ -191,6 +191,7 @@ flowchart BT
     kpar --> query
     langsvc --> query
     gen --> query
+    gen -->|source formatting| langsvc
     tools --> query
     catalog --> kpar
     workspace --> query
@@ -237,7 +238,7 @@ are hosts. No grey or green edge reaches yellow.
 | `workspace` | batch host: engine, directory snapshot, validation path and reports, comparison, schema versions | `sysml_query`, `library_catalog`, `language_service`, `sysml_diagnostics` |
 | `lsp_server` | editor host: session, LSP handlers, host adapters; owns no validation pipeline and no batch entry point | consumers above, not `workspace` |
 | `server` | CLI, MCP, and LSP binary; validation through `workspace`, `lsp_server` is a launch edge only | consumers above |
-| `generator_api`, `generator_host`, `generator_conformance` | sandboxed generators over typed model queries | `sysml_query` |
+| `generator_api`, `generator_host`, `generator_conformance` | sandboxed generators over typed model queries | `sysml_query`, `language_service` for source formatting |
 
 ## Hosts
 

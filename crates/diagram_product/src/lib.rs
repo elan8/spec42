@@ -40,6 +40,8 @@ struct DiagramProduct<'a> {
     element_table: Option<wire::ElementTable>,
     #[serde(skip_serializing_if = "Option::is_none")]
     textual_notation: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interconnection_metadata: Option<Value>,
     completeness: Completeness,
     projection: Value,
 }
@@ -148,6 +150,11 @@ fn product_json(
         .as_ref()
         .map(|table| normalized.element_table(table))
         .transpose()?;
+    let interconnection_metadata = projection
+        .interconnection_metadata
+        .as_ref()
+        .map(|metadata| normalized.metadata(metadata, &projection.edges))
+        .transpose()?;
     let product = DiagramProduct {
         schema_version: SCHEMA_VERSION,
         model_digest: projection.model_digest.clone(),
@@ -158,6 +165,7 @@ fn product_json(
         rendering,
         element_table,
         textual_notation: projection.textual_notation.as_deref(),
+        interconnection_metadata,
         completeness: Completeness {
             status: if reasons.is_empty() {
                 "complete"
@@ -292,6 +300,9 @@ impl NormalizedProduct {
             }
         }
         collect_metadata_references(&mut references, &typed.metadata);
+        if let Some(metadata) = &typed.interconnection_metadata {
+            collect_metadata_references(&mut references, metadata);
+        }
         collect_scene_sources(&mut sources, &typed.scene);
         for reason in &typed.incomplete_reasons {
             collect_reason_reference(&mut references, reason);
@@ -1396,6 +1407,7 @@ mod tests {
             rendering: None,
             element_table: None,
             textual_notation: None,
+            interconnection_metadata: None,
         }
     }
 

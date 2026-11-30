@@ -31,6 +31,7 @@ describe("visual review corpus", () => {
   const unsupported = new Map([
     ["diagram_rendering_unsupported.md", "Rendering tree-diagram is unsupported for interconnection-view."],
     ["diagram_rendering_matrix_unsupported.md", "Rendering relationship-matrix is unsupported for grid-view."],
+    ["diagram_rendering_interconnection_unsupported.md", "Rendering interconnection-diagram is unsupported for general-view."],
   ]);
   it.each(productFiles().filter(file => !unsupported.has(file)))("prepares %s as a native view", (file) => {
     const prepared = preparedFromSnapshot(file);
