@@ -361,7 +361,7 @@ function renderWhatsIncluded(meta) {
     `| | |`,
     `| --- | --- |`,
     `| Extension version | \`${meta.spec42Version}\` |`,
-    `| Marketplace | [SysML v2 Editor (Spec42)](https://marketplace.visualstudio.com/items?itemName=Elan8.spec42) |`,
+    `| Marketplace | [Spec42 – SysML v2 Editor & Diagrams](https://marketplace.visualstudio.com/items?itemName=Elan8.spec42) |`,
     `| Source | [elan8/spec42](https://github.com/elan8/spec42) |`,
     "",
     "## Bundled libraries",

@@ -70,7 +70,7 @@ own repositories.
 
 ## Get started
 
-1. Install **[SysML v2 Editor](https://marketplace.visualstudio.com/items?itemName=Elan8.spec42)** from the VS Code Marketplace.
+1. Install **[Spec42 – SysML v2 Editor & Diagrams](https://marketplace.visualstudio.com/items?itemName=Elan8.spec42)** from the VS Code Marketplace.
 2. Open a `.sysml` / `.kerml` file, or try the bundled **timer** example from the Spec42 sidebar.
 3. Follow the full walkthrough in **[Getting Started](docs/user/GETTING-STARTED.md)**.
 
