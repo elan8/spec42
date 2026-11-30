@@ -473,7 +473,7 @@ jobs:
 
           ## Installation
 
-          - VS Code: install the attached .vsix, or install **SysML v2 Editor** from the Visual Studio Marketplace.
+          - VS Code: install the attached .vsix, or install **Spec42 – SysML v2 Editor & Diagrams** from the Visual Studio Marketplace.
           - CLI: download the platform archive for your OS and put \`spec42\` on your PATH.
           - GitHub Action: use \`elan8/spec42@${TAG}\` in workflows to install this release and run \`spec42 check\`.
           - Zed: download and extract the attached spec42-zed bundle, then use **Install Dev Extension** and select the extracted \`zed\` directory.

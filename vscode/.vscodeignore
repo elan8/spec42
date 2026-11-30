@@ -8,6 +8,7 @@ target/**
 scripts/**
 diagram-renderer/**
 media/doc42-preview.mjs
+media/marketplace/**
 tests/**
 out/test/**
 out/**
