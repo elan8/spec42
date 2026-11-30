@@ -284,7 +284,7 @@ package SequenceOutside {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:2217f62073824d52eb25a7e5845317178fbbbf4d70f69a568e1634c13543a0b0",
   "documents": [
     {

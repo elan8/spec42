@@ -379,7 +379,7 @@ package ScenarioViews {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:2682d86f4f94cef76cdba8a78b51fb62fb4bd62370b2f61b7989772087bea736",
   "documents": [
     {

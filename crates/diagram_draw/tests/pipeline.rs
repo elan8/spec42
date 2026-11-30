@@ -38,7 +38,7 @@ fn effective_rendering_controls_drawing_without_changing_view_content() {
         "../../../tests/snapshots/generation/diagram_rendering_unsupported.md"
     ));
     assert_eq!(unsupported["rendering"]["status"], "unsupported");
-    assert_eq!(unsupported["rendering"]["kind"], "element-table");
+    assert_eq!(unsupported["rendering"]["kind"], "tree-diagram");
     assert_eq!(
         unsupported["completeness"]["reasons"],
         json!([{ "code": "view-rendering-unsupported" }])
@@ -52,7 +52,54 @@ fn effective_rendering_controls_drawing_without_changing_view_content() {
     );
     let error = render_svg_from_payload(&unsupported, 800.0, 600.0).unwrap_err();
     assert!(matches!(error, PipelineError::InvalidPayload(message)
-        if message.contains("element-table is unsupported for interconnection-view")));
+        if message.contains("tree-diagram is unsupported for interconnection-view")));
+}
+
+#[test]
+fn element_table_preserves_the_view_kind_and_draws_the_projected_columns() {
+    let requirements = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_element_table_general.md"
+    ));
+    assert_eq!(requirements["projection"]["kind"], "general-view");
+    assert_eq!(
+        requirements["elementTable"]["rows"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let cells = &requirements["elementTable"]["rows"][0]["cells"];
+    assert_eq!(cells[0], "REQ-01");
+    assert_eq!(cells[1], "Temperature");
+    assert_eq!(cells[2], "The controller shall measure temperature.");
+    assert_eq!(cells[3], "ceiling");
+    let svg = render_svg_from_payload(&requirements, 800.0, 600.0).expect("requirement table");
+    assert!(svg.contains("grid-view-table"));
+    for label in [
+        "Identifier",
+        "Name",
+        "Documentation",
+        "parameters",
+        "structure",
+        "REQ-01",
+        "The controller shall measure temperature.",
+    ] {
+        assert!(svg.contains(label), "{label} is missing from the table");
+    }
+
+    let parts = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_element_table_interconnection.md"
+    ));
+    assert_eq!(parts["projection"]["kind"], "interconnection-view");
+    assert_eq!(parts["projection"]["nodes"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        parts["elementTable"]["rows"][0]["cells"],
+        json!(["P-01", "assembly"])
+    );
+    let svg =
+        render_svg_from_payload(&parts, 800.0, 600.0).expect("interconnection contents as a table");
+    assert!(svg.contains("grid-view-table"));
+    assert_eq!(svg.matches("class=\"grid-row\"").count(), 1);
 }
 
 #[test]

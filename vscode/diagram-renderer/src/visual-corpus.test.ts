@@ -37,6 +37,6 @@ describe("visual review corpus", () => {
 
   it("reports an unsupported rendering before preparing a drawing", () => {
     expect(() => preparedFromSnapshot(unsupportedRendering))
-      .toThrow("Rendering element-table is unsupported for interconnection-view.");
+      .toThrow("Rendering tree-diagram is unsupported for interconnection-view.");
   });
 });

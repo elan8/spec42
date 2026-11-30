@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Diagram rendering.** Diagram product schema 14 reports the effective SysML `render`
-  selection, including inherited selections. Unsupported pairings produce a diagnostic
-  when drawing the view. Rebuild WebAssembly generator plugins against the updated protocol.
+- **Diagram rendering.** Diagram product schema 15 reports the effective SysML `render`
+  selection, including inherited selections. Element-table rendering supplies a row for
+  each exposed element and applies the rendering's column views. Unsupported pairings
+  produce a drawing diagnostic. Rebuild WebAssembly generator plugins against the updated protocol.
 
 ## [0.64.0]
 

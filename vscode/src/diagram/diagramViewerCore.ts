@@ -309,6 +309,24 @@ function isRendering(value: unknown, referenceCount: number): boolean {
   }
 }
 
+function isElementTable(value: unknown, rendering: unknown, referenceCount: number, sourceCount: number): boolean {
+  const selection = rendering as Record<string, unknown> | undefined;
+  const expected = selection?.status === "supported" && selection.kind === "element-table";
+  if (!expected) return value === undefined;
+  if (!value || typeof value !== "object") return false;
+  const { columns, rows } = value as Record<string, unknown>;
+  if (!Array.isArray(columns) || columns.length < 2 || !Array.isArray(rows)) return false;
+  return columns.every((column, index) => {
+    if (!column || typeof column !== "object") return false;
+    if (index === 0) return column.kind === "identifier";
+    if (index === 1) return column.kind === "name";
+    if (index === 2 && column.kind === "documentation") return true;
+    return column.kind === "view" && indexIn(column.reference, referenceCount) && typeof column.name === "string";
+  }) && rows.every(row => row && indexIn(row.reference, referenceCount) &&
+    indexIn(row.source, sourceCount) && Array.isArray(row.cells) && row.cells.length === columns.length &&
+    row.cells.every((cell: unknown) => cell === null || typeof cell === "string"));
+}
+
 export function parseDiagramProduct(text: string): DiagramProduct {
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > MAX_DIAGRAM_PRODUCT_BYTES) throw new Error(oversizedProductMessage(text, bytes));
@@ -328,6 +346,7 @@ export function parseDiagramProduct(text: string): DiagramProduct {
       !Array.isArray(sources) || !sources.every((source) => isDiagramSource(source, documents.length)) ||
       !Array.isArray(references) || !references.every((reference) => isProductReference(reference, documents.length, sources.length, references.length)) ||
       !isRendering(product.rendering, references.length) ||
+      !isElementTable(product.elementTable, product.rendering, references.length, sources.length) ||
       !view || !DIAGRAM_VIEWS.some((candidate) => candidate.id === view.kind) ||
       !indexIn(view.reference, references.length) || !indexIn(view.source, sources.length) || typeof view.name !== "string" ||
       !completeness || !["complete", "incomplete"].includes(String(completeness.status)) || !Array.isArray(completeness.reasons) ||

@@ -295,7 +295,7 @@ package Membership {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:406a5b33c836d169768f0a815c741c93947507a005da7b753db8afb2a48ebb46",
   "documents": [
     {

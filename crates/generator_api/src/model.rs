@@ -1548,7 +1548,7 @@ impl GeneratorModelView {
             port_families,
         );
         Ok(DiagramViewProjection {
-            schema_version: 2,
+            schema_version: 3,
             model_digest: self.model_digest.clone(),
             view,
             completeness: if reasons.is_empty() {
@@ -1571,6 +1571,10 @@ impl GeneratorModelView {
             rendering: projection
                 .rendering
                 .map(|rendering| self.diagram_rendering(rendering))
+                .transpose()?,
+            element_table: projection
+                .element_table
+                .map(|table| self.diagram_element_table(table))
                 .transpose()?,
         })
     }
@@ -2015,6 +2019,55 @@ impl GeneratorModelView {
             })?,
             source_domain: diagram_source_domain(registered.source),
         })
+    }
+
+    fn diagram_element_table(
+        &self,
+        table: sysml_query::resolved_slice::DiagramElementTable,
+    ) -> Result<spec42_generator_protocol::DiagramElementTable, ModelQueryError> {
+        use spec42_generator_protocol::{
+            DiagramElementTable, DiagramTableColumn as Wire, DiagramTableRow,
+        };
+        use sysml_query::resolved_slice::DiagramTableColumn as Owned;
+        let columns = table
+            .columns
+            .into_vec()
+            .into_iter()
+            .map(|column| {
+                Ok(match column {
+                    Owned::Identifier => Wire::Identifier,
+                    Owned::Name => Wire::Name,
+                    Owned::Documentation => Wire::Documentation,
+                    Owned::View { view, name } => Wire::View {
+                        view: self.diagram_reference(view)?,
+                        name: name.into(),
+                    },
+                })
+            })
+            .collect::<Result<_, ModelQueryError>>()?;
+        let rows = table
+            .rows
+            .into_vec()
+            .into_iter()
+            .map(|row| {
+                Ok(DiagramTableRow {
+                    element: self.diagram_reference(row.element)?,
+                    source: source_reference(
+                        &row.source,
+                        self.model
+                            .document_identity(row.source.document)
+                            .unwrap_or_default(),
+                    ),
+                    cells: row
+                        .cells
+                        .into_vec()
+                        .into_iter()
+                        .map(|cell| cell.map(String::from))
+                        .collect(),
+                })
+            })
+            .collect::<Result<_, ModelQueryError>>()?;
+        Ok(DiagramElementTable { columns, rows })
     }
 
     fn diagram_rendering(

@@ -1633,6 +1633,31 @@ pub struct DiagramViewProjection {
     pub metadata: DiagramViewMetadata,
     pub scene: DiagramScene,
     pub rendering: Option<DiagramRendering>,
+    pub element_table: Option<DiagramElementTable>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramElementTable {
+    pub columns: Vec<DiagramTableColumn>,
+    pub rows: Vec<DiagramTableRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub enum DiagramTableColumn {
+    Identifier,
+    Name,
+    Documentation,
+    View {
+        view: DiagramSemanticReference,
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramTableRow {
+    pub element: DiagramSemanticReference,
+    pub source: SourceReference,
+    pub cells: Vec<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1827,7 +1852,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0xfcc2da6f48b08a28,
+            SCHEMA_FINGERPRINT, 0x5523de0018c3c112,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1835,7 +1860,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0xdeb2c92d6e4cd403,
+            COMPATIBILITY_TOKEN, 0x101f0ad921b4a292,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

@@ -253,7 +253,7 @@ package BehaviorModel {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:f8e7d707b4f05519602115c6c9853340c96397b5d06745763651f1505269f6bd",
   "documents": [
     {

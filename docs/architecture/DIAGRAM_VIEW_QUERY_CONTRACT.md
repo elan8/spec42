@@ -116,12 +116,21 @@ feature specialization to the standard-library declarations `Views::asElementTab
 The original target remains available even when it specializes one of those declarations.
 The selected rendering leaves the view's exposed and filtered content intact.
 
-Schema 14 adds an optional top-level `rendering` fact. Its absence selects the view kind's
+The optional top-level `rendering` fact selects the presentation. Its absence uses the view kind's
 default notation. A resolved fact records the rendering target as an interned semantic reference,
 the recognized kind, and whether the pairing is supported. A custom rendering with no recognized
-specialization has a null kind. An interconnection view with interconnection rendering is currently
-supported. Other pairings and ambiguous or unresolved selections produce a typed completeness
+specialization has a null kind. Element tables work on every view kind, and interconnection
+rendering works on interconnection views. Other pairings and ambiguous or unresolved selections produce a typed completeness
 reason and a drawing diagnostic in the viewer or SVG export. The JSON product remains available.
+
+Schema 15 adds `elementTable` for `asElementTable` and its specializations. Each exposed element
+that passes the view's filters gets one row. The original projection retains the view kind and
+its content. Spec42 supplies Identifier (short name) and Name as leading columns and includes
+Documentation when the table contains requirements. A rendering's views that specialize the
+standard `columnView` contribute the remaining columns in semantic membership order. Spec42 applies
+each column view's exposure and filter to the row's members and displays the selected member names.
+A cell without a value is null. Each row retains the exposed element's semantic reference and
+source location.
 
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
@@ -154,7 +163,7 @@ complete item/part subtree; a descendant never becomes a loose root because its 
 
 ## Generated consumer contract
 
-The schema-14 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
+The schema-15 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
 reasons carry `diagnostics`, each with a `code`, `message`, and interned `source` index.
 Its `projection` is a discriminated union keyed by the view kind, so each view carries only its own metadata and scene
 shape. The Rust publisher validates every product against this contract before returning it.

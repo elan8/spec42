@@ -160,6 +160,26 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       } : {},
     };
   };
+  if (input.rendering?.status === "supported" && input.rendering.kind === "element-table") {
+    const table = input.elementTable;
+    if (!table) throw new Error("The projected element table is missing.");
+    const columns = table.columns.map((column, index) => {
+      const labels = { identifier: "Identifier", name: "Name", documentation: "Documentation" };
+      return { key: `c:${index}`, label: column.kind === "view" ? column.name : labels[column.kind] };
+    });
+    const nodes = table.rows.map((row, index) => ({
+      id: `table:${index}`, label: row.cells[1] ?? "", kind: "Element", ...navigation(row.source),
+      attributes: { semanticReference: references[row.reference] },
+    }));
+    const cells = table.rows.map((row, index) => ({
+      id: nodes[index].id,
+      ...Object.fromEntries(row.cells.map((cell, column) => [columns[column].key, cell])),
+    }));
+    return {
+      title: selected.name, view: "grid-view", nodes, edges: [],
+      meta: { elementTable: true, columns, cells, provisional: false },
+    };
+  }
   if (projection.kind === "state-transition-view") {
     const { scene } = projection;
     const frame = scene.frame;

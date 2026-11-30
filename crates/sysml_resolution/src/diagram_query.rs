@@ -449,6 +449,7 @@ pub struct DiagramStateTransition {
 pub struct DiagramViewProjection {
     pub view: DiagramViewCatalogEntry,
     pub rendering: Option<DiagramRendering>,
+    pub element_table: Option<DiagramElementTable>,
     pub exposed_roots: Box<[SymbolId]>,
     pub elements: Box<[DiagramElement]>,
     pub relationships: Box<[DiagramRelationship]>,
@@ -481,6 +482,28 @@ pub enum DiagramRendering {
     },
     Unresolved,
     Ambiguous,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramElementTable {
+    pub columns: Box<[DiagramTableColumn]>,
+    pub rows: Box<[DiagramTableRow]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagramTableColumn {
+    Identifier,
+    Name,
+    Documentation,
+    View { view: SymbolId, name: Box<str> },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramTableRow {
+    pub element: SymbolId,
+    pub source: SourceLocation,
+    /// One cell per column, in column order. An empty cell has no value.
+    pub cells: Box<[Option<Box<str>>]>,
 }
 
 /// Connectors whose ports belong to one family of related port definitions.
@@ -710,28 +733,7 @@ impl PublishedResolution {
                 true
             })
             .collect::<BTreeSet<_>>();
-        for obstacle in exposed.obstacles {
-            reasons.insert(match obstacle {
-                ViewExposureObstacle::ExposureUnresolved { exposure } => {
-                    DiagramIncompleteReason::ExposureUnresolved { exposure }
-                }
-                ViewExposureObstacle::ExposureAmbiguous { exposure, .. } => {
-                    DiagramIncompleteReason::ExposureAmbiguous { exposure }
-                }
-                ViewExposureObstacle::ExposureUnsupported { exposure } => {
-                    DiagramIncompleteReason::ExposureUnsupported { exposure }
-                }
-                ViewExposureObstacle::FilterUnresolved { .. } => {
-                    DiagramIncompleteReason::ViewFilterUnresolved
-                }
-                ViewExposureObstacle::FilterAmbiguous { .. } => {
-                    DiagramIncompleteReason::ViewFilterAmbiguous
-                }
-                ViewExposureObstacle::FilterUnsupported { .. } => {
-                    DiagramIncompleteReason::ViewFilterUnsupported
-                }
-            });
-        }
+        reasons.extend(exposed.obstacles.iter().map(diagram_exposure_reason));
 
         let mut direct_children = BTreeMap::<SymbolId, Vec<SymbolId>>::new();
         for entry in all.values() {
@@ -746,6 +748,20 @@ impl PublishedResolution {
             children.sort();
             children.dedup();
         }
+        let element_table = match rendering {
+            Some(DiagramRendering::Supported {
+                kind: DiagramRenderingKind::ElementTable,
+                target,
+            }) => Some(self.diagram_element_table(
+                view,
+                target,
+                &exposed_set,
+                &all,
+                &direct_children,
+                &mut reasons,
+            )),
+            _ => None,
+        };
         let mut occurrences = BTreeMap::<
             DiagramOccurrenceIdentity,
             (SymbolId, Option<DiagramOccurrenceIdentity>),
@@ -1737,7 +1753,10 @@ impl PublishedResolution {
             &all,
             &mut reasons,
         );
-        if view_entry.kind == DiagramViewKind::Geometry && !elements.is_empty() {
+        if view_entry.kind == DiagramViewKind::Geometry
+            && !elements.is_empty()
+            && element_table.is_none()
+        {
             reasons.insert(DiagramIncompleteReason::GeometryFactsUnavailable);
         }
         let port_families = if view_entry.kind == DiagramViewKind::Interconnection {
@@ -1749,6 +1768,7 @@ impl PublishedResolution {
             .query_outcome(QueryAnswer::Resolved(DiagramViewProjection {
                 view: view_entry,
                 rendering,
+                element_table,
                 exposed_roots: projected_roots
                     .into_iter()
                     .collect::<Vec<_>>()
@@ -1792,6 +1812,10 @@ impl PublishedResolution {
         let kind = kinds.first().copied();
         Some(match (view_kind, kind) {
             _ if kinds.len() > 1 => DiagramRendering::Ambiguous,
+            (_, Some(DiagramRenderingKind::ElementTable)) => DiagramRendering::Supported {
+                target,
+                kind: DiagramRenderingKind::ElementTable,
+            },
             (
                 DiagramViewKind::Interconnection,
                 Some(DiagramRenderingKind::InterconnectionDiagram),
@@ -1801,6 +1825,146 @@ impl PublishedResolution {
             },
             _ => DiagramRendering::Unsupported { target, kind },
         })
+    }
+
+    fn diagram_element_table(
+        &self,
+        view: SymbolId,
+        target: SymbolId,
+        exposed: &BTreeSet<SymbolId>,
+        entries: &BTreeMap<SymbolId, SymbolEntry>,
+        children: &BTreeMap<SymbolId, Vec<SymbolId>>,
+        reasons: &mut BTreeSet<DiagramIncompleteReason>,
+    ) -> DiagramElementTable {
+        use crate::AnnotationForm;
+        let documentation = exposed.iter().any(|id| {
+            entries
+                .get(id)
+                .is_some_and(|entry| is_table_requirement(entry.kind))
+        });
+        let mut columns = vec![DiagramTableColumn::Identifier, DiagramTableColumn::Name];
+        if documentation {
+            columns.push(DiagramTableColumn::Documentation);
+        }
+        let column_anchor = resolved_values(self.search_elements(ElementSearch {
+            kind: ElementKind::ViewUsage,
+            source: ElementSource::StandardLibrary,
+        }))
+        .iter()
+        .find(|entry| {
+            self.qualified_name(entry.identity) == Some("Views::asElementTable::columnView")
+        })
+        .map(|entry| entry.identity);
+        let owned_rendering = match self.view_rendering(view).answer {
+            QueryAnswer::Resolved(Some(rendering)) => rendering.owned_rendering,
+            _ => target,
+        };
+        let mut seen = BTreeSet::new();
+        let mut column_exposures = Vec::new();
+        for owner in [owned_rendering, target] {
+            for entry in resolved_values(self.effective_features(owner)) {
+                if entry.kind != ElementKind::ViewUsage || !seen.insert(entry.identity) {
+                    continue;
+                }
+                if !column_anchor.is_some_and(|anchor| {
+                    entry.identity != anchor
+                        && resolved_values(self.all_supertypes(
+                            entry.identity,
+                            crate::SpecializationScope::FeatureSpecialization,
+                        ))
+                        .contains(&anchor)
+                }) {
+                    continue;
+                }
+                let exposes = children
+                    .get(&entry.identity)
+                    .into_iter()
+                    .flatten()
+                    .any(|child| {
+                        entries
+                            .get(child)
+                            .is_some_and(|child| child.kind == ElementKind::Expose)
+                    });
+                let exposure =
+                    exposes.then(|| match self.view_exposed_elements(entry.identity).answer {
+                        QueryAnswer::Resolved(exposed) => {
+                            reasons.extend(exposed.obstacles.iter().map(diagram_exposure_reason));
+                            exposed.elements.iter().copied().collect::<BTreeSet<_>>()
+                        }
+                        _ => {
+                            reasons.insert(DiagramIncompleteReason::ViewFilterUnsupported);
+                            BTreeSet::new()
+                        }
+                    });
+                let ordinal = column_exposures.len() + 1;
+                columns.push(DiagramTableColumn::View {
+                    view: entry.identity,
+                    name: entry
+                        .name
+                        .unwrap_or_else(|| format!("Column {ordinal}").into_boxed_str()),
+                });
+                column_exposures.push((entry.identity, exposure));
+            }
+        }
+
+        let rows = exposed
+            .iter()
+            .filter_map(|element| {
+                let entry = entries.get(element)?;
+                let QueryAnswer::Resolved(inspection) = self.inspect(*element).answer else {
+                    return None;
+                };
+                let mut cells = vec![inspection.short_name, inspection.name];
+                if documentation {
+                    let text = if is_table_requirement(entry.kind) {
+                        inspection
+                            .documentation
+                            .iter()
+                            .filter(|doc| doc.form == AnnotationForm::Documentation)
+                            .filter_map(|doc| self.text(doc.text))
+                            .map(str::trim)
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    } else {
+                        String::new()
+                    };
+                    cells.push((!text.is_empty()).then(|| text.into_boxed_str()));
+                }
+                if !column_exposures.is_empty() {
+                    let members = resolved_values(self.effective_features(*element));
+                    let candidates = members
+                        .iter()
+                        .map(|member| member.identity)
+                        .chain(children.get(element).into_iter().flatten().copied())
+                        .collect::<BTreeSet<_>>();
+                    for (column, exposure) in &column_exposures {
+                        let text = candidates
+                            .iter()
+                            .filter(|candidate| {
+                                exposure
+                                    .as_ref()
+                                    .is_none_or(|exposed| exposed.contains(candidate))
+                            })
+                            .filter(|candidate| {
+                                self.diagram_candidate_selected(*column, **candidate, reasons)
+                            })
+                            .filter_map(|candidate| self.symbol_name(*candidate))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        cells.push((!text.is_empty()).then(|| text.into_boxed_str()));
+                    }
+                }
+                Some(DiagramTableRow {
+                    element: *element,
+                    source: entry.location,
+                    cells: cells.into_boxed_slice(),
+                })
+            })
+            .collect::<Vec<_>>();
+        DiagramElementTable {
+            columns: columns.into_boxed_slice(),
+            rows: rows.into_boxed_slice(),
+        }
     }
 
     /// The port families of an interconnection view's connector edges; see [`DiagramPortFamily`].
@@ -2086,6 +2250,42 @@ impl PublishedResolution {
             }
         }
         entries
+    }
+}
+
+fn is_table_requirement(kind: ElementKind) -> bool {
+    matches!(
+        kind,
+        ElementKind::RequirementDefinition | ElementKind::RequirementUsage
+    )
+}
+
+fn diagram_exposure_reason(obstacle: &ViewExposureObstacle) -> DiagramIncompleteReason {
+    match obstacle {
+        ViewExposureObstacle::ExposureUnresolved { exposure } => {
+            DiagramIncompleteReason::ExposureUnresolved {
+                exposure: *exposure,
+            }
+        }
+        ViewExposureObstacle::ExposureAmbiguous { exposure, .. } => {
+            DiagramIncompleteReason::ExposureAmbiguous {
+                exposure: *exposure,
+            }
+        }
+        ViewExposureObstacle::ExposureUnsupported { exposure } => {
+            DiagramIncompleteReason::ExposureUnsupported {
+                exposure: *exposure,
+            }
+        }
+        ViewExposureObstacle::FilterUnresolved { .. } => {
+            DiagramIncompleteReason::ViewFilterUnresolved
+        }
+        ViewExposureObstacle::FilterAmbiguous { .. } => {
+            DiagramIncompleteReason::ViewFilterAmbiguous
+        }
+        ViewExposureObstacle::FilterUnsupported { .. } => {
+            DiagramIncompleteReason::ViewFilterUnsupported
+        }
     }
 }
 

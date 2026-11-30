@@ -1,4 +1,4 @@
-//! The schema-14 diagram product: a typed diagram view projection
+//! A typed diagram view projection
 //! (`DiagramViewProjection`, as served by `GeneratorModelView::diagram_view`) normalized into the
 //! JSON document `diagram_draw` renders -- documents, sources and semantic references interned
 //! once and referenced by index.
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use spec42_generator_protocol as model;
 
 /// Version of the product format `diagram_draw` consumes.
-pub const SCHEMA_VERSION: u32 = 14;
+pub const SCHEMA_VERSION: u32 = 15;
 
 /// The file name under which generators publish the product.
 pub const ARTIFACT_PATH: &str = "diagram.json";
@@ -36,6 +36,8 @@ struct DiagramProduct {
     selected_view: SelectedView,
     #[serde(skip_serializing_if = "Option::is_none")]
     rendering: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    element_table: Option<wire::ElementTable>,
     completeness: Completeness,
     projection: Value,
 }
@@ -139,6 +141,11 @@ fn product_json(
         .as_ref()
         .map(|rendering| normalized.rendering(rendering))
         .transpose()?;
+    let element_table = projection
+        .element_table
+        .as_ref()
+        .map(|table| normalized.element_table(table))
+        .transpose()?;
     let product = DiagramProduct {
         schema_version: SCHEMA_VERSION,
         model_digest: projection.model_digest.clone(),
@@ -147,6 +154,7 @@ fn product_json(
         references,
         selected_view,
         rendering,
+        element_table,
         completeness: Completeness {
             status: if reasons.is_empty() {
                 "complete"
@@ -214,6 +222,17 @@ impl NormalizedProduct {
             collect_reference(&mut references, target);
         }
         collect_source(&mut sources, &typed.view.source);
+        if let Some(table) = &typed.element_table {
+            for column in &table.columns {
+                if let model::DiagramTableColumn::View { view, .. } = column {
+                    collect_reference(&mut references, view);
+                }
+            }
+            for row in &table.rows {
+                collect_reference(&mut references, &row.element);
+                collect_source(&mut sources, &row.source);
+            }
+        }
         for reference in &typed.exposed_roots {
             collect_occurrence_references(&mut references, reference);
         }
@@ -666,6 +685,44 @@ impl NormalizedProduct {
                 primitives,
             } => json!({ "elements": nodes(elements)?, "primitives": nodes(primitives)? }),
         })
+    }
+
+    fn element_table(
+        &self,
+        table: &model::DiagramElementTable,
+    ) -> Result<wire::ElementTable, String> {
+        use model::DiagramTableColumn as Column;
+        use wire::ElementTableColumn as Wire;
+        let columns = table
+            .columns
+            .iter()
+            .map(|column| {
+                Ok(match column {
+                    Column::Identifier => Wire::Identifier,
+                    Column::Name => Wire::Name,
+                    Column::Documentation => Wire::Documentation,
+                    Column::View { view, name } => Wire::View {
+                        reference: self.reference(view)?,
+                        name: name.clone(),
+                    },
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let rows = table
+            .rows
+            .iter()
+            .map(|row| {
+                if row.cells.len() != columns.len() {
+                    return Err("element table row has a mismatched column count".to_owned());
+                }
+                Ok(wire::ElementTableRow {
+                    reference: self.reference(&row.element)?,
+                    source: self.source(&row.source)?,
+                    cells: row.cells.clone(),
+                })
+            })
+            .collect::<Result<_, String>>()?;
+        Ok(wire::ElementTable { columns, rows })
     }
 
     fn rendering(&self, value: &model::DiagramRendering) -> Result<Value, String> {
@@ -1318,7 +1375,7 @@ mod tests {
 
     fn projection(elements: Vec<model::DiagramElement>) -> model::DiagramViewProjection {
         model::DiagramViewProjection {
-            schema_version: 2,
+            schema_version: 3,
             model_digest: "blake3:model".to_owned(),
             view: model::DiagramViewSummary {
                 handle: "opaque".to_owned(),
@@ -1338,6 +1395,7 @@ mod tests {
             },
             scene: model::DiagramScene::General,
             rendering: None,
+            element_table: None,
         }
     }
 

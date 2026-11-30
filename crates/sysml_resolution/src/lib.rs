@@ -96,14 +96,14 @@ pub use diagnostics::{
 pub use diagram_query::{
     DiagramBrowserMembers, DiagramBrowserRow, DiagramCompartment, DiagramCompartmentKind,
     DiagramCompartmentProvenance, DiagramEdge, DiagramEdgeKind, DiagramElement,
-    DiagramElementTyping, DiagramEndpointOccurrence, DiagramIncompleteReason, DiagramMembership,
-    DiagramOccurrenceIdentity, DiagramRelationship, DiagramRelationshipEndpoint,
+    DiagramElementTable, DiagramElementTyping, DiagramEndpointOccurrence, DiagramIncompleteReason,
+    DiagramMembership, DiagramOccurrenceIdentity, DiagramRelationship, DiagramRelationshipEndpoint,
     DiagramRelationshipKind, DiagramRelationshipTarget, DiagramRendering, DiagramRenderingKind,
     DiagramScene, DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
     DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewKind,
-    DiagramViewProjection,
+    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTransitionFeature,
+    DiagramViewCatalogEntry, DiagramViewKind, DiagramViewProjection,
 };
 pub use evaluation::{
     AnalysisEvaluation, AuthoredUnit, ElementEvaluation, EvaluatedScalar, EvaluationFailure,

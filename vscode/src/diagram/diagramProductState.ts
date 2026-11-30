@@ -1,10 +1,12 @@
 export type DiagramProductState = {
   completeness: { status: string };
   projection: { nodes: unknown[] };
+  elementTable?: { rows: unknown[] };
 };
 
 export function isEmptyIncompleteDiagramProduct(product: DiagramProductState): boolean {
-  return product.projection.nodes.length === 0 && product.completeness.status === "incomplete";
+  const rows = product.elementTable?.rows ?? product.projection.nodes;
+  return rows.length === 0 && product.completeness.status === "incomplete";
 }
 
 /** Renderer-owned state; node ids address one product, section keys remain opaque here.

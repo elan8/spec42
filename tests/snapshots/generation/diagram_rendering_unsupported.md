@@ -1,6 +1,6 @@
 # META
 ~~~ini
-description=An explicit element table overrides an inherited rendering and marks the product incomplete
+description=An explicit tree rendering overrides an inherited rendering and marks the product incomplete
 type=generate
 libraries=standard
 plugin=native:diagram
@@ -16,7 +16,7 @@ package Renderings {
     part assembly;
     view selected : WiringView {
         expose assembly;
-        render Views::asElementTable;
+        render Views::asTreeDiagram;
     }
 }
 ~~~
@@ -32,7 +32,7 @@ package Renderings {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fbd59e87a664852a85acd071d8e3cac7ae7c7cbae16ac486eab0a7de95436962") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:6b97ea9be8a5c250c89a9586cae6680ee3d6680727f26288ce26cda57db6316f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -41,7 +41,7 @@ package Renderings {
     (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::assembly"))) (kind part) (membership (kind feature) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::selected"))) (kind view) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "WiringView")))))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind expose) (ordinal 0))))) (kind expose) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (viewExpose (reference "assembly")))))
-    (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind rendering) (membership (kind feature) (visibility default) (role view-rendering)) (authored (membership (kind feature) (visibility default) (role view-rendering)) (relationships (subsetting (reference "Views::asElementTable")))))
+    (declaration (id (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind rendering) (membership (kind feature) (visibility default) (role view-rendering)) (authored (membership (kind feature) (visibility default) (role view-rendering)) (relationships (subsetting (reference "Views::asTreeDiagram")))))
   )
   (references
     (reference (id (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (anonymous (kind import) (ordinal 0))))) (kind namespaceImport) (ordinal 0))
@@ -57,8 +57,8 @@ package Renderings {
       (authored-target "WiringView")
       (outcome (status resolved) (target (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView")))))
     (reference (id (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0))
-      (authored-target "Views::asElementTable")
-      (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asElementTable")))))
+      (authored-target "Views::asTreeDiagram")
+      (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asTreeDiagram")))))
     (reference (id (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind expose) (ordinal 0))))) (kind viewExpose) (ordinal 0))
       (authored-target "assembly")
       (outcome (status resolved) (target (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::assembly")))))
@@ -67,7 +67,7 @@ package Renderings {
     (relationship (kind specialization) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView"))) (target (node (document "memory://snapshot/sysml.library/standard_view_definitions.md") (qualified-name "StandardViewDefinitions::InterconnectionView"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView"))) (kind specialization) (ordinal 0)))
     (relationship (kind subsetting) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view-def) (name "WiringView")) (anonymous (kind rendering) (ordinal 0))))) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asInterconnectionDiagram"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view-def) (name "WiringView")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0)))
     (relationship (kind typing) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::selected"))) (target (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::selected"))) (kind featureTyping) (ordinal 0)))
-    (relationship (kind subsetting) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asElementTable"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0)))
+    (relationship (kind subsetting) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asTreeDiagram"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0)))
     (relationship (kind viewExpose) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind expose) (ordinal 0))))) (target (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::assembly"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind expose) (ordinal 0))))) (kind viewExpose) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView"))) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::View"))) (provenance implied))
     (relationship (kind subsetting) (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view-def) (name "WiringView")) (anonymous (kind rendering) (ordinal 0))))) (target (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::Occurrence::suboccurrences"))) (provenance implied))
@@ -179,9 +179,9 @@ package Renderings {
       (effective-type (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::Occurrence")) (source inherited) (from (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::Occurrence::suboccurrences"))))
       (effective-type (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::Occurrence")) (source inherited) (from (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::occurrences"))))
       (effective-type (node (document "memory://snapshot/sysml.library/parts.md") (qualified-name "Parts::Part")) (source inherited) (from (node (document "memory://snapshot/sysml.library/parts.md") (qualified-name "Parts::parts"))))
+      (effective-type (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::GraphicalRendering")) (source inherited) (from (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asTreeDiagram"))))
       (effective-type (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::Rendering")) (source inherited) (from (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::View::viewRendering"))))
       (effective-type (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::Rendering")) (source inherited) (from (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::renderings"))))
-      (effective-type (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::TabularRendering")) (source inherited) (from (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asElementTable"))))
       (supertype (node (document "memory://snapshot/sysml.library/base.md") (qualified-name "Base::Anything")) (scopes any))
       (supertype (node (document "memory://snapshot/sysml.library/base.md") (qualified-name "Base::things")) (scopes any feature))
       (supertype (node (document "memory://snapshot/sysml.library/items.md") (qualified-name "Items::Item")) (scopes any))
@@ -193,10 +193,10 @@ package Renderings {
       (supertype (node (document "memory://snapshot/sysml.library/occurrences.md") (qualified-name "Occurrences::occurrences")) (scopes any feature))
       (supertype (node (document "memory://snapshot/sysml.library/parts.md") (qualified-name "Parts::Part")) (scopes any))
       (supertype (node (document "memory://snapshot/sysml.library/parts.md") (qualified-name "Parts::parts")) (scopes any feature))
+      (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::GraphicalRendering")) (scopes any))
       (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::Rendering")) (scopes any))
-      (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::TabularRendering")) (scopes any))
       (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::View::viewRendering")) (scopes any feature))
-      (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asElementTable")) (scopes any feature))
+      (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asTreeDiagram")) (scopes any feature))
       (supertype (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::renderings")) (scopes any feature))
     )
 )
@@ -224,9 +224,9 @@ package Renderings {
       (outcome (status resolved) (target (node (document "memory://snapshot/diagram_rendering_unsupported.md") (qualified-name "Renderings::WiringView")))))
     )
   )
-  (query (document "memory://snapshot/diagram_rendering_unsupported.md") (range (start 6 15) (end 6 36)) (probe (position 6 15))
-    (reference (id (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0) (authored-target "Views::asElementTable")
-      (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asElementTable")))))
+  (query (document "memory://snapshot/diagram_rendering_unsupported.md") (range (start 6 15) (end 6 35)) (probe (position 6 15))
+    (reference (id (source (node (document "memory://snapshot/diagram_rendering_unsupported.md") (path (named (kind package) (name "Renderings")) (named (kind view) (name "selected")) (anonymous (kind rendering) (ordinal 0))))) (kind subsetting) (ordinal 0) (authored-target "Views::asTreeDiagram")
+      (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/views.md") (qualified-name "Views::asTreeDiagram")))))
     )
   )
   (query (document "memory://snapshot/diagram_rendering_unsupported.md") (range (start 5 15) (end 5 23)) (probe (position 5 15))
@@ -240,8 +240,8 @@ package Renderings {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
-  "modelDigest": "blake3:0261d87242081ec0ab0803a425aedb8a3e6f3937a98bb8883479bac5c105adfc",
+  "schemaVersion": 15,
+  "modelDigest": "blake3:783f77af3dc3de97ead3de7d7e4389e355968412a0c043c28981fd237c40fbbd",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_rendering_unsupported.md",
@@ -286,7 +286,7 @@ package Renderings {
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "Views::asElementTable"
+      "qualifiedName": "Views::asTreeDiagram"
     }
   ],
   "selectedView": {
@@ -296,7 +296,7 @@ package Renderings {
     "source": 1
   },
   "rendering": {
-    "kind": "element-table",
+    "kind": "tree-diagram",
     "status": "unsupported",
     "target": 2
   },

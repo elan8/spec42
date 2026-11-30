@@ -2,9 +2,10 @@
 import type { Completeness } from "./Completeness";
 import type { DiagramDocument } from "./DiagramDocument";
 import type { DiagramSource } from "./DiagramSource";
+import type { ElementTable } from "./ElementTable";
 import type { Projection } from "./Projection";
 import type { Rendering } from "./Rendering";
 import type { SelectedView } from "./SelectedView";
 import type { SemanticReference } from "./SemanticReference";
 
-export type DiagramProduct = { schemaVersion: typeof import('./schemaVersion').DIAGRAM_PRODUCT_SCHEMA_VERSION, modelDigest: string, documents: Array<DiagramDocument>, sources: Array<DiagramSource>, references: Array<SemanticReference>, selectedView: SelectedView, rendering?: Rendering, completeness: Completeness, projection: Projection, };
+export type DiagramProduct = { schemaVersion: typeof import('./schemaVersion').DIAGRAM_PRODUCT_SCHEMA_VERSION, modelDigest: string, documents: Array<DiagramDocument>, sources: Array<DiagramSource>, references: Array<SemanticReference>, selectedView: SelectedView, rendering?: Rendering, elementTable?: ElementTable, completeness: Completeness, projection: Projection, };

@@ -1,7 +1,7 @@
-//! The schema-14 JSON wire contract. The Rust writer validates against these types before
+//! The diagram JSON wire contract. The Rust writer validates against these types before
 //! publication, and TypeScript bindings are generated from the same declarations.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Deserialize, TS)]
@@ -17,6 +17,9 @@ pub struct DiagramProduct {
     #[serde(default)]
     #[ts(optional)]
     pub rendering: Option<Rendering>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub element_table: Option<ElementTable>,
     pub completeness: Completeness,
     pub projection: Projection,
 }
@@ -116,6 +119,30 @@ pub enum RenderingKind {
     InterconnectionDiagram,
     TreeDiagram,
     TextualNotation,
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct ElementTable {
+    pub columns: Vec<ElementTableColumn>,
+    pub rows: Vec<ElementTableRow>,
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum ElementTableColumn {
+    Identifier,
+    Name,
+    Documentation,
+    View { reference: usize, name: String },
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct ElementTableRow {
+    pub reference: usize,
+    pub source: usize,
+    pub cells: Vec<Option<String>>,
 }
 
 #[derive(Deserialize, TS)]

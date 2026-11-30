@@ -3033,6 +3033,56 @@ fn prepare_typed_action_flow(
     }))
 }
 
+fn prepare_element_table(
+    name: &str,
+    table: diagram_product::wire::ElementTable,
+    references: &[Value],
+    navigation: &NavigationFn<'_>,
+) -> Result<Value, String> {
+    use diagram_product::wire::ElementTableColumn;
+    let columns = table
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            let label = match column {
+                ElementTableColumn::Identifier => "Identifier",
+                ElementTableColumn::Name => "Name",
+                ElementTableColumn::Documentation => "Documentation",
+                ElementTableColumn::View { name, .. } => name,
+            };
+            json!({ "key": format!("c:{index}"), "label": label })
+        })
+        .collect::<Vec<_>>();
+    let mut nodes = Vec::new();
+    let mut cells = Vec::new();
+    for (index, row) in table.rows.into_iter().enumerate() {
+        if row.cells.len() != columns.len() {
+            return Err("element table row has a mismatched column count".to_owned());
+        }
+        let reference = references
+            .get(row.reference)
+            .ok_or_else(|| "element table row has an invalid reference".to_owned())?;
+        let source = navigation(&json!(row.source));
+        let id = format!("table:{index}");
+        nodes.push(json!({
+            "id": id, "label": row.cells.get(1).and_then(Option::as_deref).unwrap_or_default(),
+            "kind": "Element", "uri": field(&source, "uri"), "range": field(&source, "range"),
+            "attributes": { "semanticReference": reference },
+        }));
+        let mut cell = Map::new();
+        cell.insert("id".to_owned(), json!(id));
+        for (index, value) in row.cells.into_iter().enumerate() {
+            cell.insert(format!("c:{index}"), json!(value));
+        }
+        cells.push(cell);
+    }
+    Ok(json!({
+        "title": name, "view": "grid-view", "nodes": nodes, "edges": [],
+        "meta": { "elementTable": true, "columns": columns, "cells": cells, "provisional": false },
+    }))
+}
+
 fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>> {
     if field(input, "schemaVersion").as_u64() != Some(u64::from(diagram_product::SCHEMA_VERSION)) {
         if input.get("selectedView").is_some() && input.get("projection").is_some() {
@@ -3097,6 +3147,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             },
         })
     });
+    if field(field(input, "rendering"), "kind").as_str() == Some("element-table") {
+        return Some(
+            serde_json::from_value(field(input, "elementTable").clone())
+                .map_err(|error| format!("invalid element table: {error}"))
+                .and_then(|table| {
+                    prepare_element_table(selected_name, table, &references, &navigation)
+                }),
+        );
+    }
     if selected_kind == "action-flow-view" {
         return Some(prepare_typed_action_flow(
             selected_name,

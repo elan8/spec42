@@ -273,7 +273,7 @@ describe("diagram viewer core", () => {
     };
     const product = parseDiagramProduct(JSON.stringify(value));
     assert.deepEqual(product, value);
-    const rendering = { status: "unsupported", target: 0, kind: "element-table" };
+    const rendering = { status: "unsupported", target: 0, kind: "tree-diagram" };
     const withRendering = JSON.stringify({
       ...value,
       rendering,
