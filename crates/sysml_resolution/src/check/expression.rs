@@ -68,6 +68,17 @@ pub(crate) fn comparable(types: &TypeIndex, left: DeclarationId, right: Declarat
     conforms(types, left, right) || conforms(types, right, left)
 }
 
+struct ValueTypeConflict {
+    severity: DiagnosticSeverity,
+    actual: ValueType,
+    expected: DeclarationId,
+}
+
+enum ValueType {
+    Types(Box<[DeclarationId]>),
+    MeasuredQuantity,
+}
+
 impl<D> SemanticModel<D> {
     /// Appends every expression-conformance diagnostic authored in `document`.
     ///
@@ -154,7 +165,7 @@ impl<D> SemanticModel<D> {
             if declaration.document != document || value.is_expression_body {
                 continue;
             }
-            let Some(severity) = self.value_type_conflict(value.declaration, value.declaration)
+            let Some(conflict) = self.value_type_conflict(value.declaration, value.declaration)
             else {
                 continue;
             };
@@ -166,9 +177,9 @@ impl<D> SemanticModel<D> {
             };
             diagnostics.push(Diagnostic {
                 payload: None,
-                message: code.describe().into(),
+                message: self.value_type_message(value.declaration, &conflict),
                 code,
-                severity,
+                severity: conflict.severity,
                 origin: DiagnosticOrigin::Semantic,
                 subject: self.symbol_id(value.declaration),
                 location: DiagnosticLocation {
@@ -204,15 +215,14 @@ impl<D> SemanticModel<D> {
             let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(id) else {
                 continue;
             };
-            if self.value_type_conflict(reference.source, target).is_none() {
+            let Some(conflict) = self.value_type_conflict(reference.source, target) else {
                 continue;
-            }
+            };
+            let code = DiagnosticCode::AssignmentValueIncompatible;
             diagnostics.push(Diagnostic {
                 payload: None,
-                message: DiagnosticCode::AssignmentValueIncompatible
-                    .describe()
-                    .into(),
-                code: DiagnosticCode::AssignmentValueIncompatible,
+                message: self.value_type_message(target, &conflict),
+                code,
                 severity: DiagnosticSeverity::Warning,
                 origin: DiagnosticOrigin::Semantic,
                 subject: self.symbol_id(reference.source),
@@ -293,7 +303,7 @@ impl<D> SemanticModel<D> {
         &self,
         expression: DeclarationId,
         receiver: DeclarationId,
-    ) -> Option<DiagnosticSeverity> {
+    ) -> Option<ValueTypeConflict> {
         let value_expression = self.value_expression(expression).unwrap_or(expression);
         let row = self
             .resolved_expressions
@@ -310,8 +320,8 @@ impl<D> SemanticModel<D> {
                     }
                     _ => None,
                 };
-                if let Some(severity) = more_severe(structural, typed) {
-                    return Some(severity);
+                if let Some(conflict) = more_severe(structural, typed) {
+                    return Some(conflict);
                 }
             }
             let root = row
@@ -325,13 +335,19 @@ impl<D> SemanticModel<D> {
                     .units(value_expression)
                     .iter()
                     .any(|unit| matches!(unit.outcome, UnitOutcome::Resolved { .. }))
-                && self
+            {
+                if let Some((expected, _)) = self
                     .types
                     .effective_types(receiver)
                     .iter()
-                    .any(|(target, _)| self.is_scalar_datatype(*target))
-            {
-                return Some(DiagnosticSeverity::Error);
+                    .find(|(target, _)| self.is_scalar_datatype(*target))
+                {
+                    return Some(ValueTypeConflict {
+                        severity: DiagnosticSeverity::Error,
+                        actual: ValueType::MeasuredQuantity,
+                        expected: *expected,
+                    });
+                }
             }
             let literal = matches!(root, Some(Literal(_)));
             if !literal {
@@ -350,7 +366,7 @@ impl<D> SemanticModel<D> {
                         .filter(|(target, _)| self.is_scalar_datatype(*target))
                         .peekable();
                     if declared.peek().is_some() {
-                        let mut narrowing = false;
+                        let mut narrowing = None;
                         for (target, _) in declared {
                             if actual
                                 .iter()
@@ -362,31 +378,79 @@ impl<D> SemanticModel<D> {
                                 .iter()
                                 .any(|actual| conforms(&self.types, *target, *actual))
                             {
-                                return Some(DiagnosticSeverity::Error);
+                                return Some(ValueTypeConflict {
+                                    severity: DiagnosticSeverity::Error,
+                                    actual: ValueType::Types(actual.clone()),
+                                    expected: *target,
+                                });
                             }
-                            narrowing = true;
+                            narrowing.get_or_insert(*target);
                         }
                         // A broader numeric result does not prove an invalid value. Library
                         // constraints can establish Natural/Positive refinements that this
                         // nominal checker does not yet prove; report that uncertainty as a warning.
-                        return narrowing.then_some(DiagnosticSeverity::Warning);
+                        return narrowing.map(|expected| ValueTypeConflict {
+                            severity: DiagnosticSeverity::Warning,
+                            actual: ValueType::Types(actual.clone()),
+                            expected,
+                        });
                     }
                 }
             }
         }
         let value = self.evaluated_value(expression)?;
         let value_type = self.expressions.scalar_type(&value)?;
-        let mut declared = self
+        let (expected, _) = self
             .types
             .effective_types(receiver)
             .iter()
-            .map(|(target, _)| *target)
-            .peekable();
-        declared.peek()?;
+            .find(|(target, _)| !comparable(&self.types, *target, value_type))?;
         // Effective typings are simultaneous constraints. A broad inherited type such as
         // Anything must not make an incompatible, more specific typing disappear.
-        (!declared.all(|target| comparable(&self.types, target, value_type)))
-            .then_some(DiagnosticSeverity::Error)
+        Some(ValueTypeConflict {
+            severity: DiagnosticSeverity::Error,
+            actual: ValueType::Types(Box::new([value_type])),
+            expected: *expected,
+        })
+    }
+
+    fn value_type_message(
+        &self,
+        receiver: DeclarationId,
+        conflict: &ValueTypeConflict,
+    ) -> Box<str> {
+        let receiver = self
+            .effective_name(receiver)
+            .or_else(|| self.effective_short_name(receiver))
+            .map(|name| format!("feature '{name}'"))
+            .unwrap_or_else(|| "the receiving feature".into());
+        let expected = self
+            .symbol_id(conflict.expected)
+            .and_then(|ty| self.symbol_element_qualified_name(ty));
+        let actual = match &conflict.actual {
+            ValueType::Types(types) => {
+                let names = types
+                    .iter()
+                    .filter_map(|ty| self.symbol_id(*ty))
+                    .filter_map(|ty| self.symbol_element_qualified_name(ty))
+                    .collect::<Vec<_>>();
+                (!names.is_empty()).then(|| format!("has type {}", names.join(" & ")))
+            }
+            ValueType::MeasuredQuantity => Some("is a measured quantity".into()),
+        };
+        match (actual, expected) {
+            (Some(actual), Some(expected)) => {
+                format!("The value {actual}, but {receiver} expects {expected}.").into()
+            }
+            (Some(actual), None) => {
+                format!("The value {actual}, which is incompatible with {receiver}.").into()
+            }
+            (None, Some(expected)) => {
+                format!("The value is incompatible with {receiver}, which expects {expected}.")
+                    .into()
+            }
+            (None, None) => format!("The value is incompatible with {receiver}.").into(),
+        }
     }
 
     fn is_scalar_datatype(&self, target: DeclarationId) -> bool {
@@ -432,6 +496,17 @@ impl<D> SemanticModel<D> {
         context: crate::index::expression_typing::ReferenceContext,
         reference: Option<AuthoredReferenceId>,
     ) -> Option<DiagnosticSeverity> {
+        self.reference_value_type_finding(actual, receiver, context, reference)
+            .map(|conflict| conflict.severity)
+    }
+
+    fn reference_value_type_finding(
+        &self,
+        actual: DeclarationId,
+        receiver: DeclarationId,
+        context: crate::index::expression_typing::ReferenceContext,
+        reference: Option<AuthoredReferenceId>,
+    ) -> Option<ValueTypeConflict> {
         if self.specialization_hierarchy_is_unsettled(actual) {
             return None;
         }
@@ -446,7 +521,7 @@ impl<D> SemanticModel<D> {
         row: &crate::expression::ResolvedExpressionRow,
         node: u32,
         receiver: DeclarationId,
-    ) -> Option<DiagnosticSeverity> {
+    ) -> Option<ValueTypeConflict> {
         use crate::expression::RawExpressionNodeKind;
         match row.nodes.get(node as usize).map(|node| &node.kind) {
             Some(RawExpressionNodeKind::FeatureReference {
@@ -455,7 +530,7 @@ impl<D> SemanticModel<D> {
                 ..
             }) => {
                 let expression = self.value_expression(receiver)?;
-                self.reference_value_type_conflict(
+                self.reference_value_type_finding(
                     *target,
                     receiver,
                     crate::index::expression_typing::ReferenceContext::Authored(expression),
@@ -489,7 +564,7 @@ impl<D> SemanticModel<D> {
         &self,
         actual: &[DeclarationId],
         receiver: DeclarationId,
-    ) -> Option<DiagnosticSeverity> {
+    ) -> Option<ValueTypeConflict> {
         if actual.is_empty()
             || self.specialization_hierarchy_is_unsettled(receiver)
             || actual
@@ -498,7 +573,7 @@ impl<D> SemanticModel<D> {
         {
             return None;
         }
-        let mut finding = None;
+        let mut warning = None;
         for (expected, _) in self.types.effective_types(receiver).iter() {
             if !actual.iter().all(|actual| {
                 self.conformance(
@@ -515,11 +590,19 @@ impl<D> SemanticModel<D> {
                 .iter()
                 .any(|actual| self.types_are_disjoint(*actual, *expected))
             {
-                return Some(DiagnosticSeverity::Error);
+                return Some(ValueTypeConflict {
+                    severity: DiagnosticSeverity::Error,
+                    actual: ValueType::Types(actual.into()),
+                    expected: *expected,
+                });
             }
-            finding = Some(DiagnosticSeverity::Warning);
+            warning.get_or_insert(*expected);
         }
-        finding
+        warning.map(|expected| ValueTypeConflict {
+            severity: DiagnosticSeverity::Warning,
+            actual: ValueType::Types(actual.into()),
+            expected,
+        })
     }
 
     /// Whether two types provably share no instance: a class and a data type (KerML 7.4.6.1),
@@ -1389,13 +1472,20 @@ impl<D> SemanticModel<D> {
 
 /// The more severe of two optional findings: an error outranks a warning.
 fn more_severe(
-    left: Option<DiagnosticSeverity>,
-    right: Option<DiagnosticSeverity>,
-) -> Option<DiagnosticSeverity> {
-    match (left, right) {
-        (Some(DiagnosticSeverity::Error), _) | (_, Some(DiagnosticSeverity::Error)) => {
-            Some(DiagnosticSeverity::Error)
-        }
-        (left, right) => left.or(right),
+    left: Option<ValueTypeConflict>,
+    right: Option<ValueTypeConflict>,
+) -> Option<ValueTypeConflict> {
+    if left
+        .as_ref()
+        .is_some_and(|finding| finding.severity == DiagnosticSeverity::Error)
+    {
+        left
+    } else if right
+        .as_ref()
+        .is_some_and(|finding| finding.severity == DiagnosticSeverity::Error)
+    {
+        right
+    } else {
+        left.or(right)
     }
 }

@@ -1083,6 +1083,15 @@ impl DebugQueries<'_> {
         self.model.debug().write_diagnostics_sexpr(output)
     }
 
+    pub fn write_diagnostics_with_messages_sexpr(
+        &self,
+        output: &mut dyn fmt::Write,
+    ) -> fmt::Result {
+        self.model
+            .debug()
+            .write_diagnostics_with_messages_sexpr(output)
+    }
+
     pub fn write_navigation_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {
         self.model.debug().write_navigation_sexpr(output)
     }

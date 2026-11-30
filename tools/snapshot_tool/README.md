@@ -151,6 +151,10 @@ changing compiler diagnostics cannot bless a validation result accidentally:
 ~~~
 ```
 
+Use `diagnostic_messages=true` in `META` when a fixture tests the user-facing wording. This
+includes the primary message in both the generated diagnostic projection and its authored
+expectation.
+
 Repository-level admission fixtures may add typed publication ratchets in `META`. These are
 authored assertions evaluated against the publication and diagnostic contracts, not against the
 rendered snapshot text; `update` cannot bless a regression:
