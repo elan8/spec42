@@ -290,6 +290,25 @@ function isCompletenessReasonShape(reason: Record<string, unknown>, nodeCount: n
   }
 }
 
+function isRendering(value: unknown, referenceCount: number): boolean {
+  if (value === undefined) return true;
+  if (!value || typeof value !== "object") return false;
+  const rendering = value as Record<string, unknown>;
+  switch (rendering.status) {
+    case "supported":
+    case "unsupported":
+      return indexIn(rendering.target, referenceCount) &&
+        (rendering.status === "unsupported" && rendering.kind === null ||
+          ["element-table", "interconnection-diagram", "tree-diagram", "textual-notation"]
+            .some(kind => kind === rendering.kind));
+    case "unresolved":
+    case "ambiguous":
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function parseDiagramProduct(text: string): DiagramProduct {
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > MAX_DIAGRAM_PRODUCT_BYTES) throw new Error(oversizedProductMessage(text, bytes));
@@ -308,6 +327,7 @@ export function parseDiagramProduct(text: string): DiagramProduct {
       !Array.isArray(documents) || !documents.every(isDiagramDocument) ||
       !Array.isArray(sources) || !sources.every((source) => isDiagramSource(source, documents.length)) ||
       !Array.isArray(references) || !references.every((reference) => isProductReference(reference, documents.length, sources.length, references.length)) ||
+      !isRendering(product.rendering, references.length) ||
       !view || !DIAGRAM_VIEWS.some((candidate) => candidate.id === view.kind) ||
       !indexIn(view.reference, references.length) || !indexIn(view.source, sources.length) || typeof view.name !== "string" ||
       !completeness || !["complete", "incomplete"].includes(String(completeness.status)) || !Array.isArray(completeness.reasons) ||

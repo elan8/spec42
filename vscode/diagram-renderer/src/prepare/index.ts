@@ -140,6 +140,14 @@ function isDiagramProduct(input: unknown): input is DiagramProduct {
 function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
   if (!isDiagramProduct(input)) return null;
   const { selectedView: selected, projection, documents, sources, references } = input;
+  switch (input.rendering?.status) {
+    case "unsupported":
+      throw new Error(`Rendering ${input.rendering.kind ?? "selected by the view"} is unsupported for ${selected.kind}.`);
+    case "unresolved":
+      throw new Error("The view rendering could not be resolved.");
+    case "ambiguous":
+      throw new Error("The view rendering is ambiguous.");
+  }
   const navigation = (index: unknown) => {
     const source = typeof index === "number" ? sources[index] : undefined;
     const document = source ? documents[source.document] : undefined;

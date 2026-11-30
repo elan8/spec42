@@ -109,6 +109,20 @@ metadata relationships, never display names. An unresolved, ambiguous, or unsupp
 excludes that candidate and publishes the corresponding typed filter-incompleteness reason; no
 consumer guesses or independently reevaluates a filter.
 
+The semantic projection selects the view's owned `render` membership when present and
+otherwise resolves the inherited membership. The rendering target is classified by
+feature specialization to the standard-library declarations `Views::asElementTable`,
+`Views::asInterconnectionDiagram`, `Views::asTreeDiagram`, and `Views::asTextualNotation`.
+The original target remains available even when it specializes one of those declarations.
+The selected rendering leaves the view's exposed and filtered content intact.
+
+Schema 14 adds an optional top-level `rendering` fact. Its absence selects the view kind's
+default notation. A resolved fact records the rendering target as an interned semantic reference,
+the recognized kind, and whether the pairing is supported. A custom rendering with no recognized
+specialization has a null kind. An interconnection view with interconnection rendering is currently
+supported. Other pairings and ambiguous or unresolved selections produce a typed completeness
+reason and a drawing diagnostic in the viewer or SVG export. The JSON product remains available.
+
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
 and public semantic references are interned once. All integer references are zero-based foreign
@@ -140,7 +154,7 @@ complete item/part subtree; a descendant never becomes a loose root because its 
 
 ## Generated consumer contract
 
-The schema-13 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
+The schema-14 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
 reasons carry `diagnostics`, each with a `code`, `message`, and interned `source` index.
 Its `projection` is a discriminated union keyed by the view kind, so each view carries only its own metadata and scene
 shape. The Rust publisher validates every product against this contract before returning it.

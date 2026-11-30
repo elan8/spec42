@@ -1,5 +1,5 @@
 //! Port of `prepareViewData` and every shipped-view prepare path (general, interconnection,
-//! sequence, action-flow, state-transition, browser, grid, geometry), including schema-13 typed
+//! sequence, action-flow, state-transition, browser, grid, geometry), including typed
 //! products.
 
 use std::collections::{HashMap, HashSet};
@@ -3052,6 +3052,23 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     let selected_kind = selected.get("kind")?.as_str()?;
     if field(projection, "kind").as_str() != Some(selected_kind) {
         return None;
+    }
+    if let Some(rendering) = input.get("rendering") {
+        let error = match field(rendering, "status").as_str() {
+            Some("supported") => None,
+            Some("unsupported") => Some(format!(
+                "Rendering {} is unsupported for {selected_kind}.",
+                field(rendering, "kind")
+                    .as_str()
+                    .unwrap_or("selected by the view"),
+            )),
+            Some("unresolved") => Some("The view rendering could not be resolved.".to_owned()),
+            Some("ambiguous") => Some("The view rendering is ambiguous.".to_owned()),
+            _ => Some("The view rendering has an invalid status.".to_owned()),
+        };
+        if let Some(error) = error {
+            return Some(Err(error));
+        }
     }
     let selected_name = selected.get("name")?.as_str()?;
     let projection_nodes = projection.get("nodes")?.as_array()?;

@@ -23,6 +23,6 @@ pub use path::{
 pub use spec42_generator_protocol::{
     DiagramBrowserMembers, DiagramBrowserRow, DiagramEdge, DiagramEdgeKind, DiagramElement,
     DiagramIncompleteReason, DiagramMembership, DiagramRelationship, DiagramRelationshipTarget,
-    DiagramSemanticReference, DiagramSourceDomain, DiagramViewKind, DiagramViewMetadata,
-    DiagramViewProjection, DiagramViewSummary,
+    DiagramRendering, DiagramRenderingKind, DiagramSemanticReference, DiagramSourceDomain,
+    DiagramViewKind, DiagramViewMetadata, DiagramViewProjection, DiagramViewSummary,
 };

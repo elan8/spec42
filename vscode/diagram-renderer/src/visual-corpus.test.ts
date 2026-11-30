@@ -8,7 +8,7 @@ import { isNativeDiagramView } from "./renderer";
 import type { PreparedView } from "./prepare/types";
 
 /**
- * Every snapshot view prepares as a native `spec42/draw` view. Drawing is covered by
+ * Every drawable snapshot view prepares as a native `spec42/draw` view. Drawing is covered by
  * `diagram_draw` goldens and `spec42/draw` integration tests — there is no client fallback.
  */
 const SNAPSHOT_DIR = resolve(process.cwd(), "../../tests/snapshots/generation");
@@ -28,9 +28,15 @@ function preparedFromSnapshot(file: string): PreparedView {
 }
 
 describe("visual review corpus", () => {
-  it.each(productFiles())("prepares %s as a native view", (file) => {
+  const unsupportedRendering = "diagram_rendering_unsupported.md";
+  it.each(productFiles().filter(file => file !== unsupportedRendering))("prepares %s as a native view", (file) => {
     const prepared = preparedFromSnapshot(file);
     expect(prepared.view).toBeTruthy();
     expect(isNativeDiagramView(prepared.view)).toBe(true);
+  });
+
+  it("reports an unsupported rendering before preparing a drawing", () => {
+    expect(() => preparedFromSnapshot(unsupportedRendering))
+      .toThrow("Rendering element-table is unsupported for interconnection-view.");
   });
 });

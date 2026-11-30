@@ -1,4 +1,4 @@
-//! The schema-13 diagram product: a typed diagram view projection
+//! The schema-14 diagram product: a typed diagram view projection
 //! (`DiagramViewProjection`, as served by `GeneratorModelView::diagram_view`) normalized into the
 //! JSON document `diagram_draw` renders -- documents, sources and semantic references interned
 //! once and referenced by index.
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use spec42_generator_protocol as model;
 
 /// Version of the product format `diagram_draw` consumes.
-pub const SCHEMA_VERSION: u32 = 13;
+pub const SCHEMA_VERSION: u32 = 14;
 
 /// The file name under which generators publish the product.
 pub const ARTIFACT_PATH: &str = "diagram.json";
@@ -34,6 +34,8 @@ struct DiagramProduct {
     sources: Vec<SourceRecord>,
     references: Vec<Value>,
     selected_view: SelectedView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rendering: Option<Value>,
     completeness: Completeness,
     projection: Value,
 }
@@ -132,6 +134,11 @@ fn product_json(
         source: normalized.source(&projection.view.source)?,
     };
     let projected = normalized.projection(projection)?;
+    let rendering = projection
+        .rendering
+        .as_ref()
+        .map(|rendering| normalized.rendering(rendering))
+        .transpose()?;
     let product = DiagramProduct {
         schema_version: SCHEMA_VERSION,
         model_digest: projection.model_digest.clone(),
@@ -139,6 +146,7 @@ fn product_json(
         sources: normalized.sources,
         references,
         selected_view,
+        rendering,
         completeness: Completeness {
             status: if reasons.is_empty() {
                 "complete"
@@ -198,6 +206,13 @@ impl NormalizedProduct {
         let mut references = BTreeMap::<ReferenceKey, model::DiagramSemanticReference>::new();
         let mut sources = BTreeMap::<SourceKey, model::SourceReference>::new();
         collect_reference(&mut references, &typed.view.reference);
+        if let Some(
+            model::DiagramRendering::Supported { target, .. }
+            | model::DiagramRendering::Unsupported { target, .. },
+        ) = &typed.rendering
+        {
+            collect_reference(&mut references, target);
+        }
         collect_source(&mut sources, &typed.view.source);
         for reference in &typed.exposed_roots {
             collect_occurrence_references(&mut references, reference);
@@ -653,6 +668,19 @@ impl NormalizedProduct {
         })
     }
 
+    fn rendering(&self, value: &model::DiagramRendering) -> Result<Value, String> {
+        Ok(match value {
+            model::DiagramRendering::Supported { target, kind } => {
+                json!({ "status": "supported", "target": self.reference(target)?, "kind": kind })
+            }
+            model::DiagramRendering::Unsupported { target, kind } => {
+                json!({ "status": "unsupported", "target": self.reference(target)?, "kind": kind })
+            }
+            model::DiagramRendering::Unresolved => json!({ "status": "unresolved" }),
+            model::DiagramRendering::Ambiguous => json!({ "status": "ambiguous" }),
+        })
+    }
+
     fn incomplete_reason(&self, value: &model::DiagramIncompleteReason) -> Result<Value, String> {
         Ok(match value {
             model::DiagramIncompleteReason::ParseRecovery => json!({ "code": "parse-recovery" }),
@@ -664,6 +692,15 @@ impl NormalizedProduct {
                 }))).collect::<Result<Vec<Value>, String>>()? })
             }
             model::DiagramIncompleteReason::NonConverged => json!({ "code": "non-converged" }),
+            model::DiagramIncompleteReason::ViewRenderingUnresolved => {
+                json!({ "code": "view-rendering-unresolved" })
+            }
+            model::DiagramIncompleteReason::ViewRenderingAmbiguous => {
+                json!({ "code": "view-rendering-ambiguous" })
+            }
+            model::DiagramIncompleteReason::ViewRenderingUnsupported => {
+                json!({ "code": "view-rendering-unsupported" })
+            }
             model::DiagramIncompleteReason::ExposureUnresolved { exposure } => {
                 json!({ "code": "exposure-unresolved", "exposure": self.reference(exposure)? })
             }
@@ -1281,7 +1318,7 @@ mod tests {
 
     fn projection(elements: Vec<model::DiagramElement>) -> model::DiagramViewProjection {
         model::DiagramViewProjection {
-            schema_version: 1,
+            schema_version: 2,
             model_digest: "blake3:model".to_owned(),
             view: model::DiagramViewSummary {
                 handle: "opaque".to_owned(),
@@ -1300,6 +1337,7 @@ mod tests {
                 roots: vec![occurrence("P::root")],
             },
             scene: model::DiagramScene::General,
+            rendering: None,
         }
     }
 

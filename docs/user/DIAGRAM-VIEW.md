@@ -40,7 +40,7 @@ restart, or a stalled webview all recover with no user action.
 | --- | --- |
 | **Go to definition** | Open the selected view declaration in the editor. |
 | **Home** | Fit and center the whole diagram. |
-| **JSON** | Copy the diagram product (schema 13 in Spec42 0.63.0) to the clipboard. |
+| **JSON** | Copy the diagram product to the clipboard. |
 | **SVG** | Export the current diagram as a standalone SVG file. |
 | **PNG** | Export the current view as a PNG. |
 | **Transparent export** | Export SVG/PNG without a canvas background; keep element fills. |

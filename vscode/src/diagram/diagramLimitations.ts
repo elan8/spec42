@@ -64,6 +64,13 @@ function explanation(product: DiagramProduct, reason: IncompleteReason): { text:
     case "view-filter-unresolved": return { text: "A view filter cannot be resolved. Check its references.", references: [] };
     case "view-filter-ambiguous": return { text: "A view filter is ambiguous. Qualify its references.", references: [] };
     case "view-filter-unsupported": return { text: "A view filter uses an unsupported form. Its selected content is unsettled.", references: [] };
+    case "view-rendering-unresolved": return { text: "The view rendering could not be resolved.", references: [] };
+    case "view-rendering-ambiguous": return { text: "The view rendering is ambiguous.", references: [] };
+    case "view-rendering-unsupported": {
+      const rendering = product.rendering;
+      const name = rendering?.status === "unsupported" ? referenceLabel(product, rendering.target) : "The selected rendering";
+      return { text: `${name} is unsupported for ${product.selectedView.kind}.`, references: [] };
+    }
     case "geometry-facts-unavailable": return { text: "Geometry facts are not available for this view.", references: [] };
     case "sequence-message-endpoint-outside-lifeline": return { text: "A message endpoint is outside the exposed lifelines. Expose the relevant participant or correct the endpoint.", references: [] };
     case "sequence-content-omitted": return {

@@ -355,6 +355,15 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   }
 
   showLimitations(product, message.selectedHandle);
+  const rendering = product.rendering?.status;
+  if (rendering && rendering !== "supported") {
+    if (!isCurrentRender(generation, signal)) return;
+    clearRenderState();
+    const limitation = diagramLimitations(product).find(reason => reason.code === `view-rendering-${rendering}`);
+    canvas.replaceChildren(withText(limitation?.explanation ?? "The selected rendering is unavailable."));
+    progress.webviewPrepareMs = performance.now() - prepareStarted;
+    return "unavailable";
+  }
   if (isEmptyIncompleteDiagramProduct(product)) {
     if (!isCurrentRender(generation, signal)) return;
     clearRenderState();

@@ -1239,6 +1239,32 @@ pub enum DiagramIncompleteReason {
     SequenceContentOmitted {
         elements: Vec<DiagramOccurrenceIdentity>,
     },
+    ViewRenderingUnresolved,
+    ViewRenderingAmbiguous,
+    ViewRenderingUnsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramRenderingKind {
+    ElementTable,
+    InterconnectionDiagram,
+    TreeDiagram,
+    TextualNotation,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub enum DiagramRendering {
+    Supported {
+        target: DiagramSemanticReference,
+        kind: DiagramRenderingKind,
+    },
+    Unsupported {
+        target: DiagramSemanticReference,
+        kind: Option<DiagramRenderingKind>,
+    },
+    Unresolved,
+    Ambiguous,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1606,6 +1632,7 @@ pub struct DiagramViewProjection {
     pub edges: Vec<DiagramEdge>,
     pub metadata: DiagramViewMetadata,
     pub scene: DiagramScene,
+    pub rendering: Option<DiagramRendering>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1800,7 +1827,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0xf0ede3e41c14bb8d,
+            SCHEMA_FINGERPRINT, 0xfcc2da6f48b08a28,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1808,7 +1835,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x120f57825dc9bd06,
+            COMPATIBILITY_TOKEN, 0xdeb2c92d6e4cd403,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

@@ -18,6 +18,44 @@ fn generated_diagram(snapshot: &str) -> serde_json::Value {
 }
 
 #[test]
+fn effective_rendering_controls_drawing_without_changing_view_content() {
+    let supported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_inherited.md"
+    ));
+    assert_eq!(supported["completeness"]["status"], "complete");
+    let rendering = &supported["rendering"];
+    assert_eq!(rendering["status"], "supported");
+    assert_eq!(rendering["kind"], "interconnection-diagram");
+    let target = rendering["target"].as_u64().unwrap() as usize;
+    assert_eq!(
+        supported["references"][target]["qualifiedName"],
+        "Renderings::wiring"
+    );
+    let svg = render_svg_from_payload(&supported, 800.0, 600.0).expect("interconnection drawing");
+    assert!(svg.contains("assembly"));
+
+    let unsupported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_unsupported.md"
+    ));
+    assert_eq!(unsupported["rendering"]["status"], "unsupported");
+    assert_eq!(unsupported["rendering"]["kind"], "element-table");
+    assert_eq!(
+        unsupported["completeness"]["reasons"],
+        json!([{ "code": "view-rendering-unsupported" }])
+    );
+    assert_eq!(
+        unsupported["projection"]["exposedRoots"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let error = render_svg_from_payload(&unsupported, 800.0, 600.0).unwrap_err();
+    assert!(matches!(error, PipelineError::InvalidPayload(message)
+        if message.contains("element-table is unsupported for interconnection-view")));
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

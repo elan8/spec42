@@ -1548,7 +1548,7 @@ impl GeneratorModelView {
             port_families,
         );
         Ok(DiagramViewProjection {
-            schema_version: 1,
+            schema_version: 2,
             model_digest: self.model_digest.clone(),
             view,
             completeness: if reasons.is_empty() {
@@ -1568,6 +1568,10 @@ impl GeneratorModelView {
             edges,
             metadata,
             scene,
+            rendering: projection
+                .rendering
+                .map(|rendering| self.diagram_rendering(rendering))
+                .transpose()?,
         })
     }
 
@@ -2013,6 +2017,36 @@ impl GeneratorModelView {
         })
     }
 
+    fn diagram_rendering(
+        &self,
+        rendering: sysml_query::resolved_slice::DiagramRendering,
+    ) -> Result<spec42_generator_protocol::DiagramRendering, ModelQueryError> {
+        use spec42_generator_protocol::{
+            DiagramRendering as Wire, DiagramRenderingKind as WireKind,
+        };
+        use sysml_query::resolved_slice::{
+            DiagramRendering as Owned, DiagramRenderingKind as OwnedKind,
+        };
+        let kind_id = |kind| match kind {
+            OwnedKind::ElementTable => WireKind::ElementTable,
+            OwnedKind::InterconnectionDiagram => WireKind::InterconnectionDiagram,
+            OwnedKind::TreeDiagram => WireKind::TreeDiagram,
+            OwnedKind::TextualNotation => WireKind::TextualNotation,
+        };
+        Ok(match rendering {
+            Owned::Supported { target, kind } => Wire::Supported {
+                target: self.diagram_reference(target)?,
+                kind: kind_id(kind),
+            },
+            Owned::Unsupported { target, kind } => Wire::Unsupported {
+                target: self.diagram_reference(target)?,
+                kind: kind.map(kind_id),
+            },
+            Owned::Unresolved => Wire::Unresolved,
+            Owned::Ambiguous => Wire::Ambiguous,
+        })
+    }
+
     fn diagram_incomplete_reason(
         &self,
         reason: sysml_query::resolved_slice::DiagramIncompleteReason,
@@ -2082,6 +2116,9 @@ impl GeneratorModelView {
             Owned::ViewFilterUnresolved => DiagramIncompleteReason::ViewFilterUnresolved,
             Owned::ViewFilterAmbiguous => DiagramIncompleteReason::ViewFilterAmbiguous,
             Owned::ViewFilterUnsupported => DiagramIncompleteReason::ViewFilterUnsupported,
+            Owned::ViewRenderingUnresolved => DiagramIncompleteReason::ViewRenderingUnresolved,
+            Owned::ViewRenderingAmbiguous => DiagramIncompleteReason::ViewRenderingAmbiguous,
+            Owned::ViewRenderingUnsupported => DiagramIncompleteReason::ViewRenderingUnsupported,
             Owned::GeometryFactsUnavailable => DiagramIncompleteReason::GeometryFactsUnavailable,
             Owned::SequenceMessageEndpointOutsideLifeline => {
                 DiagramIncompleteReason::SequenceMessageEndpointOutsideLifeline

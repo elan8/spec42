@@ -1,4 +1,4 @@
-//! The schema-13 JSON wire contract. The Rust writer validates against these types before
+//! The schema-14 JSON wire contract. The Rust writer validates against these types before
 //! publication, and TypeScript bindings are generated from the same declarations.
 
 use serde::Deserialize;
@@ -14,6 +14,9 @@ pub struct DiagramProduct {
     pub sources: Vec<DiagramSource>,
     pub references: Vec<SemanticReference>,
     pub selected_view: SelectedView,
+    #[serde(default)]
+    #[ts(optional)]
+    pub rendering: Option<Rendering>,
     pub completeness: Completeness,
     pub projection: Projection,
 }
@@ -92,6 +95,30 @@ pub enum ViewKind {
 }
 
 #[derive(Deserialize, TS)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum Rendering {
+    Supported {
+        target: usize,
+        kind: RenderingKind,
+    },
+    Unsupported {
+        target: usize,
+        kind: Option<RenderingKind>,
+    },
+    Unresolved,
+    Ambiguous,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum RenderingKind {
+    ElementTable,
+    InterconnectionDiagram,
+    TreeDiagram,
+    TextualNotation,
+}
+
+#[derive(Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct Completeness {
     pub status: CompletenessStatus,
@@ -124,6 +151,9 @@ pub enum IncompleteReason {
     ViewFilterUnresolved,
     ViewFilterAmbiguous,
     ViewFilterUnsupported,
+    ViewRenderingUnresolved,
+    ViewRenderingAmbiguous,
+    ViewRenderingUnsupported,
     GeometryFactsUnavailable,
     SequenceMessageEndpointOutsideLifeline,
     SequenceOrderingCycle { witness: Vec<SequenceCycleStep> },

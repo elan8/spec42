@@ -87,6 +87,9 @@ pub enum DiagramIncompleteReason {
     ViewFilterUnresolved,
     ViewFilterAmbiguous,
     ViewFilterUnsupported,
+    ViewRenderingUnresolved,
+    ViewRenderingAmbiguous,
+    ViewRenderingUnsupported,
     GeometryFactsUnavailable,
     SequenceMessageEndpointOutsideLifeline,
     SequenceOrderingCycle {
@@ -445,6 +448,7 @@ pub struct DiagramStateTransition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagramViewProjection {
     pub view: DiagramViewCatalogEntry,
+    pub rendering: Option<DiagramRendering>,
     pub exposed_roots: Box<[SymbolId]>,
     pub elements: Box<[DiagramElement]>,
     pub relationships: Box<[DiagramRelationship]>,
@@ -453,6 +457,30 @@ pub struct DiagramViewProjection {
     pub incomplete_reasons: Box<[DiagramIncompleteReason]>,
     /// Port families of an interconnection view's connectors; empty for other view kinds.
     pub port_families: Box<[DiagramPortFamily]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DiagramRenderingKind {
+    ElementTable,
+    InterconnectionDiagram,
+    TreeDiagram,
+    TextualNotation,
+}
+
+/// The effective rendering selected by the semantic model. An absent rendering uses the view's
+/// default notation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagramRendering {
+    Supported {
+        target: SymbolId,
+        kind: DiagramRenderingKind,
+    },
+    Unsupported {
+        target: SymbolId,
+        kind: Option<DiagramRenderingKind>,
+    },
+    Unresolved,
+    Ambiguous,
 }
 
 /// Connectors whose ports belong to one family of related port definitions.
@@ -640,6 +668,19 @@ impl PublishedResolution {
             .filter(|obstacle| matches!(obstacle, crate::PublicationObstacle::NonConverged))
             .map(|_| DiagramIncompleteReason::NonConverged)
             .collect::<BTreeSet<_>>();
+        let rendering = self.diagram_rendering(view, view_entry.kind);
+        match rendering.as_ref() {
+            Some(DiagramRendering::Unsupported { .. }) => {
+                reasons.insert(DiagramIncompleteReason::ViewRenderingUnsupported);
+            }
+            Some(DiagramRendering::Unresolved) => {
+                reasons.insert(DiagramIncompleteReason::ViewRenderingUnresolved);
+            }
+            Some(DiagramRendering::Ambiguous) => {
+                reasons.insert(DiagramIncompleteReason::ViewRenderingAmbiguous);
+            }
+            None | Some(DiagramRendering::Supported { .. }) => {}
+        }
         let exposed = match self.view_exposed_elements(view).answer {
             QueryAnswer::Resolved(exposed) => exposed,
             QueryAnswer::Ambiguous(_) => {
@@ -1707,6 +1748,7 @@ impl PublishedResolution {
         self.model
             .query_outcome(QueryAnswer::Resolved(DiagramViewProjection {
                 view: view_entry,
+                rendering,
                 exposed_roots: projected_roots
                     .into_iter()
                     .collect::<Vec<_>>()
@@ -1718,6 +1760,47 @@ impl PublishedResolution {
                 incomplete_reasons: reasons.into_iter().collect::<Vec<_>>().into_boxed_slice(),
                 port_families,
             }))
+    }
+
+    fn diagram_rendering(
+        &self,
+        view: SymbolId,
+        view_kind: DiagramViewKind,
+    ) -> Option<DiagramRendering> {
+        let target = match self.view_rendering(view).answer {
+            QueryAnswer::Resolved(rendering) => rendering?.referenced_rendering,
+            QueryAnswer::Ambiguous(_) => return Some(DiagramRendering::Ambiguous),
+            _ => return Some(DiagramRendering::Unresolved),
+        };
+        let ancestors = resolved_values(
+            self.all_supertypes(target, crate::SpecializationScope::FeatureSpecialization),
+        );
+        let kinds = resolved_values(self.search_elements(ElementSearch {
+            kind: ElementKind::RenderingUsage,
+            source: ElementSource::StandardLibrary,
+        }))
+        .iter()
+        .filter(|entry| ancestors.contains(&entry.identity))
+        .filter_map(|entry| match self.qualified_name(entry.identity)? {
+            "Views::asElementTable" => Some(DiagramRenderingKind::ElementTable),
+            "Views::asInterconnectionDiagram" => Some(DiagramRenderingKind::InterconnectionDiagram),
+            "Views::asTreeDiagram" => Some(DiagramRenderingKind::TreeDiagram),
+            "Views::asTextualNotation" => Some(DiagramRenderingKind::TextualNotation),
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
+        let kind = kinds.first().copied();
+        Some(match (view_kind, kind) {
+            _ if kinds.len() > 1 => DiagramRendering::Ambiguous,
+            (
+                DiagramViewKind::Interconnection,
+                Some(DiagramRenderingKind::InterconnectionDiagram),
+            ) => DiagramRendering::Supported {
+                target,
+                kind: DiagramRenderingKind::InterconnectionDiagram,
+            },
+            _ => DiagramRendering::Unsupported { target, kind },
+        })
     }
 
     /// The port families of an interconnection view's connector edges; see [`DiagramPortFamily`].

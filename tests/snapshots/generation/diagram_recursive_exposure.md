@@ -205,7 +205,7 @@ package RecursiveExample {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:675253b6c574b0d8995bba7a3257ccb66d1270ecbe940db5681d8b169f4aa4bc",
   "documents": [
     {
