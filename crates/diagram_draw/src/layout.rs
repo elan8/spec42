@@ -290,7 +290,9 @@ fn general_diagram_elements(prepared: &Value) -> (Vec<Value>, Vec<Value>) {
         .iter()
         .filter(|node| {
             let kind = as_string(field(node, "kind"), "");
-            is_overview_visual_element_type(&kind)
+            // A package is a namespace node with the standard package notation (SysML
+            // 8.2.3.5); its members nest inside it through the projection's containment edges.
+            (is_overview_visual_element_type(&kind) || is_package_node(node))
                 && !is_connector_usage_element_type(&kind)
                 && !represented_relationship_nodes.contains(&as_string(field(node, "id"), ""))
         })
@@ -309,6 +311,10 @@ fn general_diagram_elements(prepared: &Value) -> (Vec<Value>, Vec<Value>) {
         .cloned()
         .collect();
     (diagram_nodes, diagram_edges)
+}
+
+fn is_package_node(node: &Value) -> bool {
+    crate::node_notation::is_package_metaclass(&as_string(field(node, "kind"), ""))
 }
 
 fn first_nonempty<'a>(values: impl IntoIterator<Item = &'a Value>) -> &'a Value {

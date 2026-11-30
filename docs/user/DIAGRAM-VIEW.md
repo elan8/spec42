@@ -68,7 +68,7 @@ standard SysML view kinds:
 
 | View kind | Shows |
 | --- | --- |
-| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Anonymous required constraints display their authored expression. |
+| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Packages and library packages are drawn as folders containing their owned members; a closed package lists its members. Anonymous required constraints display their authored expression. |
 | **Interconnection View** | Nested parts, their ports on the node boundary, and connections as edges. Port tooltips show declared multiplicities. |
 | **Action Flow View** | Actions and control nodes joined by ordered flows. Action inputs and outputs appear as small squares on the action boundary: inputs on the left, outputs on the right. |
 | **State Transition View** | States and control nodes, with transitions labelled by their trigger, guard and effect. |
