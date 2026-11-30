@@ -103,6 +103,62 @@ fn element_table_preserves_the_view_kind_and_draws_the_projected_columns() {
 }
 
 #[test]
+fn traceability_directions_are_shared_by_the_general_view_and_grid() {
+    let general = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_traceability_general.md"
+    ));
+    let grid = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_traceability_grid.md"
+    ));
+    for product in [&general, &grid] {
+        assert_eq!(product["completeness"]["status"], "complete");
+        let projection = &product["projection"];
+        let node_name = |index: &serde_json::Value| {
+            projection["nodes"][index.as_u64().unwrap() as usize]["name"]
+                .as_str()
+                .unwrap()
+        };
+        for (kind, source, target) in [
+            ("satisfy", "vehicle", "systemNeed"),
+            ("not-satisfy", "vehicle", "componentNeed"),
+            ("verify", "roadTest", "systemNeed"),
+            ("derivation", "systemNeed", "componentNeed"),
+        ] {
+            let edge = projection["edges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|edge| edge["kind"] == kind)
+                .unwrap();
+            assert_eq!(node_name(&edge["source"]), source);
+            assert_eq!(node_name(&edge["target"]), target);
+        }
+    }
+
+    let general_svg =
+        render_svg_from_payload(&general, 800.0, 600.0).expect("traceability diagram");
+    for label in ["«satisfy»", "«not satisfy»", "«verify»", "«derive»"] {
+        assert!(
+            general_svg.contains(label),
+            "{label} is missing from the drawing"
+        );
+    }
+    assert_eq!(
+        grid["projection"]["metadata"]["layout"],
+        "relationship-matrix"
+    );
+    assert_eq!(
+        grid["projection"]["metadata"]["cells"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let grid_svg = render_svg_from_payload(&grid, 800.0, 600.0).expect("traceability matrix");
+    assert!(grid_svg.contains("roadTest"));
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

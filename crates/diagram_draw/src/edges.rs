@@ -101,7 +101,7 @@ fn apply_edge_marker(edge_kind: &str) -> MarkerStyle {
             false,
             vec![("marker-start", "none"), ("marker-end", "none")],
         ),
-        "satisfy" | "verify" | "derivation" => ms(
+        "satisfy" | "not-satisfy" | "verify" | "derivation" => ms(
             false,
             vec![
                 ("marker-end", marker_url("general-d3-arrow-open")),
@@ -165,6 +165,13 @@ fn general_edge_display_label(edge: &LaidOutEdge, edge_kind: &str) -> String {
     }
     if edge_kind == "allocate" && edge.label.trim().is_empty() {
         return "«allocate»".to_owned();
+    }
+    match edge_kind {
+        "satisfy" => return "«satisfy»".to_owned(),
+        "not-satisfy" => return "«not satisfy»".to_owned(),
+        "verify" => return "«verify»".to_owned(),
+        "derivation" => return "«derive»".to_owned(),
+        _ => {}
     }
     const GENERIC: &[&str] = &[
         "",

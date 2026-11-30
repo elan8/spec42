@@ -132,6 +132,15 @@ each column view's exposure and filter to the row's members and displays the sel
 A cell without a value is null. Each row retains the exposed element's semantic reference and
 source location.
 
+General and Grid views consume the semantic requirement traceability facts. Satisfaction
+edges point from the satisfying feature to the requirement. Negative claims have kind
+`not-satisfy`. Verification edges point from the enclosing verification case to the
+verified requirement. Derivation edges point from the original requirement to each derived
+requirement. The view's filters apply to the relationship and its endpoints. Grid views use
+the same edges for cells between exposed rows and columns. A feature chain must match a
+projected occurrence path, so a connection through one usage does not attach to another
+usage of the same type.
+
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
 and public semantic references are interned once. All integer references are zero-based foreign

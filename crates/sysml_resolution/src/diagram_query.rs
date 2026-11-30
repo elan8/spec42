@@ -317,7 +317,25 @@ pub enum DiagramEdgeKind {
     Succession,
     Transition,
     InitialState,
+    Traceability(DiagramTraceabilityKind),
     Relationship(Box<str>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagramTraceabilityKind {
+    Satisfy,
+    NotSatisfy,
+    Verify,
+    Derivation,
+}
+
+struct TraceabilityEdge {
+    origin: DiagramOccurrenceIdentity,
+    source: DiagramOccurrenceIdentity,
+    target: DiagramOccurrenceIdentity,
+    kind: DiagramTraceabilityKind,
+    provenance: RelationshipProvenance,
+    location: SourceLocation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1081,6 +1099,14 @@ impl PublishedResolution {
                 }
             }
         }
+        let traceability = if matches!(
+            view_entry.kind,
+            DiagramViewKind::General | DiagramViewKind::Grid
+        ) {
+            self.diagram_traceability(view, &mut occurrences, &mut reasons)
+        } else {
+            Vec::new()
+        };
         let mut elements = occurrences
             .iter()
             .filter_map(|(occurrence_id, (identity, owner))| {
@@ -1390,7 +1416,33 @@ impl PublishedResolution {
                     })
                 })
                 .collect::<Vec<_>>();
+        let derivation_origins = traceability
+            .iter()
+            .filter(|edge| edge.kind == DiagramTraceabilityKind::Derivation)
+            .map(|edge| edge.origin.clone())
+            .collect::<BTreeSet<_>>();
+        for edge in traceability {
+            let Some(origin) = elements
+                .iter()
+                .position(|element| element.occurrence_id == edge.origin)
+            else {
+                continue;
+            };
+            edges.push(DiagramEdge {
+                origin: origin as u32,
+                source_semantic_id: edge.source.semantic_id(),
+                source: edge.source,
+                target_semantic_id: edge.target.semantic_id(),
+                target: edge.target,
+                kind: DiagramEdgeKind::Traceability(edge.kind),
+                provenance: edge.provenance,
+                source_location: Some(edge.location),
+            });
+        }
         for (origin, element) in elements.iter().enumerate() {
+            if derivation_origins.contains(&element.occurrence_id) {
+                continue;
+            }
             let outgoing = relationships
                 .iter()
                 .filter(|relationship| relationship.source == element.occurrence_id)
@@ -1780,6 +1832,153 @@ impl PublishedResolution {
                 incomplete_reasons: reasons.into_iter().collect::<Vec<_>>().into_boxed_slice(),
                 port_families,
             }))
+    }
+
+    fn diagram_traceability(
+        &self,
+        view: SymbolId,
+        occurrences: &mut BTreeMap<
+            DiagramOccurrenceIdentity,
+            (SymbolId, Option<DiagramOccurrenceIdentity>),
+        >,
+        reasons: &mut BTreeSet<DiagramIncompleteReason>,
+    ) -> Vec<TraceabilityEdge> {
+        use crate::{
+            DerivationEndpoint, SatisfyEndpoint, SatisfyPolarity, VerificationRequirement,
+        };
+        let mut edges = Vec::new();
+        let mut add_edge =
+            |identity, source: &[SymbolId], target: &[SymbolId], kind, provenance, location| {
+                let mut origins = occurrences
+                    .keys()
+                    .filter(|occurrence| occurrence.semantic_id() == identity)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                if origins.is_empty() {
+                    origins.extend(self.diagram_root_occurrence(identity));
+                }
+                for origin in origins {
+                    let [source, target] = [source, target].map(|path| {
+                        contextual_occurrence(
+                            &origin,
+                            occurrences
+                                .keys()
+                                .filter(|occurrence| occurrence.semantic_path.ends_with(path)),
+                            |_| 0,
+                        )
+                    });
+                    use DiagramEndpointOccurrence as Endpoint;
+                    if matches!(source, Endpoint::OutsideProjection)
+                        || matches!(target, Endpoint::OutsideProjection)
+                        || !self.diagram_candidate_selected(view, identity, reasons)
+                    {
+                        continue;
+                    }
+                    match (source, target) {
+                        (Endpoint::Resolved(source), Endpoint::Resolved(target)) => {
+                            edges.push(TraceabilityEdge {
+                                origin,
+                                source,
+                                target,
+                                kind,
+                                provenance,
+                                location,
+                            });
+                        }
+                        (source, target) => {
+                            use DiagramRelationshipKind as R;
+                            let roles = match kind {
+                                DiagramTraceabilityKind::Satisfy
+                                | DiagramTraceabilityKind::NotSatisfy => {
+                                    [R::SatisfyTarget, R::SatisfySource]
+                                }
+                                DiagramTraceabilityKind::Verify => [R::VerifyRequirementTarget; 2],
+                                DiagramTraceabilityKind::Derivation => [R::ConnectorEnd; 2],
+                            };
+                            for (endpoint, relationship) in [source, target].iter().zip(roles) {
+                                if matches!(endpoint, Endpoint::Ambiguous(_)) {
+                                    reasons.insert(
+                                        DiagramIncompleteReason::RelationshipAmbiguous {
+                                            relationship,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+        fn satisfy_path(endpoint: &SatisfyEndpoint) -> Option<&[SymbolId]> {
+            match endpoint {
+                SatisfyEndpoint::Resolved(symbol) => Some(std::slice::from_ref(symbol)),
+                SatisfyEndpoint::FeatureChain { path, .. } => Some(path),
+                _ => None,
+            }
+        }
+        for fact in resolved_values(self.satisfy_relationships()).iter() {
+            if let (Some(source), Some(target)) = (
+                satisfy_path(&fact.satisfying_element),
+                satisfy_path(&fact.requirement),
+            ) {
+                let kind = match fact.polarity {
+                    SatisfyPolarity::Satisfied => DiagramTraceabilityKind::Satisfy,
+                    SatisfyPolarity::NotSatisfied => DiagramTraceabilityKind::NotSatisfy,
+                };
+                add_edge(
+                    fact.identity,
+                    source,
+                    target,
+                    kind,
+                    fact.provenance,
+                    fact.location,
+                );
+            }
+        }
+        for fact in resolved_values(self.requirement_verifications()).iter() {
+            if let VerificationRequirement::Resolved(requirement) = &fact.requirement {
+                add_edge(
+                    fact.identity,
+                    std::slice::from_ref(&fact.verification_case),
+                    std::slice::from_ref(requirement),
+                    DiagramTraceabilityKind::Verify,
+                    fact.provenance,
+                    fact.location,
+                );
+            }
+        }
+        fn derivation_path(endpoint: &DerivationEndpoint) -> Option<&[SymbolId]> {
+            match endpoint {
+                DerivationEndpoint::Resolved(symbol) => Some(std::slice::from_ref(symbol)),
+                DerivationEndpoint::FeatureChain { path, .. } => Some(path),
+                _ => None,
+            }
+        }
+        for fact in resolved_values(self.derivation_relationships()).iter() {
+            let [original] = fact.original.as_ref() else {
+                continue;
+            };
+            let Some(source) = derivation_path(original) else {
+                continue;
+            };
+            for target in fact.derived.iter().filter_map(derivation_path) {
+                add_edge(
+                    fact.identity,
+                    source,
+                    target,
+                    DiagramTraceabilityKind::Derivation,
+                    fact.provenance,
+                    fact.location,
+                );
+            }
+        }
+
+        for edge in &edges {
+            occurrences
+                .entry(edge.origin.clone())
+                .or_insert_with(|| (edge.origin.semantic_id(), None));
+        }
+        edges
     }
 
     fn diagram_rendering(
@@ -2330,6 +2529,9 @@ fn relationship_is_required(view: DiagramViewKind, kind: DiagramRelationshipKind
                 | DiagramRelationshipKind::DependencySupplier
                 | DiagramRelationshipKind::BindSource
                 | DiagramRelationshipKind::BindTarget
+                | DiagramRelationshipKind::SatisfySource
+                | DiagramRelationshipKind::SatisfyTarget
+                | DiagramRelationshipKind::VerifyRequirementTarget
         ),
         DiagramViewKind::Browser | DiagramViewKind::Geometry => false,
     }
@@ -2443,38 +2645,48 @@ fn contextual_endpoint<'a>(
     authored: Option<&str>,
     symbol_name: impl Fn(SymbolId) -> Option<&'a str>,
 ) -> DiagramRelationshipEndpoint {
-    let mut candidates = elements
+    let candidates = elements
         .iter()
         .filter(|element| element.semantic_id == semantic_id)
-        .map(|element| {
-            let names = element
-                .occurrence_id
-                .semantic_path
-                .iter()
-                .filter_map(|identity| symbol_name(*identity))
-                .collect::<Vec<_>>();
-            let authored_match = authored_chain_score(authored, &names);
+        .map(|element| &element.occurrence_id);
+    let occurrence = contextual_occurrence(source, candidates, |occurrence| {
+        let names = occurrence
+            .semantic_path
+            .iter()
+            .filter_map(|identity| symbol_name(*identity))
+            .collect::<Vec<_>>();
+        authored_chain_score(authored, &names)
+    });
+    DiagramRelationshipEndpoint {
+        semantic_id,
+        occurrence,
+    }
+}
+
+fn contextual_occurrence<'a>(
+    source: &DiagramOccurrenceIdentity,
+    occurrences: impl Iterator<Item = &'a DiagramOccurrenceIdentity>,
+    authored_score: impl Fn(&DiagramOccurrenceIdentity) -> usize,
+) -> DiagramEndpointOccurrence {
+    let mut candidates = occurrences
+        .map(|occurrence| {
+            let authored_match = authored_score(occurrence);
             let shared = source
                 .semantic_path
                 .iter()
-                .zip(element.occurrence_id.semantic_path.iter())
+                .zip(occurrence.semantic_path.iter())
                 .take_while(|(left, right)| left == right)
                 .count();
             // Of two occurrences equally close to the source, one that is a member of their
             // common owner is the one the source's scope names: `first start then propel;` in
             // `Drive` means `Drive`'s own `start`, not the `start` of its nested `propel`. Two
             // occurrences that are both deeper stay ambiguous.
-            let in_scope = element.occurrence_id.semantic_path.len() == shared + 1;
-            (
-                authored_match,
-                shared,
-                in_scope,
-                element.occurrence_id.clone(),
-            )
+            let in_scope = occurrence.semantic_path.len() == shared + 1;
+            (authored_match, shared, in_scope, occurrence.clone())
         })
         .collect::<Vec<_>>();
     candidates.sort();
-    let occurrence = match candidates
+    match candidates
         .last()
         .map(|candidate| (candidate.0, candidate.1, candidate.2))
     {
@@ -2493,10 +2705,6 @@ fn contextual_endpoint<'a>(
                 DiagramEndpointOccurrence::Ambiguous(best.into_boxed_slice())
             }
         }
-    };
-    DiagramRelationshipEndpoint {
-        semantic_id,
-        occurrence,
     }
 }
 

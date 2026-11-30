@@ -1184,6 +1184,16 @@ impl GeneratorModelView {
                     sysml_query::resolved_slice::DiagramEdgeKind::InitialState => {
                         DiagramEdgeKind::InitialState
                     }
+                    sysml_query::resolved_slice::DiagramEdgeKind::Traceability(kind) => {
+                        use spec42_generator_protocol::RelationshipKind as Wire;
+                        use sysml_query::resolved_slice::DiagramTraceabilityKind as Owned;
+                        DiagramEdgeKind::Relationship(match kind {
+                            Owned::Satisfy => Wire::Satisfy,
+                            Owned::NotSatisfy => Wire::NotSatisfy,
+                            Owned::Verify => Wire::Verify,
+                            Owned::Derivation => Wire::Derivation,
+                        })
+                    }
                     sysml_query::resolved_slice::DiagramEdgeKind::Relationship(kind) => {
                         DiagramEdgeKind::Relationship(
                             spec42_generator_protocol::RelationshipKind::parse(kind),

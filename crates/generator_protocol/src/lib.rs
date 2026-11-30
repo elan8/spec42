@@ -623,6 +623,8 @@ pub enum RelationshipKind {
     TypeFeaturing,
     Unioning,
     VerifyRequirementTarget,
+    Verify,
+    NotSatisfy,
     /// A value this Spec42 produced that the enumeration above does not name.
     ///
     /// Carrying it explicitly means a guest can tell "I have never heard of this"
@@ -709,6 +711,8 @@ impl RelationshipKind {
             Self::TypeFeaturing => "typeFeaturing",
             Self::Unioning => "unioning",
             Self::VerifyRequirementTarget => "verifyRequirementTarget",
+            Self::Verify => "verify",
+            Self::NotSatisfy => "not-satisfy",
             Self::Unrecognized(value) => value,
         }
     }
@@ -790,6 +794,8 @@ impl RelationshipKind {
             "typeFeaturing" => Self::TypeFeaturing,
             "unioning" => Self::Unioning,
             "verifyRequirementTarget" => Self::VerifyRequirementTarget,
+            "verify" => Self::Verify,
+            "not-satisfy" => Self::NotSatisfy,
             other => Self::Unrecognized(other.to_owned()),
         }
     }
@@ -1852,7 +1858,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x5523de0018c3c112,
+            SCHEMA_FINGERPRINT, 0x9e7bdab474a1df36,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1860,7 +1866,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x101f0ad921b4a292,
+            COMPATIBILITY_TOKEN, 0x963cfaec32e0424b,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

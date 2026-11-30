@@ -27,6 +27,7 @@ export function normalizeEdgeKind(relationshipType: string): NormalizedEdgeKind 
   if (type.includes("connection") || type === "connect") return "connection";
   if (type.includes("connector")) return "connection";
   if (type.includes("reference") || type === "ref") return "reference";
+  if (type === "not-satisfy") return "not-satisfy";
   if (type.includes("satisfy")) return "satisfy";
   if (type.includes("verify")) return "verify";
   if (type.includes("derivation") || type.includes("derive")) return "derivation";

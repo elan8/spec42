@@ -4,7 +4,10 @@ pub fn normalize_edge_kind(relationship_type: &str) -> String {
     if kind.is_empty() {
         return "relationship".to_string();
     }
-    if kind == "reference-subsetting" || kind == "noncomposite-membership" {
+    if matches!(
+        kind.as_str(),
+        "reference-subsetting" | "noncomposite-membership" | "not-satisfy"
+    ) {
         return kind;
     }
     if kind.contains("item_flow")
