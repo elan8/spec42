@@ -1547,16 +1547,27 @@ impl GeneratorModelView {
                 })
             })
             .collect::<Result<Vec<_>, ModelQueryError>>()?;
-        let metadata = diagram_metadata(
-            view.kind,
-            &roots,
-            &elements,
-            &relationships,
-            &edges,
-            &scene,
-            browser_rows,
-            port_families,
-        );
+        let rendering = projection
+            .rendering
+            .map(|rendering| self.diagram_rendering(rendering))
+            .transpose()?;
+        let metadata =
+            if let Some(spec42_generator_protocol::DiagramRendering::Matrix { selection, .. }) =
+                &rendering
+            {
+                grid_metadata(&roots, &elements, &edges, Some(*selection))
+            } else {
+                diagram_metadata(
+                    view.kind,
+                    &roots,
+                    &elements,
+                    &relationships,
+                    &edges,
+                    &scene,
+                    browser_rows,
+                    port_families,
+                )
+            };
         Ok(DiagramViewProjection {
             schema_version: 3,
             model_digest: self.model_digest.clone(),
@@ -1578,10 +1589,7 @@ impl GeneratorModelView {
             edges,
             metadata,
             scene,
-            rendering: projection
-                .rendering
-                .map(|rendering| self.diagram_rendering(rendering))
-                .transpose()?,
+            rendering,
             element_table: projection
                 .element_table
                 .map(|table| self.diagram_element_table(table))
@@ -2095,6 +2103,7 @@ impl GeneratorModelView {
             OwnedKind::InterconnectionDiagram => WireKind::InterconnectionDiagram,
             OwnedKind::TreeDiagram => WireKind::TreeDiagram,
             OwnedKind::TextualNotation => WireKind::TextualNotation,
+            OwnedKind::RelationshipMatrix => WireKind::RelationshipMatrix,
         };
         Ok(match rendering {
             Owned::Supported { target, kind } => Wire::Supported {
@@ -2105,6 +2114,28 @@ impl GeneratorModelView {
                 target: self.diagram_reference(target)?,
                 kind: kind.map(kind_id),
             },
+            Owned::Matrix { target, selection } => {
+                use spec42_generator_protocol::{
+                    DiagramMatrixRelationship as WireRelationship, DiagramMatrixRows as WireRows,
+                };
+                use sysml_query::resolved_slice::{
+                    DiagramMatrixRelationship as OwnedRelationship, DiagramMatrixRows as OwnedRows,
+                };
+                Wire::Matrix {
+                    target: self.diagram_reference(target)?,
+                    selection: spec42_generator_protocol::DiagramMatrixSelection {
+                        relationship: match selection.relationship {
+                            OwnedRelationship::Satisfaction => WireRelationship::Satisfaction,
+                            OwnedRelationship::Verification => WireRelationship::Verification,
+                            OwnedRelationship::Derivation => WireRelationship::Derivation,
+                        },
+                        rows: match selection.rows {
+                            OwnedRows::Source => WireRows::Source,
+                            OwnedRows::Target => WireRows::Target,
+                        },
+                    },
+                }
+            }
             Owned::Unresolved => Wire::Unresolved,
             Owned::Ambiguous => Wire::Ambiguous,
         })
@@ -2509,7 +2540,7 @@ fn diagram_metadata(
                 .collect(),
             rows: browser_rows,
         },
-        DiagramViewKind::GridView => grid_metadata(roots, elements, edges),
+        DiagramViewKind::GridView => grid_metadata(roots, elements, edges, None),
         DiagramViewKind::GeometryView => DiagramViewMetadata::Geometry {
             elements: elements
                 .iter()
@@ -2529,8 +2560,12 @@ fn grid_metadata(
     roots: &[DiagramOccurrenceIdentity],
     elements: &[DiagramElement],
     edges: &[DiagramEdge],
+    selection: Option<spec42_generator_protocol::DiagramMatrixSelection>,
 ) -> DiagramViewMetadata {
-    use spec42_generator_protocol::{DiagramGridCell, DiagramGridLayout};
+    use spec42_generator_protocol::{
+        DiagramGridCell, DiagramGridLayout, DiagramMatrixRelationship, DiagramMatrixRows,
+        RelationshipKind,
+    };
     let declared = |occurrence: &DiagramOccurrenceIdentity| {
         elements
             .iter()
@@ -2549,11 +2584,31 @@ fn grid_metadata(
     let roots = roots.as_slice();
     let relationships = edges
         .iter()
-        .filter(|edge| matches!(edge.kind, DiagramEdgeKind::Relationship(_)))
-        .filter(|edge| roots.contains(&edge.source_occurrence))
-        .filter(|edge| roots.contains(&edge.target_occurrence))
+        .enumerate()
+        .filter(
+            |(_, edge)| match (&edge.kind, selection.map(|value| value.relationship)) {
+                (DiagramEdgeKind::Relationship(_), None) => true,
+                (
+                    DiagramEdgeKind::Relationship(
+                        RelationshipKind::Satisfy | RelationshipKind::NotSatisfy,
+                    ),
+                    Some(DiagramMatrixRelationship::Satisfaction),
+                )
+                | (
+                    DiagramEdgeKind::Relationship(RelationshipKind::Verify),
+                    Some(DiagramMatrixRelationship::Verification),
+                )
+                | (
+                    DiagramEdgeKind::Relationship(RelationshipKind::Derivation),
+                    Some(DiagramMatrixRelationship::Derivation),
+                ) => true,
+                _ => false,
+            },
+        )
+        .filter(|(_, edge)| roots.contains(&edge.source_occurrence))
+        .filter(|(_, edge)| roots.contains(&edge.target_occurrence))
         .collect::<Vec<_>>();
-    if relationships.is_empty() {
+    if relationships.is_empty() && selection.is_none() {
         // The elements that declare a relationship are drawn as cells, never as rows.
         let origins = edges
             .iter()
@@ -2574,21 +2629,34 @@ fn grid_metadata(
     let along = |end: fn(&DiagramEdge) -> &DiagramOccurrenceIdentity| {
         roots
             .iter()
-            .filter(|root| relationships.iter().any(|edge| end(edge) == *root))
+            .filter(|root| relationships.iter().any(|(_, edge)| end(edge) == *root))
             .cloned()
             .collect::<Vec<_>>()
     };
+    let (row, column): (
+        fn(&DiagramEdge) -> &DiagramOccurrenceIdentity,
+        fn(&DiagramEdge) -> &DiagramOccurrenceIdentity,
+    ) = if selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target) {
+        (
+            |edge| &edge.target_occurrence,
+            |edge| &edge.source_occurrence,
+        )
+    } else {
+        (
+            |edge| &edge.source_occurrence,
+            |edge| &edge.target_occurrence,
+        )
+    };
     DiagramViewMetadata::Grid {
         layout: DiagramGridLayout::RelationshipMatrix,
-        rows: along(|edge| &edge.source_occurrence),
-        columns: along(|edge| &edge.target_occurrence),
+        rows: along(row),
+        columns: along(column),
         cells: relationships
             .iter()
-            .map(|edge| DiagramGridCell {
-                row: edge.source_occurrence.clone(),
-                column: edge.target_occurrence.clone(),
-                origin: edge.origin_occurrence.clone(),
-                kind: edge.kind.clone(),
+            .map(|(edge_index, edge)| DiagramGridCell {
+                row: row(edge).clone(),
+                column: column(edge).clone(),
+                edge: *edge_index as u32,
             })
             .collect(),
     }

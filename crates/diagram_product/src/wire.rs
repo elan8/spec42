@@ -103,6 +103,9 @@ pub enum Rendering {
     Supported {
         target: usize,
         kind: RenderingKind,
+        #[serde(default)]
+        #[ts(optional)]
+        matrix: Option<MatrixSelection>,
     },
     Unsupported {
         target: usize,
@@ -119,6 +122,29 @@ pub enum RenderingKind {
     InterconnectionDiagram,
     TreeDiagram,
     TextualNotation,
+    RelationshipMatrix,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixSelection {
+    pub relationship: MatrixRelationship,
+    pub rows: MatrixRows,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum MatrixRelationship {
+    Satisfaction,
+    Verification,
+    Derivation,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum MatrixRows {
+    Source,
+    Target,
 }
 
 #[derive(Deserialize, Serialize, TS)]

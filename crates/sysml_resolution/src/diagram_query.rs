@@ -484,6 +484,7 @@ pub enum DiagramRenderingKind {
     InterconnectionDiagram,
     TreeDiagram,
     TextualNotation,
+    RelationshipMatrix,
 }
 
 /// The effective rendering selected by the semantic model. An absent rendering uses the view's
@@ -494,12 +495,35 @@ pub enum DiagramRendering {
         target: SymbolId,
         kind: DiagramRenderingKind,
     },
+    Matrix {
+        target: SymbolId,
+        selection: DiagramMatrixSelection,
+    },
     Unsupported {
         target: SymbolId,
         kind: Option<DiagramRenderingKind>,
     },
     Unresolved,
     Ambiguous,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiagramMatrixSelection {
+    pub relationship: DiagramMatrixRelationship,
+    pub rows: DiagramMatrixRows,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagramMatrixRelationship {
+    Satisfaction,
+    Verification,
+    Derivation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagramMatrixRows {
+    Source,
+    Target,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -720,7 +744,7 @@ impl PublishedResolution {
             Some(DiagramRendering::Ambiguous) => {
                 reasons.insert(DiagramIncompleteReason::ViewRenderingAmbiguous);
             }
-            None | Some(DiagramRendering::Supported { .. }) => {}
+            None | Some(DiagramRendering::Supported { .. } | DiagramRendering::Matrix { .. }) => {}
         }
         let exposed = match self.view_exposed_elements(view).answer {
             QueryAnswer::Resolved(exposed) => exposed,
@@ -2008,6 +2032,24 @@ impl PublishedResolution {
             _ => None,
         })
         .collect::<BTreeSet<_>>();
+        let library_renderings = resolved_values(self.search_elements(ElementSearch {
+            kind: ElementKind::RenderingUsage,
+            source: ElementSource::Library,
+        }));
+        let matrix_choices = library_renderings
+            .iter()
+            .filter(|entry| ancestors.contains(&entry.identity))
+            .filter_map(|entry| {
+                self.qualified_name(entry.identity)?
+                    .strip_prefix("Spec42ViewRenderings::")
+            })
+            .collect::<BTreeSet<_>>();
+        if matrix_choices.contains("asRelationshipMatrix") {
+            if !kinds.is_empty() {
+                return Some(DiagramRendering::Ambiguous);
+            }
+            return Some(matrix_rendering(target, view_kind, &matrix_choices));
+        }
         let kind = kinds.first().copied();
         Some(match (view_kind, kind) {
             _ if kinds.len() > 1 => DiagramRendering::Ambiguous,
@@ -2449,6 +2491,41 @@ impl PublishedResolution {
             }
         }
         entries
+    }
+}
+
+fn matrix_rendering(
+    target: SymbolId,
+    view_kind: DiagramViewKind,
+    choices: &BTreeSet<&str>,
+) -> DiagramRendering {
+    use DiagramMatrixRelationship as Links;
+    use DiagramMatrixRows as Rows;
+    let relationships = [
+        ("satisfactionLinks", Links::Satisfaction),
+        ("verificationLinks", Links::Verification),
+        ("derivationLinks", Links::Derivation),
+    ]
+    .into_iter()
+    .filter_map(|(name, kind)| choices.contains(name).then_some(kind))
+    .collect::<Vec<_>>();
+    let orientations = [("sourceRows", Rows::Source), ("targetRows", Rows::Target)]
+        .into_iter()
+        .filter_map(|(name, rows)| choices.contains(name).then_some(rows))
+        .collect::<Vec<_>>();
+    match (view_kind, relationships.as_slice(), orientations.as_slice()) {
+        (_, [_, _, ..], _) | (_, _, [_, _, ..]) => DiagramRendering::Ambiguous,
+        (DiagramViewKind::Grid, [relationship], [rows]) => DiagramRendering::Matrix {
+            target,
+            selection: DiagramMatrixSelection {
+                relationship: *relationship,
+                rows: *rows,
+            },
+        },
+        _ => DiagramRendering::Unsupported {
+            target,
+            kind: Some(DiagramRenderingKind::RelationshipMatrix),
+        },
     }
 }
 

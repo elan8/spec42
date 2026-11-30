@@ -141,6 +141,13 @@ the same edges for cells between exposed rows and columns. A feature chain must 
 projected occurrence path, so a connection through one usage does not attach to another
 usage of the same type.
 
+The opt-in `Spec42ViewRenderings` library defines relationship matrix renderings for Grid
+views. The projection recognizes specializations of the library's `asRelationshipMatrix`
+usage and requires one relationship choice and one row orientation. The matrix metadata
+selects cells of that relationship family. Target rows transpose the matrix while retaining
+the original direction and identity of each edge. Grid views with default rendering still
+use their existing layout.
+
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
 and public semantic references are interned once. All integer references are zero-based foreign

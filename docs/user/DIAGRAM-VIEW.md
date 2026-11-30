@@ -81,3 +81,19 @@ Where a view cannot be drawn completely, the panel reports the reason instead of
 per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATRIX.md), and how
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
+
+## Requirement traceability matrices
+
+Add the repository's `libraries/diagram-renderings` directory as a custom library path.
+In a Grid view, expose the requirements and the related elements, then select a rendering
+from `Spec42ViewRenderings`.
+
+| Rendering | Rows | Columns |
+| --- | --- | --- |
+| `asSatisfactionMatrix` | Requirements | Satisfying features |
+| `asVerificationMatrix` | Requirements | Verification cases |
+| `asDerivationMatrix` | Original requirements | Derived requirements |
+
+You can define a custom rendering by specializing `asRelationshipMatrix`, one of
+`satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
+or `targetRows`. See [custom library paths](LIBRARIES.md#custom-libraries).

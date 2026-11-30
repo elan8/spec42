@@ -1257,6 +1257,7 @@ pub enum DiagramRenderingKind {
     InterconnectionDiagram,
     TreeDiagram,
     TextualNotation,
+    RelationshipMatrix,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1269,8 +1270,33 @@ pub enum DiagramRendering {
         target: DiagramSemanticReference,
         kind: Option<DiagramRenderingKind>,
     },
+    Matrix {
+        target: DiagramSemanticReference,
+        selection: DiagramMatrixSelection,
+    },
     Unresolved,
     Ambiguous,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramMatrixSelection {
+    pub relationship: DiagramMatrixRelationship,
+    pub rows: DiagramMatrixRows,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramMatrixRelationship {
+    Satisfaction,
+    Verification,
+    Derivation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramMatrixRows {
+    Source,
+    Target,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1508,8 +1534,7 @@ pub enum DiagramGridLayout {
 pub struct DiagramGridCell {
     pub row: DiagramOccurrenceIdentity,
     pub column: DiagramOccurrenceIdentity,
-    pub origin: DiagramOccurrenceIdentity,
-    pub kind: DiagramEdgeKind,
+    pub edge: u32,
 }
 
 /// Connectors whose ports belong to one family of related port definitions.
@@ -1858,7 +1883,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x9e7bdab474a1df36,
+            SCHEMA_FINGERPRINT, 0x041f18d674096c4b,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1866,7 +1891,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x963cfaec32e0424b,
+            COMPATIBILITY_TOKEN, 0x547110d662212685,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

@@ -159,6 +159,44 @@ fn traceability_directions_are_shared_by_the_general_view_and_grid() {
 }
 
 #[test]
+fn relationship_matrix_transposes_cells_without_reversing_edges() {
+    let payload = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_matrix.md"
+    ));
+    assert_eq!(
+        payload["rendering"]["matrix"],
+        json!({ "relationship": "satisfaction", "rows": "target" })
+    );
+    let projection = &payload["projection"];
+    let cells = projection["metadata"]["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 2);
+    for cell in cells {
+        let edge = &projection["edges"][cell["edge"].as_u64().unwrap() as usize];
+        assert!(matches!(
+            edge["kind"].as_str(),
+            Some("satisfy" | "not-satisfy")
+        ));
+        assert_eq!(cell["row"], edge["target"]);
+        assert_eq!(cell["column"], edge["source"]);
+    }
+    assert!(projection["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "verify"));
+    let svg = render_svg_from_payload(&payload, 800.0, 600.0).expect("satisfaction matrix");
+    for label in ["systemNeed", "componentNeed", "vehicle"] {
+        assert!(svg.contains(label));
+    }
+
+    let unresolved = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_matrix_unsupported.md"
+    ));
+    assert_eq!(unresolved["rendering"]["status"], "unsupported");
+    assert!(render_svg_from_payload(&unresolved, 800.0, 600.0).is_err());
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

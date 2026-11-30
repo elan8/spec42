@@ -297,9 +297,14 @@ function isRendering(value: unknown, referenceCount: number): boolean {
   switch (rendering.status) {
     case "supported":
     case "unsupported":
+      if (rendering.kind === "relationship-matrix" && rendering.status === "supported") {
+        const matrix = rendering.matrix as Record<string, unknown> | undefined;
+        if (!matrix || !["satisfaction", "verification", "derivation"].some(kind => kind === matrix.relationship) ||
+            (matrix.rows !== "source" && matrix.rows !== "target")) return false;
+      } else if (rendering.matrix !== undefined) return false;
       return indexIn(rendering.target, referenceCount) &&
         (rendering.status === "unsupported" && rendering.kind === null ||
-          ["element-table", "interconnection-diagram", "tree-diagram", "textual-notation"]
+          ["element-table", "interconnection-diagram", "tree-diagram", "textual-notation", "relationship-matrix"]
             .some(kind => kind === rendering.kind));
     case "unresolved":
     case "ambiguous":

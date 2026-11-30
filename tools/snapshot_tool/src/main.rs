@@ -118,6 +118,7 @@ struct EditorProbes {
 enum LibrarySelection {
     None,
     Standard,
+    StandardAndSpec42ViewRenderings,
 }
 
 /// Closed repository-owned generator selection. Fixtures never supply filesystem paths.
@@ -2428,7 +2429,9 @@ impl LibraryCorpus {
     fn documents(&self, selection: LibrarySelection) -> Result<&[AdmittedDocument], String> {
         match selection {
             LibrarySelection::None => Ok(&[]),
-            LibrarySelection::Standard => self.standard_documents.as_deref().map_err(Clone::clone),
+            LibrarySelection::Standard | LibrarySelection::StandardAndSpec42ViewRenderings => {
+                self.standard_documents.as_deref().map_err(Clone::clone)
+            }
         }
     }
 }
@@ -2985,7 +2988,23 @@ fn regenerate_snapshot(
         })
         .collect::<Result<Vec<_>, _>>()?;
     admitted_documents.extend_from_slice(libraries.documents(meta.libraries)?);
-    let standard_library_availability = if meta.libraries == LibrarySelection::Standard
+    if meta.libraries == LibrarySelection::StandardAndSpec42ViewRenderings {
+        admitted_documents.push(
+            libraries
+                .services
+                .source
+                .admit_memory(
+                    "snapshot",
+                    "spec42.library/Spec42ViewRenderings.sysml",
+                    include_str!(
+                        "../../../libraries/diagram-renderings/Spec42ViewRenderings.sysml"
+                    ),
+                    SourceKind::Library,
+                )
+                .map_err(|error| error.to_string())?,
+        );
+    }
+    let standard_library_availability = if meta.libraries != LibrarySelection::None
         || !meta.standard_library_documents.is_empty()
     {
         sysml_query::StandardLibraryAvailability::Available
@@ -7859,6 +7878,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
             "libraries" => selection = match value {
                 "none" => LibrarySelection::None,
                 "standard" => LibrarySelection::Standard,
+                "standard-and-spec42-view-renderings" => LibrarySelection::StandardAndSpec42ViewRenderings,
                 other => return Err(format!(
                     "{fallback_name}: unknown META libraries value {other:?} (expected \"none\" or \"standard\")"
                 )),
@@ -8018,7 +8038,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
         }
         _ => None,
     };
-    if !standard_library_documents.is_empty() && selection == LibrarySelection::Standard {
+    if !standard_library_documents.is_empty() && selection != LibrarySelection::None {
         return Err(format!(
             "{fallback_name}: META standard_library_document cannot be combined with libraries=standard"
         ));

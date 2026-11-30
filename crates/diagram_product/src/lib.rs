@@ -216,7 +216,8 @@ impl NormalizedProduct {
         collect_reference(&mut references, &typed.view.reference);
         if let Some(
             model::DiagramRendering::Supported { target, .. }
-            | model::DiagramRendering::Unsupported { target, .. },
+            | model::DiagramRendering::Unsupported { target, .. }
+            | model::DiagramRendering::Matrix { target, .. },
         ) = &typed.rendering
         {
             collect_reference(&mut references, target);
@@ -664,19 +665,12 @@ impl NormalizedProduct {
                 "columns": nodes(columns)?,
                 "cells": cells.iter().map(|cell| {
                     // The cell is the edge it names; its kind and navigation are the edge's.
-                    let edge = edges
-                        .iter()
-                        .position(|edge| {
-                            edge.source_occurrence == cell.row
-                                && edge.target_occurrence == cell.column
-                                && edge.origin_occurrence == cell.origin
-                                && edge.kind == cell.kind
-                        })
+                    edges.get(cell.edge as usize)
                         .ok_or_else(|| "grid cell names no projected edge".to_owned())?;
                     Ok(json!({
                         "row": self.node(&cell.row)?,
                         "column": self.node(&cell.column)?,
-                        "edge": edge,
+                        "edge": cell.edge,
                     }))
                 }).collect::<Result<Vec<Value>, String>>()?,
             }),
@@ -732,6 +726,9 @@ impl NormalizedProduct {
             }
             model::DiagramRendering::Unsupported { target, kind } => {
                 json!({ "status": "unsupported", "target": self.reference(target)?, "kind": kind })
+            }
+            model::DiagramRendering::Matrix { target, selection } => {
+                json!({ "status": "supported", "target": self.reference(target)?, "kind": "relationship-matrix", "matrix": selection })
             }
             model::DiagramRendering::Unresolved => json!({ "status": "unresolved" }),
             model::DiagramRendering::Ambiguous => json!({ "status": "ambiguous" }),
@@ -1153,7 +1150,6 @@ fn collect_metadata_references(
             cells.iter().for_each(|cell| {
                 collect_occurrence_references(values, &cell.row);
                 collect_occurrence_references(values, &cell.column);
-                collect_occurrence_references(values, &cell.origin);
             });
         }
         model::DiagramViewMetadata::Geometry {

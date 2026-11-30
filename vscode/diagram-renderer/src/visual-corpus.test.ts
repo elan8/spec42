@@ -28,15 +28,17 @@ function preparedFromSnapshot(file: string): PreparedView {
 }
 
 describe("visual review corpus", () => {
-  const unsupportedRendering = "diagram_rendering_unsupported.md";
-  it.each(productFiles().filter(file => file !== unsupportedRendering))("prepares %s as a native view", (file) => {
+  const unsupported = new Map([
+    ["diagram_rendering_unsupported.md", "Rendering tree-diagram is unsupported for interconnection-view."],
+    ["diagram_rendering_matrix_unsupported.md", "Rendering relationship-matrix is unsupported for grid-view."],
+  ]);
+  it.each(productFiles().filter(file => !unsupported.has(file)))("prepares %s as a native view", (file) => {
     const prepared = preparedFromSnapshot(file);
     expect(prepared.view).toBeTruthy();
     expect(isNativeDiagramView(prepared.view)).toBe(true);
   });
 
-  it("reports an unsupported rendering before preparing a drawing", () => {
-    expect(() => preparedFromSnapshot(unsupportedRendering))
-      .toThrow("Rendering tree-diagram is unsupported for interconnection-view.");
+  it.each([...unsupported])("reports an unsupported rendering in %s", (file, message) => {
+    expect(() => preparedFromSnapshot(file)).toThrow(message);
   });
 });
