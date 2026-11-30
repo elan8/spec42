@@ -835,9 +835,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.redefines {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         self.lower_constraint_def_body(document, declaration, &node.value.body)
     }
 
@@ -1395,7 +1398,12 @@ impl SemanticModelBuilder {
                 self.lower_kerml_invariant_member(document, Some(declaration), node)?;
             }
             CalcDefBodyElement::Connector(node) => {
-                self.lower_kerml_connector_member(document, declaration, node)?;
+                self.lower_kerml_connector_member(
+                    document,
+                    declaration,
+                    UnsupportedFamily::CalcDefinitionMember,
+                    node,
+                )?;
             }
             CalcDefBodyElement::Binding(node) => {
                 self.lower_kerml_binding_member(document, declaration, node)?;
@@ -1488,9 +1496,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         self.lower_calc_def_body(document, declaration, &node.value.body)
     }
 }

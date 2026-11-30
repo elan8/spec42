@@ -45,7 +45,7 @@ package P {
       )
       (diagnostic
         (severity error)
-        (code "unexpected_keyword_in_scope")
+        (code "recovered_calc_body_element")
         (source "parser")
         (range (start 5 8) (end 6 4))
       )

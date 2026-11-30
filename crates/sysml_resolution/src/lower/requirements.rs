@@ -573,17 +573,24 @@ impl SemanticModelBuilder {
         if let Some(typing) = &node.value.typing {
             self.lower_typing_relationship_impl(document, declaration, typing, false, None)?;
         }
-        for relationship in [
-            node.value.subsets.as_ref(),
-            node.value.redefines.as_ref(),
-            node.value.references.as_ref(),
-            node.value.crosses.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
+        for relationship in [node.value.subsets.as_ref(), node.value.redefines.as_ref()]
+            .into_iter()
+            .flatten()
         {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::Crosses,
+            &node.value.crosses,
+        )?;
         self.lower_requirement_shaped_body(document, declaration, &node.value.body, family)
     }
 
@@ -949,9 +956,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        if let Some(relationship) = &node.value.references {
-            self.lower_subsetting_relationship(document, declaration, relationship)?;
-        }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &node.value.references,
+        )?;
         self.lower_requirement_def_body(document, declaration, &node.value.body)
     }
 
@@ -1016,6 +1026,12 @@ impl SemanticModelBuilder {
         match &element.value {
             RequirementDefBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
+            }
+            RequirementDefBodyElement::Package(node) => {
+                self.lower_package(document, Some(owner), node)?
+            }
+            RequirementDefBodyElement::LibraryPackage(node) => {
+                self.lower_library_package(document, Some(owner), node)?
             }
             RequirementDefBodyElement::ExtendedUsage(node) => {
                 self.lower_extended_usage(document, Some(owner), node)?;

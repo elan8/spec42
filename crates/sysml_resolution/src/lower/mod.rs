@@ -78,8 +78,8 @@ use sysml_v2_parser::ast::{
     Import, ImportShape, ImportVisibility, LibraryPackage, Membership,
     MembershipKind as ParserMembershipKind, NamespaceDecl, Node, Package, PackageBody,
     PackageBodyElement, QualifiedIdentification, QualifiedReferenceId, RelationshipBodyElement,
-    RootElement, Span, SubsettingKind, SubsettingRelationship, TextualRepresentation,
-    TypeCheckKind, VariantTypedUsage, VariantUsage, VariantUsageForm,
+    RootElement, SingleTargetSubsetting, Span, SubsettingKind, SubsettingRelationship,
+    TextualRepresentation, TypeCheckKind, VariantTypedUsage, VariantUsage, VariantUsageForm,
     Visibility as ParserVisibility,
 };
 use sysml_v2_parser::{ParseError, ParsedDocument};
@@ -2851,7 +2851,12 @@ impl SemanticModelBuilder {
                 self.lower_kerml_invariant_member(document, owner, node)?
             }
             PackageBodyElement::KermlConnector(node) => match owner {
-                Some(owner) => self.lower_kerml_connector_member(document, owner, node)?,
+                Some(owner) => self.lower_kerml_connector_member(
+                    document,
+                    owner,
+                    UnsupportedFamily::PackageMember,
+                    node,
+                )?,
                 // A connector at the root of a document has no type to be featured by, so there
                 // is no owner to source its ends at; the `connect` statement arm above defers the
                 // same shape for the same reason.
@@ -3189,6 +3194,38 @@ impl SemanticModelBuilder {
         Ok(())
     }
 
+    /// Lowers authored reference-subsetting (`::>`/`references`) or cross-subsetting
+    /// (`=>`/`crosses`) clauses. Each clause names one target; a feature can carry several
+    /// clauses, which stay separate relationships so validation can apply the KerML
+    /// at-most-one rule.
+    pub(crate) fn lower_single_target_subsettings(
+        &mut self,
+        document: DocumentIdx,
+        source: DeclarationId,
+        kind: ReferenceKind,
+        relationships: &[Node<SingleTargetSubsetting>],
+    ) -> Result<(), ConstructionError> {
+        for relationship in relationships {
+            let target = relationship.value.target;
+            let span = self.documents[document.index()]
+                .parsed
+                .qualified_reference(target)
+                .ok_or(ConstructionError::InvalidParserReference)?
+                .metadata
+                .span;
+            self.push_reference(PendingReference {
+                source,
+                kind,
+                document,
+                local: target,
+                flags: RelationshipFlags::default(),
+                span,
+                import: None,
+            })?;
+        }
+        Ok(())
+    }
+
     /// Lowers the specialization clauses of a shared `UsageDeclaration` (SysML BNF 300:
     /// `Identification? FeatureSpecializationPart?`): its `:` typing and every `:>`/`:>>`/`::>`/
     /// `crosses`/`intersects` relationship, each through the same helper the keyworded usage
@@ -3214,17 +3251,24 @@ impl SemanticModelBuilder {
         if let Some((relationship, _)) = &usage.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        for relationship in [
-            usage.redefines.as_ref(),
-            usage.references.as_ref(),
-            usage.crosses.as_ref(),
-            usage.intersects.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
+        for relationship in [usage.redefines.as_ref(), usage.intersects.as_ref()]
+            .into_iter()
+            .flatten()
         {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::References,
+            &usage.references,
+        )?;
+        self.lower_single_target_subsettings(
+            document,
+            declaration,
+            ReferenceKind::Crosses,
+            &usage.crosses,
+        )?;
         Ok(())
     }
 

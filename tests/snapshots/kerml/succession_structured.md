@@ -79,12 +79,6 @@ package SuccessionStructured {
         (source "semantic")
         (range (start 5 43) (end 5 47))
       )
-      (diagnostic
-        (severity warning)
-        (code "unsupported_package_member")
-        (source "semantic")
-        (range (start 6 4) (end 6 17))
-      )
     )
   )
 )
@@ -92,7 +86,7 @@ package SuccessionStructured {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness unsupported-syntax) (has-evaluation false) (source-digest "blake3:92cb70d46ded883e9f3d27d98daab27d29229294e0e8db293e70445eb29464ac"))
+  (publication (phase resolved) (completeness complete) (has-evaluation false) (source-digest "blake3:92cb70d46ded883e9f3d27d98daab27d29229294e0e8db293e70445eb29464ac"))
   (declarations
     (declaration (id (node (document "memory://snapshot/succession_structured.md") (qualified-name "SuccessionStructured"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/succession_structured.md") (path (named (kind package) (name "SuccessionStructured")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (membership (kind feature) (visibility default)) (facts (modifiers all) (end-multiplicity (end source) (lower unbounded) (upper unbounded)) (end-multiplicity (end target) (lower unbounded) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (succession (reference "trigger")) (succession (reference "guard")))))
@@ -100,6 +94,7 @@ package SuccessionStructured {
     (declaration (id (node (document "memory://snapshot/succession_structured.md") (path (named (kind package) (name "SuccessionStructured")) (anonymous (kind succession) (ordinal 2))))) (kind succession) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (succession (reference "X")) (succession (reference "Y")))))
     (declaration (id (node (document "memory://snapshot/succession_structured.md") (path (named (kind package) (name "SuccessionStructured")) (anonymous (kind succession) (ordinal 3))))) (kind succession) (membership (kind feature) (visibility default)) (facts (modifiers all) (end-multiplicity (end source) (lower unbounded) (upper unbounded)) (end-multiplicity (end target) (lower 1) (upper 1))) (authored (membership (kind feature) (visibility default)) (relationships (succession (reference "acceptable")) (succession (reference "exit")))))
     (declaration (id (node (document "memory://snapshot/succession_structured.md") (qualified-name "SuccessionStructured::s"))) (kind succession) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (succession (reference "A")) (succession (reference "B")))))
+    (declaration (id (node (document "memory://snapshot/succession_structured.md") (qualified-name "SuccessionStructured::x"))) (kind succession) (membership (kind feature) (visibility default)))
   )
   (references
     (reference (id (source (node (document "memory://snapshot/succession_structured.md") (path (named (kind package) (name "SuccessionStructured")) (anonymous (kind succession) (ordinal 0))))) (kind succession) (ordinal 0))
