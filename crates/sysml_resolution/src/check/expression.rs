@@ -429,15 +429,37 @@ impl<D> SemanticModel<D> {
             .and_then(|ty| self.symbol_element_qualified_name(ty));
         let actual = match &conflict.actual {
             ValueType::Types(types) => {
+                // Every type or none: naming only the named ones would present part of the
+                // value's type as all of it.
                 let names = types
                     .iter()
-                    .filter_map(|ty| self.symbol_id(*ty))
-                    .filter_map(|ty| self.symbol_element_qualified_name(ty))
-                    .collect::<Vec<_>>();
-                (!names.is_empty()).then(|| format!("has type {}", names.join(" & ")))
+                    .map(|ty| {
+                        self.symbol_id(*ty)
+                            .and_then(|ty| self.symbol_element_qualified_name(ty))
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|names| !names.is_empty());
+                names.map(|names| format!("has type {}", names.join(" & ")))
             }
             ValueType::MeasuredQuantity => Some("is a measured quantity".into()),
         };
+        // A warning is a conflict this check could not rule out, not one it proved.
+        if conflict.severity == DiagnosticSeverity::Warning {
+            return match (actual, expected) {
+                (Some(actual), Some(expected)) => format!(
+                    "The value {actual}, which is not proven to conform to {expected}, as \
+                     {receiver} expects."
+                )
+                .into(),
+                (_, Some(expected)) => format!(
+                    "The value is not proven to conform to {expected}, as {receiver} expects."
+                )
+                .into(),
+                (_, None) => {
+                    format!("The value is not proven to be compatible with {receiver}.").into()
+                }
+            };
+        }
         match (actual, expected) {
             (Some(actual), Some(expected)) => {
                 format!("The value {actual}, but {receiver} expects {expected}.").into()
