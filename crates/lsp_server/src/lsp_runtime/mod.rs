@@ -256,7 +256,12 @@ impl LanguageServer for Backend {
                     documents::refresh_inlay_hints(&self.client, &self.runtime_config).await;
                 }
             }
-            if settings.get("libraryPaths").is_none() {
+            // VS Code pushes the `spec42.inlayHints` section alone; that payload says nothing
+            // about libraries. A client that pushes more is reconfigured as before.
+            if settings
+                .as_object()
+                .is_some_and(|section| section.keys().all(|key| key == "inlayHints"))
+            {
                 return;
             }
         }
@@ -582,6 +587,7 @@ impl LanguageServer for Backend {
 
     async fn inlay_hint(&self, params: InlayHintParams) -> Result<Option<Vec<InlayHint>>> {
         let state = self.source_state_for_uri(&params.text_document.uri)?;
+        require_current_analysis(&state)?;
         let settings = *self
             .runtime_config
             .get()
