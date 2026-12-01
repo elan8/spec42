@@ -149,6 +149,17 @@ function basename(uri: string): string {
   }
 }
 
+/** The last `count` path segments of `uri`, decoded: `b/model.sysml` for two. */
+function pathTail(uri: string, count: number): string {
+  const segments = uri.replace(/[/\\]+$/, "").split(/[/\\]/);
+  const tail = segments.slice(-count).join("/");
+  try {
+    return decodeURIComponent(tail);
+  } catch {
+    return tail;
+  }
+}
+
 function toOption(view: DiagramViewCatalog["views"][number]): DiagramViewOption {
   const kindLabel = DIAGRAM_VIEW_LABELS.get(view.kind) ?? view.kind;
   if (view.reference.kind === "default-view") {
@@ -183,6 +194,16 @@ function toOption(view: DiagramViewCatalog["views"][number]): DiagramViewOption 
  * explicit unavailable group, not a guessed owner. */
 export function allDiagramViewOptions(catalog: DiagramViewCatalog): DiagramViewOption[] {
   const options = catalog.views.map(toOption);
+  // A default view is labelled by its file; files of the same name in different folders take as
+  // much of their path as tells them apart.
+  const defaults = options.filter((option) => option.isDefault);
+  for (let segments = 2; segments <= 64; segments++) {
+    const labels = new Map<string, number>();
+    for (const option of defaults) labels.set(option.label, (labels.get(option.label) ?? 0) + 1);
+    const clashing = defaults.filter((option) => (labels.get(option.label) ?? 0) > 1);
+    if (clashing.length === 0) break;
+    for (const option of clashing) option.label = `${option.kindLabel} · ${pathTail(option.documentUri, segments)}`;
+  }
   const counts = new Map<string, number>();
   for (const option of options.filter((option) => !option.isDefault)) {
     for (const key of [JSON.stringify([option.group, option.name]), JSON.stringify([option.group, option.name, option.kind])]) {

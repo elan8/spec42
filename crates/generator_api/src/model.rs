@@ -994,10 +994,11 @@ impl GeneratorModelView {
             "default diagram views",
         )?;
         for view in defaults.iter() {
-            let document = self
-                .model
-                .document_identity(view.source.document)
-                .unwrap_or_default();
+            // The handle is derived from the document's identity; without one there is nothing
+            // to tell two such views apart, so neither is offered.
+            let Some(document) = self.model.document_identity(view.source.document) else {
+                continue;
+            };
             let handle = default_view_handle(document, view.kind);
             self.default_view_handles
                 .lock()

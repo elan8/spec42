@@ -420,6 +420,17 @@ describe("diagram viewer core", () => {
     assert.equal(options[1].definition, undefined, "a default view has no declaration to navigate to");
   });
 
+  it("tells default views of same-named files apart by their folders", () => {
+    const view = (folder: string) => ({
+      handle: `default:${folder}`, kind: "general-view",
+      reference: { kind: "default-view", document: `file:///w/${folder}/model.sysml` },
+      namespace: null, name: "General View",
+      source: { uri: `file:///w/${folder}/model.sysml`, range: { startLine: 0, startCharacter: 0, endLine: 1, endCharacter: 1 } },
+    });
+    const options = allDiagramViewOptions(parseDiagramViewCatalog({ modelDigest: "digest", views: [view("a"), view("b")] }));
+    assert.deepEqual(options.map((option) => option.label).sort(), ["General View · a/model.sysml", "General View · b/model.sysml"]);
+  });
+
   it("keeps the remembered view when it survives a catalog refresh, else falls back", () => {
     const options = [
       { handle: "h1", kind: "general-view" as const, name: "a", label: "a · General View", documentUri: "file:///w/x.sysml", group: "x.sysml", isDefault: false },

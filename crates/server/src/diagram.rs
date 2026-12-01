@@ -41,12 +41,9 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
         .diagram_views()
         .map_err(|error| format!("the diagram view catalog failed: {error}"))?;
     // Authored views first, by qualified name; then the default views, by document.
-    views.sort_by_key(|view| {
-        (
-            qualified_name(view).is_none(),
-            qualified_name(view),
-            view.source.uri.clone(),
-        )
+    views.sort_by_cached_key(|view| {
+        let name = qualified_name(view);
+        (name.is_none(), name, view.source.uri.clone())
     });
 
     let target = match (&args.view, args.default) {
@@ -343,6 +340,20 @@ fn select_view<'a>(
             .collect::<Vec<_>>()
             .join("; ")
     };
+    if let Target::Default = selection.target {
+        return match matches.as_slice() {
+            [view] => Ok(view),
+            [] => Err(format!(
+                "no default view matches the given --kind/--document; the default views are: {}",
+                describe(&named)
+            )),
+            several => Err(format!(
+                "{} documents have a default view ({}); select one with --document",
+                several.len(),
+                describe(several)
+            )),
+        };
+    }
     match matches.as_slice() {
         [view] => Ok(view),
         [] => Err(format!(

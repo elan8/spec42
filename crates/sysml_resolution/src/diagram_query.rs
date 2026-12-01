@@ -613,19 +613,32 @@ impl PublishedResolution {
     /// a named top-level member, in document order. They are offered alongside the authored
     /// catalog, never in place of it; see [`DiagramDefaultView`].
     pub fn diagram_default_views(&self) -> QueryOutcome<Box<[DiagramDefaultView]>> {
+        self.model.query_outcome(QueryAnswer::Resolved(
+            self.default_views().into_boxed_slice(),
+        ))
+    }
+
+    /// The default views, which every publication can list; see `diagram_default_views`.
+    fn default_views(&self) -> Vec<DiagramDefaultView> {
         let mut by_document = BTreeMap::<crate::DocumentId, Vec<SymbolEntry>>::new();
         for entry in self
             .diagram_entries_for(ElementSource::Workspace)
             .into_values()
         {
-            if entry.owner.is_none() && entry.name.is_some() {
+            // An `expose` of an alias's name exposes the aliased element, and a comment or
+            // documentation is not a model element a view draws, so neither is exposed itself.
+            if entry.owner.is_none()
+                && entry.name.is_some()
+                && entry.kind != ElementKind::Alias
+                && !entry.kind.conforms_to(ElementKind::AnnotatingElement)
+            {
                 by_document
                     .entry(entry.location.document)
                     .or_default()
                     .push(entry);
             }
         }
-        let views = by_document
+        by_document
             .into_values()
             .map(|mut members| {
                 members.sort_by_key(|member| member.declaration_range.start);
@@ -643,9 +656,7 @@ impl PublishedResolution {
                     exposed: members.iter().map(|member| member.identity).collect(),
                 }
             })
-            .collect::<Vec<_>>();
-        self.model
-            .query_outcome(QueryAnswer::Resolved(views.into_boxed_slice()))
+            .collect()
     }
 
     /// The projection of the default view of `document` as `kind`: `Unresolved` if the document
@@ -655,20 +666,8 @@ impl PublishedResolution {
         document: crate::DocumentId,
         kind: DiagramViewKind,
     ) -> QueryOutcome<DiagramViewProjection> {
-        let views = match self.diagram_default_views().answer {
-            QueryAnswer::Resolved(views) => views,
-            QueryAnswer::Ambiguous(_) => {
-                return self
-                    .model
-                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
-            }
-            QueryAnswer::Unsupported => return self.model.query_outcome(QueryAnswer::Unsupported),
-            QueryAnswer::Unresolved => return self.model.query_outcome(QueryAnswer::Unresolved),
-            QueryAnswer::Recovery => return self.model.query_outcome(QueryAnswer::Recovery),
-            QueryAnswer::Incomplete => return self.model.query_outcome(QueryAnswer::Incomplete),
-        };
+        let views = self.default_views();
         let Some(view) = views
-            .into_vec()
             .into_iter()
             .find(|view| view.source.document == document && view.kind == kind)
         else {

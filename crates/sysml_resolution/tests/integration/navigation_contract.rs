@@ -1736,7 +1736,9 @@ fn a_default_view_projects_what_an_authored_view_with_the_same_exposure_projects
                     "package Model { part def Engine; package Parts { part def Wheel; } ",
                     "part car { part engine : Engine; } } ",
                     "private import Model::*; ",
-                    "part def Loose :> Model::Engine;",
+                    "part def Loose :> Model::Engine; ",
+                    "alias EngineAlias for Model::Engine; ",
+                    "comment Note /* Not a drawn element. */",
                 )
                 .to_owned(),
                 SourceKind::Workspace,
@@ -1781,7 +1783,7 @@ fn a_default_view_projects_what_an_authored_view_with_the_same_exposure_projects
             .map(|member| published.qualified_name(*member).unwrap())
             .collect::<Vec<_>>(),
         ["Model", "Loose"],
-        "the named top-level members, in source order"
+        "the named top-level members, in source order; not the alias or the comment"
     );
 
     let default = match published
