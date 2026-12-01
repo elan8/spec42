@@ -45,6 +45,8 @@ type RenderMessage = {
 };
 
 const MODEL_GLOB = "**/*.{sysml,kerml}";
+/** The server's source action that declares a document's default view in the model. */
+const ADD_DEFAULT_VIEW_KIND = "source.spec42.addDefaultView";
 /** If the webview never reports `ready`, its bundle probably failed to load — re-inject once. */
 const WEBVIEW_READY_TIMEOUT_MS = 4_000;
 
@@ -88,7 +90,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private webviewWatchdog: ReturnType<typeof setTimeout> | undefined;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly renderMeasurements = new RenderMeasurementTracker();
-  private actionContext: { hasFrame: boolean; canGoToDefinition: boolean } | undefined;
+  private actionContext: { hasFrame: boolean; canGoToDefinition: boolean; canAddView: boolean } | undefined;
 
   private logPerformance(event: string, fields: Record<string, unknown>): void {
     logPerfEvent(`view:${event}`, { ...fields, extensionHostMs: performance.now() });
@@ -246,6 +248,39 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     void this.view?.webview.postMessage({ type: "requestExport", format: choice.action, transparent: choice.transparent === true });
   }
 
+  /** View title action: declare the selected default view in its document, then open it there
+   * as the authored view it becomes. The server's source action spells the `view` usage. */
+  async addViewToModel(): Promise<void> {
+    const option = this.options.find((candidate) => candidate.handle === this.selectedHandle);
+    if (!option?.isDefault) {
+      await vscode.window.showInformationMessage("Select a default view to add it to the model.");
+      return;
+    }
+    const uri = vscode.Uri.parse(option.documentUri);
+    const document = await vscode.workspace.openTextDocument(uri);
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      "vscode.executeCodeActionProvider", uri, new vscode.Range(0, 0, 0, 0), ADD_DEFAULT_VIEW_KIND,
+    );
+    const action = actions?.find((candidate) => candidate.kind?.value === ADD_DEFAULT_VIEW_KIND && candidate.edit);
+    if (!action?.edit) {
+      await vscode.window.showWarningMessage("The view could not be added: save or fix the document, then try again.");
+      return;
+    }
+    if (!await vscode.workspace.applyEdit(action.edit)) {
+      await vscode.window.showWarningMessage("The view could not be added: the document changed meanwhile.");
+      return;
+    }
+    // Show the new declaration; the document's first authored view, now this one, is selected.
+    const editor = await vscode.window.showTextDocument(document, { preview: false });
+    const end = document.lineAt(document.lineCount - 1).range.end;
+    editor.revealRange(new vscode.Range(end, end));
+    this.selection = null;
+    this.selectedHandle = undefined;
+    this.knownProduct = null;
+    this.expandedBranches.clear();
+    this.requestRefresh();
+  }
+
   private selectedDefinition(): SourceNavigation | undefined {
     return this.options.find((option) => option.handle === this.selectedHandle)?.definition;
   }
@@ -255,12 +290,17 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const next = {
       hasFrame: this.lastArtifact !== undefined,
       canGoToDefinition: this.presentationState === "ready" && this.selectedDefinition() !== undefined,
+      canAddView: this.presentationState === "ready" &&
+        this.options.some((option) => option.handle === this.selectedHandle && option.isDefault),
     };
     if (this.actionContext?.hasFrame !== next.hasFrame) {
       void vscode.commands.executeCommand("setContext", "spec42.diagram.hasFrame", next.hasFrame);
     }
     if (this.actionContext?.canGoToDefinition !== next.canGoToDefinition) {
       void vscode.commands.executeCommand("setContext", "spec42.diagram.canGoToDefinition", next.canGoToDefinition);
+    }
+    if (this.actionContext?.canAddView !== next.canAddView) {
+      void vscode.commands.executeCommand("setContext", "spec42.diagram.canAddView", next.canAddView);
     }
     this.actionContext = next;
   }
@@ -509,7 +549,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.selectedHandle = undefined;
           this.knownProduct = null;
           this.lastArtifact = undefined;
-          this.postPlaceholder("No views are available. Check source diagnostics or add a view declaration.");
+          this.postPlaceholder("No views are available: the model declares no view and has no named top-level element to draw. Check source diagnostics.");
           return;
         case "unchanged":
           if (!this.lastArtifact) throw new Error("The server reported an unchanged diagram without a retained product.");
@@ -735,5 +775,6 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
     vscode.commands.registerCommand("spec42.diagram.home", () => provider.home()),
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
     vscode.commands.registerCommand("spec42.diagram.export", () => provider.exportView()),
+    vscode.commands.registerCommand("spec42.diagram.addViewToModel", () => provider.addViewToModel()),
   );
 }

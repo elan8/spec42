@@ -459,6 +459,37 @@ pub struct DiagramDefaultView {
     pub exposed: Box<[SymbolId]>,
 }
 
+/// The authored `view` usage equivalent to a default view, in parts for an edit to spell out:
+/// `view <name> : <definition> { expose <member>; ... }`, declared in the document's root
+/// namespace. There each `expose` names the document's own top-level member, which the root
+/// namespace finds before any member of another document. The definition and members are
+/// handles; an edit spells them with `import_path` and `import_reference_spelling`, which this
+/// query has checked can spell each one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramViewDeclaration {
+    /// A name no root namespace member of the workspace or its libraries has.
+    pub name: DiagramViewName,
+    /// The standard view definition that types the view.
+    pub definition: SymbolId,
+    /// The exposed members, in the default view's order.
+    pub exposes: Box<[SymbolId]>,
+}
+
+/// The name of an added view: `overview`, or `overview2`, `overview3`, ... when that is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiagramViewName {
+    ordinal: u32,
+}
+
+impl DiagramViewName {
+    pub fn spelling(self) -> String {
+        match self.ordinal {
+            1 => "overview".to_owned(),
+            ordinal => format!("overview{ordinal}"),
+        }
+    }
+}
+
 /// The view a projection draws: an authored view usage or a default view of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiagramProjectedView {
@@ -657,6 +688,78 @@ impl PublishedResolution {
                 }
             })
             .collect()
+    }
+
+    /// The `view` usage that declares the default view of `document` as `kind` in the model.
+    /// `Unresolved` if the document has no such default view; `Unsupported` if the standard
+    /// library lacks the view definition or an exposed member cannot be spelled.
+    pub fn diagram_default_view_declaration(
+        &self,
+        document: crate::DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewDeclaration> {
+        let views = match self.diagram_default_views().answer {
+            QueryAnswer::Resolved(views) => views,
+            QueryAnswer::Ambiguous(_) => {
+                return self
+                    .model
+                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+            }
+            QueryAnswer::Unsupported => return self.model.query_outcome(QueryAnswer::Unsupported),
+            QueryAnswer::Unresolved => return self.model.query_outcome(QueryAnswer::Unresolved),
+            QueryAnswer::Recovery => return self.model.query_outcome(QueryAnswer::Recovery),
+            QueryAnswer::Incomplete => return self.model.query_outcome(QueryAnswer::Incomplete),
+        };
+        let Some(view) = views
+            .iter()
+            .find(|view| view.source.document == document && view.kind == kind)
+        else {
+            return self.model.query_outcome(QueryAnswer::Unresolved);
+        };
+        let library_definitions = self.search_elements(ElementSearch {
+            kind: ElementKind::ViewDefinition,
+            source: ElementSource::StandardLibrary,
+        });
+        let definitions = resolved_values(library_definitions)
+            .iter()
+            .filter(|entry| entry.name.as_deref() == Some(definition_name(kind)))
+            .map(|entry| entry.identity)
+            .collect::<Vec<_>>();
+        let definition = match definitions.as_slice() {
+            [definition] => *definition,
+            [] => return self.model.query_outcome(QueryAnswer::Unsupported),
+            _ => {
+                return self
+                    .model
+                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+            }
+        };
+        // The edit spells each handle; refuse here what it could not spell.
+        if self.import_path(definition).is_none()
+            || view
+                .exposed
+                .iter()
+                .any(|member| self.import_reference_spelling(*member).is_none())
+        {
+            return self.model.query_outcome(QueryAnswer::Unsupported);
+        }
+        // An unused root name, so the view neither collides with nor shadows another member.
+        let taken = self
+            .diagram_entries()
+            .into_values()
+            .filter(|entry| entry.owner.is_none())
+            .filter_map(|entry| entry.name)
+            .collect::<BTreeSet<_>>();
+        let name = (1..)
+            .map(|ordinal| DiagramViewName { ordinal })
+            .find(|name| !taken.contains(name.spelling().as_str()))
+            .expect("an unbounded sequence of names has an unused one");
+        self.model
+            .query_outcome(QueryAnswer::Resolved(DiagramViewDeclaration {
+                name,
+                definition,
+                exposes: view.exposed.clone(),
+            }))
     }
 
     /// The projection of the default view of `document` as `kind`: `Unresolved` if the document
