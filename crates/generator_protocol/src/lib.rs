@@ -1691,7 +1691,7 @@ pub struct DiagramTableRow {
     pub element: DiagramSemanticReference,
     pub source: SourceReference,
     pub cells: Vec<Option<String>>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Custom column indices that select a directly authored workspace attribute literal.
     pub editable_attribute_columns: Vec<u32>,
 }
 
@@ -1887,7 +1887,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0xe3e79099e6ff8dbe,
+            SCHEMA_FINGERPRINT, 0xd4db2d3b9fcecd55,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1895,7 +1895,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x40c3556a0e9b8e51,
+            COMPATIBILITY_TOKEN, 0xd979cee166f94984,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }
