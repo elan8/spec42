@@ -1,7 +1,6 @@
 //! Port of `drawInterconnectionContainers`, `shouldDrawIbdViewFrame`, and `drawIbdViewFrame` in
-//! `render/drawing.ts`. Note these use plain attributes (`.attr("stroke", ...)`) for styling,
-//! unlike `drawGeneralPackageContainers`' `.style(...)` calls -- a real difference in the
-//! original, not an inconsistency to "fix".
+//! `render/drawing.ts`. These style with plain attributes (`.attr("stroke", ...)`), as the
+//! original did.
 
 use std::collections::HashSet;
 

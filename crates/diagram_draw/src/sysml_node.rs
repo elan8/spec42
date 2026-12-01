@@ -1113,7 +1113,9 @@ fn package_tab(
         .attr_f("y", -PACKAGE_TAB_HEIGHT)
         .attr_f("width", tab_width)
         .attr_f("height", PACKAGE_TAB_HEIGHT)
-        .style("fill", theme.node_fill)
+        // Unfilled: layout and routing size the body only, so an edge that reaches the package's
+        // top under the tab must stay visible, arrowhead included.
+        .style("fill", "none")
         .style(
             "stroke",
             if options.selected {
