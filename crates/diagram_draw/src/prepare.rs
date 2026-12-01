@@ -66,7 +66,6 @@ fn normalize_visualization_payload(data: &Value) -> Value {
                 object.insert("ports".into(), json!([]));
                 object.insert("connectors".into(), json!([]));
                 object.insert("containerGroups".into(), json!([]));
-                object.insert("packageContainerGroups".into(), json!([]));
                 Value::Object(object)
             }
         }
@@ -237,50 +236,6 @@ fn build_behavior_node(node: &Value, defaults: (&str, &str, &str)) -> Value {
     })
 }
 
-fn build_general_package_container_groups(nodes: &[Value]) -> Vec<Value> {
-    let mut order: Vec<String> = Vec::new();
-    let mut by_package: HashMap<String, Vec<String>> = HashMap::new();
-    for node in nodes {
-        let attrs = field(node, "attributes");
-        let qn = {
-            let from_attr = as_string(field(attrs, "qualifiedName"), "");
-            if from_attr.is_empty() {
-                as_string(field(node, "id"), "")
-            } else {
-                from_attr
-            }
-        };
-        let Some(sep) = qn.find("::") else {
-            continue;
-        };
-        if sep == 0 {
-            continue;
-        }
-        let pkg = qn[..sep].to_string();
-        by_package
-            .entry(pkg.clone())
-            .or_insert_with(|| {
-                order.push(pkg.clone());
-                Vec::new()
-            })
-            .push(as_string(field(node, "id"), ""));
-    }
-    if order.len() < 2 {
-        return Vec::new();
-    }
-    order
-        .into_iter()
-        .map(|name| {
-            let member_ids = by_package.remove(&name).unwrap_or_default();
-            json!({
-                "id": format!("package:{name}"),
-                "name": name,
-                "memberIds": member_ids,
-            })
-        })
-        .collect()
-}
-
 fn prepare_graph(graph_input: &Value, visualization: &Value) -> Value {
     let raw_nodes = as_array(field(graph_input, "nodes"));
     let source_nodes: Vec<&Value> = raw_nodes
@@ -385,17 +340,12 @@ fn prepare_graph(graph_input: &Value, visualization: &Value) -> Value {
             })
         })
         .collect();
-    let package_container_groups = build_general_package_container_groups(&nodes);
-    let mut prepared = json!({
+    json!({
         "title": as_string(field(visualization, "selectedViewName"), "SysML View"),
         "view": as_string(field(visualization, "view"), "general-view"),
         "nodes": nodes,
         "edges": edges,
-    });
-    if !package_container_groups.is_empty() {
-        prepared["meta"] = json!({ "packageContainerGroups": package_container_groups });
-    }
-    prepared
+    })
 }
 
 fn normalize_diagram_key(value: &str) -> String {
@@ -3545,21 +3495,6 @@ mod tests {
         assert_eq!(directions, ["in", "out"]);
         let local = nodes.iter().find(|node| node["label"] == "local").unwrap();
         assert_eq!(local["attributes"]["direction"], "out");
-    }
-
-    #[test]
-    fn package_container_groups_keep_encounter_order() {
-        let groups = build_general_package_container_groups(&[
-            json!({ "id": "B::one", "attributes": {} }),
-            json!({ "id": "A::two", "attributes": {} }),
-        ]);
-        assert_eq!(
-            groups
-                .iter()
-                .map(|group| as_string(field(group, "name"), ""))
-                .collect::<Vec<_>>(),
-            vec!["B".to_string(), "A".to_string()]
-        );
     }
 
     #[test]
