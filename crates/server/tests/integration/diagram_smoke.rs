@@ -691,7 +691,7 @@ fn the_diagram_command_explains_a_view_no_standard_view_definition_types() {
              }\n",
         )
         .expect("model");
-        let run = |view: Option<&str>| {
+        let run_as = |view: Option<&str>, format: DiagramFormat| {
             let path = workspace.path().join("out");
             spec42::diagram::run_diagram(
                 &stdlib_cli(),
@@ -702,7 +702,7 @@ fn the_diagram_command_explains_a_view_no_standard_view_definition_types() {
                     default: false,
                     kind: None,
                     document: None,
-                    format: DiagramFormat::Svg,
+                    format,
                     depth: diagram_draw::Nesting::Levels(1),
                     output: Some(path.clone()),
                     stats: false,
@@ -710,11 +710,23 @@ fn the_diagram_command_explains_a_view_no_standard_view_definition_types() {
             )
             .map(|_| std::fs::read_to_string(path).expect("command output"))
         };
+        let run = |view: Option<&str>| run_as(view, DiagramFormat::Svg);
         let listing = run(None).expect("listing");
         assert!(
             listing.contains("not-drawable") && listing.contains("Views::tree"),
             "{listing}"
         );
+        let json: serde_json::Value =
+            serde_json::from_str(&run_as(None, DiagramFormat::Json).expect("JSON listing"))
+                .expect("JSON");
+        let tree = json
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|view| view["qualifiedName"] == "Views::tree")
+            .unwrap_or_else(|| panic!("the JSON listing reports the view: {json}"));
+        assert_eq!(tree["kind"], "not-drawable");
+        assert_eq!(tree["typedBy"], serde_json::json!(["Views::TreeView"]));
         let error = run(Some("Views::tree")).expect_err("the view cannot be drawn");
         assert!(
             error.contains("cannot be drawn") && error.contains("Views::TreeView"),

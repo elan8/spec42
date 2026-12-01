@@ -1055,8 +1055,8 @@ impl GeneratorModelView {
                     .by_identity
                     .get(&view.semantic_id)
                     .and_then(|registered| registered.entry.owner)
-                    .map(|owner| self.summary(owner))
-                    .transpose()?;
+                    .and_then(|owner| self.model.qualified_name(owner))
+                    .map(str::to_owned);
                 Ok(NonstandardViewSummary {
                     reference: self.diagram_reference(view.semantic_id)?,
                     name: self
@@ -1065,7 +1065,7 @@ impl GeneratorModelView {
                         .view_name(view.semantic_id)
                         .unwrap_or_default()
                         .to_owned(),
-                    namespace: owner.map(|owner| owner.qualified_name),
+                    namespace: owner,
                     source: source_reference(
                         &view.source,
                         self.model
@@ -1075,11 +1075,9 @@ impl GeneratorModelView {
                     definitions: view
                         .definitions
                         .iter()
-                        .map(|definition| {
-                            self.summary(*definition)
-                                .map(|definition| definition.qualified_name)
-                        })
-                        .collect::<Result<_, _>>()?,
+                        .filter_map(|definition| self.model.qualified_name(*definition))
+                        .map(str::to_owned)
+                        .collect(),
                 })
             })
             .collect::<Result<Vec<_>, ModelQueryError>>()?;

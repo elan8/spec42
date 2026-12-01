@@ -22,10 +22,16 @@ use crate::host_snapshot::load_snapshot_for_paths;
 struct ViewListing<'a> {
     /// Absent for a default view, which the model does not author.
     qualified_name: Option<&'a str>,
+    /// The view kind, or `not-drawable` for a view no standard view definition types.
     kind: &'static str,
     name: &'a str,
     document: &'a str,
     default: bool,
+    /// For a `not-drawable` view: why, and the view definitions that type it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typed_by: Option<&'a [String]>,
 }
 
 pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
@@ -54,7 +60,11 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
 
     let nonstandard = model
         .nonstandard_diagram_views()
-        .map_err(|error| format!("the diagram view catalog failed: {error}"))?;
+        // Informational only: a failure here must not stop drawing a drawable view.
+        .unwrap_or_else(|error| {
+            eprintln!("warning: the views that cannot be drawn are not listed: {error}");
+            Vec::new()
+        });
 
     let target = match (&args.view, args.default) {
         (Some(view), _) => Some(Target::Named(view)),
@@ -64,26 +74,31 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
     let output = match target {
         None => list_views(&views, &nonstandard, args.format)?,
         Some(target) => {
-            if let Target::Named(name) = target {
-                if let Some(view) = nonstandard
-                    .iter()
-                    .find(|view| nonstandard_name(view) == name)
-                {
-                    return Err(format!(
-                        "`{name}` cannot be drawn: {}",
-                        nonstandard_reason(view)
-                    ));
-                }
-            }
             let view = target.describe();
-            let summary = select_view(
-                &views,
-                &Selection {
-                    target,
-                    kind: args.kind.as_deref(),
-                    document: args.document.as_deref(),
-                },
-            )?;
+            let selection = Selection {
+                target,
+                kind: args.kind.as_deref(),
+                document: args.document.as_deref(),
+            };
+            // A drawable view the selection names wins; only a name no drawable view answers to
+            // is explained as a view that cannot be drawn.
+            let summary = select_view(&views, &selection).map_err(|error| {
+                let Target::Named(name) = target else {
+                    return error;
+                };
+                nonstandard
+                    .iter()
+                    .find(|view| {
+                        nonstandard_name(view) == name
+                            && args
+                                .document
+                                .as_deref()
+                                .is_none_or(|document| document_matches(&view.source.uri, document))
+                    })
+                    .map_or(error, |view| {
+                        format!("`{name}` cannot be drawn: {}", nonstandard_reason(view))
+                    })
+            })?;
             let projection = if summary.kind == generator_api::DiagramViewKind::BrowserView {
                 browser_projection(&model, &summary.handle, args.depth)
             } else {
@@ -242,14 +257,13 @@ fn nonstandard_name(view: &NonstandardViewSummary) -> &str {
 }
 
 fn nonstandard_reason(view: &NonstandardViewSummary) -> String {
-    let typed_by = if view.definitions.is_empty() {
-        "no view definition".to_owned()
-    } else {
-        view.definitions.join(", ")
-    };
+    if view.definitions.is_empty() {
+        return "no view definition types it, so no view kind draws it".to_owned();
+    }
     format!(
-        "it is typed by {typed_by}, which is not a standard view definition and specializes none, \
-         so no view kind draws it"
+        "it is typed by {}, which is not a standard view definition and specializes none, so \
+         no view kind draws it",
+        view.definitions.join(", ")
     )
 }
 
@@ -270,7 +284,18 @@ fn list_views(
                     name: &view.name,
                     document: &view.source.uri,
                     default: qualified_name.is_none(),
+                    reason: None,
+                    typed_by: None,
                 })
+                .chain(nonstandard.iter().map(|view| ViewListing {
+                    qualified_name: Some(nonstandard_name(view)),
+                    kind: "not-drawable",
+                    name: &view.name,
+                    document: &view.source.uri,
+                    default: false,
+                    reason: Some(nonstandard_reason(view)),
+                    typed_by: Some(&view.definitions),
+                }))
                 .collect();
             let mut json = serde_json::to_string_pretty(&listing)
                 .map_err(|error| format!("could not serialize the view list: {error}"))?;

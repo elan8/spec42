@@ -12,6 +12,7 @@ import { RenderMeasurementTracker, type RenderMeasurementIdentity } from "./diag
 import {
   allDiagramViewOptions,
   NONSTANDARD_VIEWS_GROUP,
+  nonstandardViewLabel,
   nonstandardViewReason,
   type DiagramProduct,
   type DiagramViewCatalog,
@@ -624,7 +625,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const views: RenderMessage["views"] = this.options.map((option) => ({ handle: option.handle, label: option.label, group: option.group, kindLabel: option.kindLabel, definition: option.definition }));
     // Listed, disabled, so the picker says why an authored view is missing instead of hiding it.
     (this.catalog?.nonstandardViews ?? []).forEach((view, index) => views.push({
-      handle: `nonstandard:${index}`, label: view.name, group: NONSTANDARD_VIEWS_GROUP,
+      handle: `nonstandard:${index}`, label: nonstandardViewLabel(view), group: NONSTANDARD_VIEWS_GROUP,
       disabled: true, reason: nonstandardViewReason(view),
     }));
     return views;

@@ -763,7 +763,11 @@ impl GeneratorService {
             .collect::<Result<Vec<_>, String>>()?;
         let nonstandard_views = model
             .nonstandard_diagram_views()
-            .map_err(|error| error.to_string())?
+            // Informational only: a failure here must not stop presenting the drawable views.
+            .unwrap_or_else(|error| {
+                tracing::warn!("views that cannot be drawn are not listed: {error}");
+                Vec::new()
+            })
             .into_iter()
             .map(|view| NonstandardViewChoice {
                 reference: diagram_reference(view.reference),

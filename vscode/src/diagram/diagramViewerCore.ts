@@ -134,10 +134,19 @@ export const NONSTANDARD_VIEWS_GROUP = "Views that cannot be drawn";
 
 /** Why a nonstandard view is not drawn, naming the view definitions that type it. */
 export function nonstandardViewReason(view: NonstandardView): string {
-  const typedBy = view.definitions.length === 0 ? "no view definition"
-    : view.definitions.join(", ");
-  return `${view.name} is typed by ${typedBy}, which is not a standard view definition and specializes none, ` +
-    "so no view kind draws it. Type it by a standard view definition such as GeneralView, or specialize one.";
+  if (view.definitions.length === 0) {
+    return `${view.name} has no view definition that types it, so no view kind draws it. ` +
+      "Type it by a standard view definition such as GeneralView.";
+  }
+  return `${view.name} is typed by ${view.definitions.join(", ")}, which is not a standard view definition and ` +
+    "specializes none, so no view kind draws it. Type it by a standard view definition such as GeneralView, or specialize one.";
+}
+
+/** The picker label of a view that cannot be drawn: its qualified name and why, in short, since a
+ * disabled option's tooltip may never show. */
+export function nonstandardViewLabel(view: NonstandardView): string {
+  const name = view.namespace ? `${view.namespace}::${view.name}` : view.name;
+  return `${name} · not a standard view kind`;
 }
 
 export function diagramViewsForDocument(
