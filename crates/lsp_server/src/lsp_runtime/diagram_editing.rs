@@ -149,6 +149,14 @@ impl Backend {
         let Some(new_text) = plan.replacement else {
             return Ok(TableEditResult::Applied);
         };
+        // The plan is spelled against the publication's normalized text; its line breaks take
+        // the document's own ending, so an edit to a CRLF file does not mix endings.
+        let line_ending = entry.document.line_ending().as_str();
+        let new_text = if line_ending == "\n" {
+            new_text
+        } else {
+            new_text.replace('\n', line_ending)
+        };
         if !self
             .runtime_config
             .get()

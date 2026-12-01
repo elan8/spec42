@@ -333,6 +333,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   const prepareStarted = performance.now();
   populateSelect(message.views, message.selectedHandle);
   setStatus(message.header, message.error);
+  closeTableEditorFor(message.selectedHandle);
   must<HTMLButtonElement>("edit-documentation").hidden = true;
   must<HTMLButtonElement>("edit-attribute").hidden = true;
 
@@ -505,6 +506,7 @@ async function exportImage(format: "svg" | "png", transparent: boolean): Promise
 
 viewSelect.addEventListener("change", () => {
   updateSelectedViewInfo();
+  closeTableEditorFor(viewSelect.value);
   vscode.postMessage({ type: "switchView", handle: viewSelect.value });
 });
 
@@ -514,6 +516,12 @@ const tableEditError = must<HTMLElement>("table-edit-error");
 const tableEditSave = must<HTMLButtonElement>("table-edit-save");
 const tableEditCancel = must<HTMLButtonElement>("table-edit-cancel");
 let tableEditId: number | undefined;
+/** The view the open table editor edits; switching to another view closes it. */
+let tableEditView: string | undefined;
+
+function closeTableEditorFor(view: string): void {
+  if (tableEditor.open && tableEditView !== undefined && tableEditView !== view) tableEditor.close();
+}
 
 must<HTMLButtonElement>("edit-documentation").addEventListener("click", () => {
   vscode.postMessage({ type: "editDocumentation" });
@@ -562,6 +570,7 @@ window.addEventListener("message", (event: MessageEvent) => {
   } else if (message.type === "tableEditor") {
     const edit = message as { id: number; name: string; text: string; attribute: boolean };
     tableEditId = edit.id;
+    tableEditView = viewSelect.value;
     must<HTMLElement>("table-edit-title").textContent = edit.name;
     tableEditText.value = edit.text;
     tableEditText.rows = edit.attribute ? 1 : 8;

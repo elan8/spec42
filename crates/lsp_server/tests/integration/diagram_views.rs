@@ -153,9 +153,30 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
     // An editor undo enters through normal document synchronization as another text revision.
     session.did_change_full(&uri, text, 9);
     params.as_object_mut().unwrap().remove("replacement");
-    let restored = session.request(method, params);
+    let restored = session.request(method, params.clone());
     assert_eq!(restored["result"]["state"], "ready");
     assert_eq!(restored["result"]["text"], "Original wording.");
+
+    // A multi-line edit of a CRLF document writes CRLF line breaks, not mixed ones.
+    let crlf = text.replace('\n', "\r\n");
+    session.did_change_full(&uri, &crlf, 10);
+    session.wait_for_publications(&[&uri]);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let mut crlf_edit = params;
+    crlf_edit["modelDigest"] = catalog["result"]["modelDigest"].clone();
+    crlf_edit["viewHandle"] = catalog["result"]["views"][0]["handle"].clone();
+    crlf_edit["replacement"] = json!("First line.\nSecond line.");
+    crlf_edit["documentVersion"] = json!(10);
+    let (applied, edit) = session.request_with_workspace_edit(method, crlf_edit);
+    assert_eq!(
+        applied["result"],
+        json!({ "state": "applied" }),
+        "{applied}"
+    );
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
+        "\r\n     * First line.\r\n     * Second line.\r\n     "
+    );
 }
 
 #[test]
