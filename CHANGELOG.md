@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Diagram rendering.** Diagram product schema 15 reports the effective SysML `render`
-  selection, including inherited selections. It supports element tables with column views,
-  requirement traceability edges and matrices, tree and textual notation, and interconnection
-  notation for compatible general views. Unsupported pairings produce a drawing diagnostic.
-  Rebuild WebAssembly generator plugins against the updated protocol.
-
 ## [0.64.0]
 
 - **Quantities and units.** Units are evaluated by the unit they resolve to, so aliases
