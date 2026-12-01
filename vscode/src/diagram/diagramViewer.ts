@@ -11,6 +11,8 @@ import { isPerformanceLoggingEnabled, logPerfEvent } from "../logger";
 import { RenderMeasurementTracker, type RenderMeasurementIdentity } from "./diagramPerformance";
 import {
   allDiagramViewOptions,
+  NONSTANDARD_VIEWS_GROUP,
+  nonstandardViewReason,
   type DiagramProduct,
   type DiagramViewCatalog,
   type DiagramViewOption,
@@ -35,7 +37,7 @@ type RenderedArtifact = {
 type RenderMessage = {
   type: "render";
   productJson: string;
-  views: Array<{ handle: string; label: string; group: string; kindLabel?: string; definition?: import("./diagramViewerCore").SourceNavigation }>;
+  views: Array<{ handle: string; label: string; group: string; kindLabel?: string; definition?: import("./diagramViewerCore").SourceNavigation; disabled?: boolean; reason?: string }>;
   selectedHandle: string;
   header: string;
   placeholder?: string;
@@ -560,7 +562,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           return;
         case "empty":
           this.presentationState = "empty";
-          this.catalog = { modelDigest: result.modelDigest, views: [] };
+          this.catalog = { modelDigest: result.modelDigest, views: [], nonstandardViews: [] };
           this.options = [];
           this.expandedBranches.clear();
           this.selection = null;
@@ -619,7 +621,13 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   }
 
   private viewList(): RenderMessage["views"] {
-    return this.options.map((option) => ({ handle: option.handle, label: option.label, group: option.group, kindLabel: option.kindLabel, definition: option.definition }));
+    const views: RenderMessage["views"] = this.options.map((option) => ({ handle: option.handle, label: option.label, group: option.group, kindLabel: option.kindLabel, definition: option.definition }));
+    // Listed, disabled, so the picker says why an authored view is missing instead of hiding it.
+    (this.catalog?.nonstandardViews ?? []).forEach((view, index) => views.push({
+      handle: `nonstandard:${index}`, label: view.name, group: NONSTANDARD_VIEWS_GROUP,
+      disabled: true, reason: nonstandardViewReason(view),
+    }));
+    return views;
   }
 
   private postPlaceholder(placeholder: string): void {

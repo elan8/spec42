@@ -5,6 +5,7 @@ import {
   allDiagramViewOptions,
   authoredDiagramViewOptions,
   DEFAULT_VIEWS_GROUP,
+  nonstandardViewReason,
   diagramViewsForDocument,
   diagramViewKindForHandle,
   DIAGRAM_VIEWS,
@@ -429,6 +430,24 @@ describe("diagram viewer core", () => {
     });
     const options = allDiagramViewOptions(parseDiagramViewCatalog({ modelDigest: "digest", views: [view("a"), view("b")] }));
     assert.deepEqual(options.map((option) => option.label).sort(), ["General View · a/model.sysml", "General View · b/model.sysml"]);
+  });
+
+  it("reports authored views no standard view definition types, with the definitions", () => {
+    const catalog = parseDiagramViewCatalog({
+      modelDigest: "digest",
+      views: [],
+      nonstandardViews: [{
+        reference: { kind: "qualified-name", document: "file:///w/a.sysml", qualifiedName: "V::tree", sourceDomain: "workspace" },
+        name: "tree", namespace: "V",
+        source: { uri: "file:///w/a.sysml", range: { startLine: 3, startCharacter: 4, endLine: 5, endCharacter: 5 } },
+        definitions: ["V::PartsTreeView"],
+      }],
+    });
+    assert.deepEqual(catalog.nonstandardViews, [{ name: "tree", namespace: "V", documentUri: "file:///w/a.sysml", definitions: ["V::PartsTreeView"] }]);
+    assert.match(nonstandardViewReason(catalog.nonstandardViews[0]), /^tree is typed by V::PartsTreeView, which is not a standard view definition/);
+    // An older server reports none.
+    assert.deepEqual(parseDiagramViewCatalog({ modelDigest: "digest", views: [] }).nonstandardViews, []);
+    assert.throws(() => parseDiagramViewCatalog({ modelDigest: "digest", views: [], nonstandardViews: [{ name: 1 }] }));
   });
 
   it("keeps the remembered view when it survives a catalog refresh, else falls back", () => {

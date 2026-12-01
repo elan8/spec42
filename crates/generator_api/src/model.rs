@@ -65,6 +65,19 @@ pub struct MultiplicitySummary {
     pub implied: bool,
 }
 
+/// An authored view that no standard view definition types. The diagram catalog cannot draw it,
+/// since no view kind applies, so a host reports it with the definitions that type it instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NonstandardViewSummary {
+    pub reference: DiagramSemanticReference,
+    pub name: String,
+    /// The owning namespace's qualified name; `None` in a root namespace.
+    pub namespace: Option<String>,
+    pub source: SourceReference,
+    /// The qualified names of the view definitions that type it.
+    pub definitions: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ElementDetail {
     pub summary: ElementSummary,
@@ -1022,6 +1035,59 @@ impl GeneratorModelView {
             values.push(self.default_view_summary(handle, view));
         }
         values.sort_by(|a, b| a.source.uri.cmp(&b.source.uri));
+        self.enforce_limit(values.len())?;
+        Ok(values)
+    }
+
+    /// The authored views the catalog leaves out because no standard view definition types them,
+    /// by name.
+    pub fn nonstandard_diagram_views(
+        &self,
+    ) -> Result<Vec<NonstandardViewSummary>, ModelQueryError> {
+        let views = outcome(
+            self.model.diagrams().nonstandard_views(),
+            "nonstandard diagram views",
+        )?;
+        let mut values = views
+            .iter()
+            .map(|view| {
+                let owner = self
+                    .by_identity
+                    .get(&view.semantic_id)
+                    .and_then(|registered| registered.entry.owner)
+                    .map(|owner| self.summary(owner))
+                    .transpose()?;
+                Ok(NonstandardViewSummary {
+                    reference: self.diagram_reference(view.semantic_id)?,
+                    name: self
+                        .model
+                        .diagrams()
+                        .view_name(view.semantic_id)
+                        .unwrap_or_default()
+                        .to_owned(),
+                    namespace: owner.map(|owner| owner.qualified_name),
+                    source: source_reference(
+                        &view.source,
+                        self.model
+                            .document_identity(view.source.document)
+                            .unwrap_or_default(),
+                    ),
+                    definitions: view
+                        .definitions
+                        .iter()
+                        .map(|definition| {
+                            self.summary(*definition)
+                                .map(|definition| definition.qualified_name)
+                        })
+                        .collect::<Result<_, _>>()?,
+                })
+            })
+            .collect::<Result<Vec<_>, ModelQueryError>>()?;
+        values.sort_by(|a, b| {
+            a.name
+                .cmp(&b.name)
+                .then_with(|| a.source.uri.cmp(&b.source.uri))
+        });
         self.enforce_limit(values.len())?;
         Ok(values)
     }

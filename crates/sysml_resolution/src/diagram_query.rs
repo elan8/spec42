@@ -490,6 +490,16 @@ impl DiagramViewName {
     }
 }
 
+/// An authored view usage that no standard view definition types, so no view kind draws it:
+/// typed by a view definition such as `view def TreeView;` that specializes none of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramNonstandardView {
+    pub semantic_id: SymbolId,
+    /// The view definitions that type it, none of which is or specializes a standard one.
+    pub definitions: Box<[SymbolId]>,
+    pub source: SourceLocation,
+}
+
 /// The view a projection draws: an authored view usage or a default view of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiagramProjectedView {
@@ -564,7 +574,10 @@ impl PublishedResolution {
         self.symbol_name(view).or_else(|| self.qualified_name(view))
     }
 
-    pub fn diagram_view_catalog(&self) -> QueryOutcome<Box<[DiagramViewCatalogEntry]>> {
+    /// Every authored view usage with the standard view kinds it is catalogued as: for each of
+    /// its types, the most specific standard view definitions that type conforms to. `None` if
+    /// the standard library defines a standard view definition more than once.
+    fn classified_view_usages(&self) -> Option<Vec<(SymbolEntry, BTreeSet<DiagramViewKind>)>> {
         let mut definitions = BTreeMap::new();
         for kind in DiagramViewKind::ALL {
             let entries = resolved_values(self.search_elements(ElementSearch {
@@ -576,16 +589,14 @@ impl PublishedResolution {
                 .filter(|entry| entry.name.as_deref() == Some(definition_name(kind)))
                 .collect::<Vec<_>>();
             if matches.len() > 1 {
-                return self
-                    .model
-                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+                return None;
             }
             if let Some(entry) = matches.first() {
                 definitions.insert(entry.identity, kind);
             }
         }
 
-        let mut catalog = Vec::new();
+        let mut usages = Vec::new();
         for entry in resolved_values(self.search_elements(ElementSearch {
             kind: ElementKind::ViewUsage,
             source: ElementSource::Workspace,
@@ -618,6 +629,45 @@ impl PublishedResolution {
                         .collect::<Vec<_>>()
                 })
                 .collect::<BTreeSet<_>>();
+            usages.push((entry, kinds));
+        }
+        Some(usages)
+    }
+
+    /// The authored view usages no standard view definition types, with the view definitions
+    /// that do. The catalog cannot draw them -- it does not know their view kind -- so they are
+    /// reported, never silently dropped.
+    pub fn diagram_nonstandard_views(&self) -> QueryOutcome<Box<[DiagramNonstandardView]>> {
+        let Some(usages) = self.classified_view_usages() else {
+            return self
+                .model
+                .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+        };
+        let mut views = usages
+            .into_iter()
+            .filter(|(_, kinds)| kinds.is_empty())
+            .map(|(entry, _)| DiagramNonstandardView {
+                semantic_id: entry.identity,
+                definitions: resolved_values(self.direct_types(entry.identity))
+                    .iter()
+                    .map(|ty| ty.symbol)
+                    .collect(),
+                source: entry.location,
+            })
+            .collect::<Vec<_>>();
+        views.sort_by_key(|view| view.semantic_id);
+        self.model
+            .query_outcome(QueryAnswer::Resolved(views.into_boxed_slice()))
+    }
+
+    pub fn diagram_view_catalog(&self) -> QueryOutcome<Box<[DiagramViewCatalogEntry]>> {
+        let Some(usages) = self.classified_view_usages() else {
+            return self
+                .model
+                .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+        };
+        let mut catalog = Vec::new();
+        for (entry, kinds) in usages {
             for kind in kinds {
                 catalog.push(DiagramViewCatalogEntry {
                     kind,

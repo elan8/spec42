@@ -97,7 +97,7 @@ pub use diagram_query::{
     DiagramBrowserMembers, DiagramBrowserRow, DiagramCompartment, DiagramCompartmentKind,
     DiagramCompartmentProvenance, DiagramDefaultView, DiagramEdge, DiagramEdgeKind, DiagramElement,
     DiagramElementTyping, DiagramEndpointOccurrence, DiagramIncompleteReason, DiagramMembership,
-    DiagramOccurrenceIdentity, DiagramProjectedView, DiagramRelationship,
+    DiagramNonstandardView, DiagramOccurrenceIdentity, DiagramProjectedView, DiagramRelationship,
     DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget, DiagramScene,
     DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
     DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,

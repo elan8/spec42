@@ -51,6 +51,16 @@ the only place a view is defined.
 The panel shows an empty state only when the model declares no view and has no named
 top-level element to draw.
 
+### Views that cannot be drawn
+
+A view is drawn as the standard view definition that types it, directly or through
+specialization. A view typed only by a view definition of your own that specializes none of
+them, such as `view def TreeView;`, has no view kind to draw it. The dropdown lists it, disabled,
+under **Views that cannot be drawn**; its tooltip names the definition that types it. Type it by
+a standard view definition, or make your definition specialize one
+(`view def PartsTreeView :> GeneralView;`), to draw it. `spec42 diagram` lists such views as
+`not-drawable` with the same reason.
+
 ## Staying in sync
 
 The view re-generates on its own whenever the model changes — there is no manual refresh button.

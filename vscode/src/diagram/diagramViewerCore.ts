@@ -75,6 +75,16 @@ export type DiagramViewCatalog = {
     namespace?: string | null;
     source: { uri: string; range?: { startLine: number; startCharacter: number; endLine: number; endCharacter: number } };
   }>;
+  /** Authored views no standard view definition types; listed with why, never drawn. */
+  nonstandardViews: NonstandardView[];
+};
+
+export type NonstandardView = {
+  name: string;
+  namespace: string | null;
+  documentUri: string;
+  /** Qualified names of the view definitions that type the view. */
+  definitions: string[];
 };
 
 export function parseDiagramViewCatalog(value: unknown): DiagramViewCatalog {
@@ -103,7 +113,31 @@ export function parseDiagramViewCatalog(value: unknown): DiagramViewCatalog {
       source: { uri: source.uri, ...(range ? {range} : {}) } };
 
   });
-  return { modelDigest: candidate.modelDigest, views };
+  // Older servers do not report them.
+  const nonstandard = candidate.nonstandardViews === undefined ? [] : candidate.nonstandardViews;
+  if (!Array.isArray(nonstandard)) throw new Error("Spec42 returned invalid nonstandard views.");
+  const nonstandardViews = nonstandard.map((entry): NonstandardView => {
+    const view = (entry ?? {}) as Record<string, unknown>;
+    const source = view.source as Record<string, unknown> | undefined;
+    if (typeof view.name !== "string" || !source || typeof source.uri !== "string" ||
+        (view.namespace !== null && typeof view.namespace !== "string") ||
+        !Array.isArray(view.definitions) || !view.definitions.every((definition) => typeof definition === "string")) {
+      throw new Error("Spec42 returned a malformed nonstandard view.");
+    }
+    return { name: view.name, namespace: view.namespace as string | null, documentUri: source.uri, definitions: view.definitions as string[] };
+  });
+  return { modelDigest: candidate.modelDigest, views, nonstandardViews };
+}
+
+/** The picker group of the authored views that cannot be drawn, listed after every other group. */
+export const NONSTANDARD_VIEWS_GROUP = "Views that cannot be drawn";
+
+/** Why a nonstandard view is not drawn, naming the view definitions that type it. */
+export function nonstandardViewReason(view: NonstandardView): string {
+  const typedBy = view.definitions.length === 0 ? "no view definition"
+    : view.definitions.join(", ");
+  return `${view.name} is typed by ${typedBy}, which is not a standard view definition and specializes none, ` +
+    "so no view kind draws it. Type it by a standard view definition such as GeneralView, or specialize one.";
 }
 
 export function diagramViewsForDocument(

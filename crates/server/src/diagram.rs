@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use generator_api::{
-    DiagramSemanticReference, DiagramViewSummary, GeneratorModelView, QueryLimits,
+    DiagramSemanticReference, DiagramViewSummary, GeneratorModelView, NonstandardViewSummary,
+    QueryLimits,
 };
 use serde::Serialize;
 
@@ -51,14 +52,29 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
         (name.is_none(), name, view.source.uri.clone())
     });
 
+    let nonstandard = model
+        .nonstandard_diagram_views()
+        .map_err(|error| format!("the diagram view catalog failed: {error}"))?;
+
     let target = match (&args.view, args.default) {
         (Some(view), _) => Some(Target::Named(view)),
         (None, true) => Some(Target::Default),
         (None, false) => None,
     };
     let output = match target {
-        None => list_views(&views, args.format)?,
+        None => list_views(&views, &nonstandard, args.format)?,
         Some(target) => {
+            if let Target::Named(name) = target {
+                if let Some(view) = nonstandard
+                    .iter()
+                    .find(|view| nonstandard_name(view) == name)
+                {
+                    return Err(format!(
+                        "`{name}` cannot be drawn: {}",
+                        nonstandard_reason(view)
+                    ));
+                }
+            }
             let view = target.describe();
             let summary = select_view(
                 &views,
@@ -217,7 +233,31 @@ fn qualified_name(view: &DiagramViewSummary) -> Option<String> {
     }
 }
 
-fn list_views(views: &[DiagramViewSummary], format: DiagramFormat) -> Result<String, String> {
+/// The qualified name of an authored view the catalog cannot draw.
+fn nonstandard_name(view: &NonstandardViewSummary) -> &str {
+    match &view.reference {
+        DiagramSemanticReference::Qualified { qualified_name, .. } => qualified_name,
+        _ => &view.name,
+    }
+}
+
+fn nonstandard_reason(view: &NonstandardViewSummary) -> String {
+    let typed_by = if view.definitions.is_empty() {
+        "no view definition".to_owned()
+    } else {
+        view.definitions.join(", ")
+    };
+    format!(
+        "it is typed by {typed_by}, which is not a standard view definition and specializes none, \
+         so no view kind draws it"
+    )
+}
+
+fn list_views(
+    views: &[DiagramViewSummary],
+    nonstandard: &[NonstandardViewSummary],
+    format: DiagramFormat,
+) -> Result<String, String> {
     let names: Vec<Option<String>> = views.iter().map(qualified_name).collect();
     match format {
         DiagramFormat::Json => {
@@ -251,6 +291,14 @@ fn list_views(views: &[DiagramViewSummary], format: DiagramFormat) -> Result<Str
                     view.source.uri
                 ),
             })
+            .chain(nonstandard.iter().map(|view| {
+                format!(
+                    "{:<22} {} ({})\n",
+                    "not-drawable",
+                    nonstandard_name(view),
+                    nonstandard_reason(view)
+                )
+            }))
             .collect()),
     }
 }
@@ -312,7 +360,7 @@ fn select_view<'a>(
         }
         let available: Vec<String> = views.iter().filter_map(qualified_name).collect();
         return Err(if available.is_empty() {
-            format!("`{requested}` is not a diagram view: the model has no diagram views")
+            format!("`{requested}` is not a diagram view: the model has no authored diagram views")
         } else {
             format!(
                 "`{requested}` is not a diagram view; available views: {}",

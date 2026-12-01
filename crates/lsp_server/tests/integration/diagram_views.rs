@@ -670,3 +670,53 @@ fn adding_the_default_view_to_the_model_declares_an_equivalent_authored_view() {
     assert_eq!(authored_nodes, default_nodes);
     assert_eq!(authored_edges, default_edges);
 }
+
+#[test]
+fn diagram_presentation_reports_a_view_no_standard_view_definition_types() {
+    let stdlib = tempfile::tempdir().unwrap();
+    standard_library_fixture(stdlib.path());
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path().canonicalize().unwrap();
+    std::fs::write(
+        root.join("model.sysml"),
+        concat!(
+            "package Views { part def Car; view def TreeView; ",
+            "view def PartsTreeView :> TreeView; view tree : PartsTreeView { expose Car; } }\n",
+        ),
+    )
+    .unwrap();
+    let uri = url::Url::from_file_path(root.join("model.sysml"))
+        .unwrap()
+        .to_string();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.initialize_with_root(
+        "diagram-nonstandard-view-test",
+        &url::Url::from_directory_path(&root).unwrap(),
+    );
+    let response = session.diagram_presentation_when_ready(serde_json::json!({
+        "projectUri": uri, "selection": null, "preferredDocumentUri": uri,
+        "expanded": [], "knownProduct": null,
+    }));
+    let result = &response["result"];
+    // The authored view is not drawn, so the document opens on its default view ...
+    assert_eq!(result["state"], "ready", "{response}");
+    assert_eq!(
+        result["selection"]["reference"]["kind"], "default-view",
+        "{response}"
+    );
+    // ... and the authored view is reported with the definition that types it.
+    assert_eq!(
+        result["nonstandardViews"],
+        serde_json::json!([{
+            "reference": {
+                "kind": "qualified-name", "document": uri,
+                "qualifiedName": "Views::tree", "sourceDomain": "workspace",
+            },
+            "name": "tree",
+            "namespace": "Views",
+            "source": result["nonstandardViews"][0]["source"],
+            "definitions": ["Views::PartsTreeView"],
+        }]),
+        "{response}"
+    );
+}

@@ -113,6 +113,21 @@ pub(crate) struct DiagramViewsResult {
     pub(crate) model_digest: String,
     pub(crate) semantic_status: language_service::dto::SemanticResultStatus,
     pub(crate) views: Vec<DiagramViewChoice>,
+    /// Authored views that cannot be drawn, with why.
+    pub(crate) nonstandard_views: Vec<NonstandardViewChoice>,
+}
+
+/// An authored view that no standard view definition types, so no view kind draws it. It is
+/// listed so the editor can say why, rather than leave it out of the picker without a word.
+#[derive(Debug, ts_rs::TS, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NonstandardViewChoice {
+    pub(crate) reference: DiagramReferenceChoice,
+    pub(crate) name: String,
+    pub(crate) namespace: Option<String>,
+    pub(crate) source: DiagramViewSourceChoice,
+    /// The qualified names of the view definitions that type it.
+    pub(crate) definitions: Vec<String>,
 }
 
 #[derive(Debug, ts_rs::TS, Serialize)]
@@ -237,6 +252,7 @@ pub(crate) enum DiagramPresentationResult {
         semantic_state_version: String,
         model_digest: String,
         views: Vec<DiagramViewChoice>,
+        nonstandard_views: Vec<NonstandardViewChoice>,
         selected_handle: String,
         selection: Box<DiagramSelection>,
         product_json: String,
@@ -254,6 +270,7 @@ pub(crate) fn diagram_presentation_typescript() -> String {
         DiagramReferenceChoice::decl(&config),
         DiagramViewSourceChoice::decl(&config),
         DiagramViewChoice::decl(&config),
+        NonstandardViewChoice::decl(&config),
         DiagramSelection::decl(&config),
         KnownDiagramProduct::decl(&config),
         DiagramPresentationParams::decl(&config),
@@ -672,6 +689,7 @@ impl GeneratorService {
             semantic_state_version: version,
             model_digest: catalog.model_digest,
             views: catalog.views,
+            nonstandard_views: catalog.nonstandard_views,
             selected_handle,
             selection: Box::new(selection),
             product_json: artifact.product_json,
@@ -743,12 +761,33 @@ impl GeneratorService {
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
+        let nonstandard_views = model
+            .nonstandard_diagram_views()
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .map(|view| NonstandardViewChoice {
+                reference: diagram_reference(view.reference),
+                name: view.name,
+                namespace: view.namespace,
+                source: DiagramViewSourceChoice {
+                    uri: view.source.uri,
+                    range: DiagramRangeChoice {
+                        start_line: view.source.range.start_line,
+                        start_character: view.source.range.start_character,
+                        end_line: view.source.range.end_line,
+                        end_character: view.source.range.end_character,
+                    },
+                },
+                definitions: view.definitions,
+            })
+            .collect();
         Ok(DiagramViewsResult {
             model_digest: model.model_digest(),
             semantic_status: language_service::dto::SemanticResultStatus::from_publication(
                 model.publication_completeness(),
             ),
             views,
+            nonstandard_views,
         })
     }
 }
