@@ -91,6 +91,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private readonly disposables: vscode.Disposable[] = [];
   private readonly renderMeasurements = new RenderMeasurementTracker();
   private actionContext: { hasFrame: boolean; canGoToDefinition: boolean; canAddView: boolean } | undefined;
+  /** A view Add View to Model declared, to select once a publication lists it. */
+  private pendingAddedView: { uri: string; line: number; refreshes: number } | undefined;
 
   private logPerformance(event: string, fields: Record<string, unknown>): void {
     logPerfEvent(`view:${event}`, { ...fields, extensionHostMs: performance.now() });
@@ -258,27 +260,43 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
     const uri = vscode.Uri.parse(option.documentUri);
     const document = await vscode.workspace.openTextDocument(uri);
-    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
-      "vscode.executeCodeActionProvider", uri, new vscode.Range(0, 0, 0, 0), ADD_DEFAULT_VIEW_KIND,
-    );
-    const action = actions?.find((candidate) => candidate.kind?.value === ADD_DEFAULT_VIEW_KIND && candidate.edit);
+    // The server offers the action once its publication has caught up with the editor's text,
+    // which a document just opened or edited may not have yet.
+    let action: vscode.CodeAction | undefined;
+    for (let attempt = 0; attempt < 20 && !action; attempt++) {
+      if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+        "vscode.executeCodeActionProvider", uri, new vscode.Range(0, 0, 0, 0), ADD_DEFAULT_VIEW_KIND,
+      );
+      action = actions?.find((candidate) => candidate.kind?.value === ADD_DEFAULT_VIEW_KIND && candidate.edit);
+    }
     if (!action?.edit) {
-      await vscode.window.showWarningMessage("The view could not be added: save or fix the document, then try again.");
+      await vscode.window.showWarningMessage("The view could not be added: the document has errors that stop Spec42 from analysing it.");
       return;
     }
+    const inserted = action.edit.get(uri)[0]?.range.start.line;
     if (!await vscode.workspace.applyEdit(action.edit)) {
       await vscode.window.showWarningMessage("The view could not be added: the document changed meanwhile.");
       return;
     }
-    // Show the new declaration; the document's first authored view, now this one, is selected.
     const editor = await vscode.window.showTextDocument(document, { preview: false });
     const end = document.lineAt(document.lineCount - 1).range.end;
     editor.revealRange(new vscode.Range(end, end));
-    this.selection = null;
-    this.selectedHandle = undefined;
-    this.knownProduct = null;
-    this.expandedBranches.clear();
+    // Select the added view once a publication lists it: the authored view declared where the
+    // edit inserted text. Until then the panel keeps showing what it shows.
+    if (inserted !== undefined) this.pendingAddedView = { uri: uri.toString(), line: inserted, refreshes: 0 };
     this.requestRefresh();
+  }
+
+  /** The authored view Add View to Model declared, once `catalog` lists it. Gives up after a
+   * few publications that do not, rather than overriding the user's choice indefinitely. */
+  private addedViewIn(catalog: DiagramViewCatalog): DiagramViewCatalog["views"][number] | undefined {
+    const pending = this.pendingAddedView;
+    if (!pending) return undefined;
+    const view = catalog.views.find((candidate) => candidate.reference.kind !== "default-view" &&
+      candidate.source.uri === pending.uri && (candidate.source.range?.startLine ?? -1) >= pending.line);
+    if (view || ++pending.refreshes > 10) this.pendingAddedView = undefined;
+    return view;
   }
 
   private selectedDefinition(): SourceNavigation | undefined {
@@ -566,6 +584,15 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           }
           this.catalog = catalog;
           this.options = allDiagramViewOptions(catalog);
+          const added = this.addedViewIn(catalog);
+          if (added && added.handle !== result.selectedHandle) {
+            this.selection = { kind: added.kind, reference: added.reference };
+            this.selectedHandle = added.handle;
+            this.knownProduct = null;
+            this.expandedBranches.clear();
+            this.requestRefresh();
+            return;
+          }
           this.selectedHandle = result.selectedHandle;
           this.selection = result.selection;
           this.expandedBranches.clear();

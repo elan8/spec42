@@ -230,7 +230,9 @@ pub(crate) fn code_action(
             actions.push(CodeActionOrCommand::CodeAction(action));
         }
     }
-    if versioned_edits && version.is_some() && wanted(ADD_DEFAULT_VIEW_KIND) {
+    // Offered only when a client asks for source actions: the lightbulb asks on every cursor move,
+    // and the diagram view, which uses this action, asks for it by kind.
+    if versioned_edits && version.is_some() && only.is_some() && wanted(ADD_DEFAULT_VIEW_KIND) {
         if let Some(view) = language_service::add_default_view(&snapshot, &path) {
             let empty = Diagnostic::default();
             let mut action = quick_fix_action(view, &uri, version, &empty);
