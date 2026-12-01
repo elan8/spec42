@@ -2070,31 +2070,19 @@ impl GeneratorModelView {
         fragments: &[sysml_query::resolved_slice::DiagramTextualFragment],
     ) -> Result<String, ModelQueryError> {
         use language_service::formatting::{format_document_text, FormatOptions};
-        use language_service::text::position_to_byte_offset;
-        let invalid =
-            || ModelQueryError::Unresolved("diagram source range is unavailable".to_owned());
         let mut excerpts = Vec::new();
         for fragment in fragments {
-            let source = self
-                .model
-                .source_text(fragment.source.document)
-                .ok_or_else(invalid)?;
-            let offset = |position: sysml_query::resolved_slice::TextPosition| {
-                position_to_byte_offset(source, position.line, position.character)
-                    .ok_or_else(invalid)
-            };
-            let mut cursor = offset(fragment.source.range.start)?;
-            let end = offset(fragment.source.range.end)?;
-            let mut excerpt = String::new();
-            for range in &fragment.excluded {
-                let excluded_start = offset(range.start)?;
-                if cursor < excluded_start {
-                    excerpt.push_str(source.get(cursor..excluded_start).ok_or_else(invalid)?);
-                }
-                cursor = cursor.max(offset(range.end)?);
-            }
-            excerpt.push_str(source.get(cursor..end).ok_or_else(invalid)?);
-            excerpts.push(excerpt.trim().to_owned());
+            // A fragment whose text this publication cannot slice is named, not dropped, and
+            // never fails the view the rest of the notation can still show.
+            let excerpt = self.textual_excerpt(fragment).unwrap_or_else(|| {
+                format!(
+                    "// The source text of an exposed element in {} is unavailable.",
+                    self.model
+                        .document_identity(fragment.source.document)
+                        .unwrap_or("an unknown document")
+                )
+            });
+            excerpts.push(excerpt);
         }
         Ok(format_document_text(
             &excerpts.join("\n\n"),
@@ -2105,6 +2093,46 @@ impl GeneratorModelView {
         )
         .trim_end()
         .to_owned())
+    }
+
+    /// The authored text of one fragment, without its excluded members. An excluded member goes
+    /// with the indentation before it and the line break after it, so it leaves no blank line.
+    fn textual_excerpt(
+        &self,
+        fragment: &sysml_query::resolved_slice::DiagramTextualFragment,
+    ) -> Option<String> {
+        use language_service::text::position_to_byte_offset;
+        let source = self.model.source_text(fragment.source.document)?;
+        let offset = |position: sysml_query::resolved_slice::TextPosition| {
+            position_to_byte_offset(source, position.line, position.character)
+        };
+        let bytes = source.as_bytes();
+        let mut cursor = offset(fragment.source.range.start)?;
+        let end = offset(fragment.source.range.end)?;
+        let mut excerpt = String::new();
+        for range in &fragment.excluded {
+            let mut excluded_start = offset(range.start)?;
+            let mut excluded_end = offset(range.end)?;
+            let line_start = source[..excluded_start]
+                .rfind('\n')
+                .map_or(0, |newline| newline + 1);
+            let rest_of_line = source[excluded_end..]
+                .find('\n')
+                .map_or(source.len(), |newline| excluded_end + newline);
+            // A member on lines of its own takes those lines with it.
+            if source[line_start..excluded_start].trim().is_empty()
+                && source[excluded_end..rest_of_line].trim().is_empty()
+            {
+                excluded_start = line_start.max(cursor);
+                excluded_end = (rest_of_line + 1).min(bytes.len()).min(end);
+            }
+            if cursor < excluded_start {
+                excerpt.push_str(source.get(cursor..excluded_start)?);
+            }
+            cursor = cursor.max(excluded_end);
+        }
+        excerpt.push_str(source.get(cursor..end)?);
+        Some(excerpt.trim().to_owned())
     }
 
     fn diagram_element_table(

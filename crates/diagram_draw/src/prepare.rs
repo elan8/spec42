@@ -3505,6 +3505,28 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         nodes[owner_index]["attributes"] = Value::Object(attributes);
     }
     let tree = rendering_kind == Some("tree-diagram");
+    // A tree draws decomposition only. A relationship edge it leaves out would have hidden the
+    // node of the relationship itself (a satisfy or connection usage); without the edge that node
+    // would reappear as a loose box, so it goes too, with every edge that touches it.
+    let tree_relationship_nodes: HashSet<String> = if tree {
+        projection_edges
+            .iter()
+            .filter(|edge| {
+                !matches!(
+                    field(edge, "kind").as_str(),
+                    Some("containment" | "noncomposite-membership")
+                )
+            })
+            .filter_map(|edge| {
+                let origin = field(edge, "origin").as_u64()?;
+                let endpoint = |name| field(edge, name).as_u64();
+                (Some(origin) != endpoint("source") && Some(origin) != endpoint("target"))
+                    .then(|| format!("n:{origin}"))
+            })
+            .collect()
+    } else {
+        HashSet::new()
+    };
     let edges: Vec<Value> = projection_edges
         .iter()
         .enumerate()
@@ -3562,8 +3584,14 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     if let Some(sequence_diagram) = sequence_diagram {
         meta["sequenceDiagram"] = sequence_diagram;
     }
+    let mut edges = edges;
     if tree {
         meta["treeDiagram"] = json!(true);
+        nodes.retain(|node| !tree_relationship_nodes.contains(&as_string(field(node, "id"), "")));
+        edges.retain(|edge| {
+            !tree_relationship_nodes.contains(&as_string(field(edge, "source"), ""))
+                && !tree_relationship_nodes.contains(&as_string(field(edge, "target"), ""))
+        });
         for node in &mut nodes {
             node["attributes"]["typedCompartments"] = json!([]);
         }

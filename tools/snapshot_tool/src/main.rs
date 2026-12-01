@@ -7880,7 +7880,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
                 "standard" => LibrarySelection::Standard,
                 "standard-and-spec42-view-renderings" => LibrarySelection::StandardAndSpec42ViewRenderings,
                 other => return Err(format!(
-                    "{fallback_name}: unknown META libraries value {other:?} (expected \"none\" or \"standard\")"
+                    "{fallback_name}: unknown META libraries value {other:?} (expected \"none\", \"standard\" or \"standard-and-spec42-view-renderings\")"
                 )),
             },
             "repositorySources" => {
@@ -8040,7 +8040,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
     };
     if !standard_library_documents.is_empty() && selection != LibrarySelection::None {
         return Err(format!(
-            "{fallback_name}: META standard_library_document cannot be combined with libraries=standard"
+            "{fallback_name}: META standard_library_document cannot be combined with a libraries selection other than none"
         ));
     }
     let has_normative_metadata = source_expectation.is_some()

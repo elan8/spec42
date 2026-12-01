@@ -217,11 +217,51 @@ fn tree_and_textual_rendering_use_the_selected_view_content() {
     ));
     assert_eq!(textual["projection"]["kind"], "general-view");
     let notation = textual["textualNotation"].as_str().unwrap();
-    assert_eq!(notation, "part def Assembly {\n    part nested;\n\n}");
+    // The excluded attribute leaves no blank line behind.
+    assert_eq!(notation, "part def Assembly {\n    part nested;\n}");
     let svg = render_svg_from_payload(&textual, 800.0, 600.0).expect("notation draws");
     assert!(svg.contains("textual-notation-source"));
     assert!(svg.contains("    part nested;"));
     assert!(!svg.contains("temperature"));
+}
+
+#[test]
+fn a_tree_leaves_out_the_usages_of_the_relationships_it_does_not_draw() {
+    let tree = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_tree_relationships.md"
+    ));
+    let projected = |metaclass: &str| {
+        tree["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["metaclass"] == metaclass)
+    };
+    assert!(projected("SatisfyRequirementUsage") && projected("ConnectionUsage"));
+    let prepared = draw_input_from_payload(&tree).expect("tree lays out");
+    let nodes = prepared["nodes"].as_array().unwrap();
+    let ids = nodes
+        .iter()
+        .map(|node| node["id"].as_str().unwrap())
+        .collect::<std::collections::HashSet<_>>();
+    // Neither relationship's own usage is drawn as a loose box ...
+    for node in nodes {
+        assert!(
+            !["SatisfyRequirementUsage", "ConnectionUsage"]
+                .contains(&node["kind"].as_str().unwrap_or_default()),
+            "{node}"
+        );
+    }
+    // ... and every edge left joins two drawn nodes.
+    for edge in prepared["edges"].as_array().unwrap() {
+        assert_eq!(edge["edgeKind"], "decomposition");
+        assert!(ids.contains(edge["source"].as_str().unwrap()), "{edge}");
+        assert!(ids.contains(edge["target"].as_str().unwrap()), "{edge}");
+    }
+    let svg = render_svg_from_payload(&tree, 800.0, 600.0).expect("tree draws");
+    for label in ["Assembly", "chassis", "controller", "need"] {
+        assert!(svg.contains(label));
+    }
 }
 
 #[test]
