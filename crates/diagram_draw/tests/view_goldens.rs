@@ -126,7 +126,7 @@ fn case_actor_glyph_uses_the_projected_role_for_an_item_metaclass() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|edge| edge["kind"] == sysml_contract::CASE_ACTOR_EDGE)
+        .find(|edge| edge["kind"] == diagram_draw::edge_kind::CASE_ACTOR)
         .unwrap()["source"]
         .as_u64()
         .unwrap() as usize;
@@ -137,7 +137,7 @@ fn case_actor_glyph_uses_the_projected_role_for_an_item_metaclass() {
 
 #[test]
 fn general_use_case_view_only_draws_projected_parameters_and_include_ends() {
-    use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE, INCLUDE_USE_CASE_EDGE};
+    use diagram_draw::edge_kind::{CASE_ACTOR, CASE_SUBJECT, INCLUDE_USE_CASE};
 
     for (name, expected_actors, expected_targets) in [
         (
@@ -159,22 +159,19 @@ fn general_use_case_view_only_draws_projected_parameters_and_include_ends() {
         assert_eq!(
             edges
                 .iter()
-                .filter(|edge| edge["kind"] == CASE_ACTOR_EDGE)
+                .filter(|edge| edge["kind"] == CASE_ACTOR)
                 .count(),
             expected_actors
         );
         assert_eq!(
             edges
                 .iter()
-                .filter(|edge| edge["kind"] == CASE_SUBJECT_EDGE)
+                .filter(|edge| edge["kind"] == CASE_SUBJECT)
                 .count(),
             1
         );
         let mut targets = Vec::new();
-        for edge in edges
-            .iter()
-            .filter(|edge| edge["kind"] == INCLUDE_USE_CASE_EDGE)
-        {
+        for edge in edges.iter().filter(|edge| edge["kind"] == INCLUDE_USE_CASE) {
             assert_eq!(node_name(&edge["source"]), "buyTicket");
             targets.push(node_name(&edge["target"]));
         }

@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use crate::edge_kind::CASE_ACTOR;
 use serde_json::{json, Map, Value};
-use sysml_contract::CASE_ACTOR_EDGE;
 
 use crate::graph_normalization::{
     is_connector_usage_element_type, is_overview_visual_element_type, normalize_edge_kind,
@@ -453,7 +453,7 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     // Side attachments keep actor lines clear of the labels below the figures.
     if diagram_edges
         .iter()
-        .any(|edge| field(edge, "edgeKind").as_str() == Some(CASE_ACTOR_EDGE))
+        .any(|edge| field(edge, "edgeKind").as_str() == Some(CASE_ACTOR))
     {
         layout_options.insert("elk.direction".into(), json!("RIGHT"));
     }

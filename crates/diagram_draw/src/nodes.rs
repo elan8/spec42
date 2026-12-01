@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
+use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT};
 use serde_json::Value;
-use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE};
 
 use crate::ibd_node::render_ibd_node;
 use crate::node_notation::{notation_role_from_attributes, resolve_node_chrome, ChromeOptions};
@@ -21,7 +21,7 @@ const ACTOR_ARM_Y: f64 = 21.0;
 const ACTOR_ARM_HALF_SPAN: f64 = 9.0;
 
 pub(crate) fn is_case_actor(attributes: &BTreeMap<String, Value>) -> bool {
-    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_ACTOR_EDGE)
+    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_ACTOR)
 }
 
 /// Continue from the layout bounds to the actor figure while avoiding its label.
@@ -71,7 +71,7 @@ pub(crate) fn actor_attachment(node: &LaidOutNode, contact: Point) -> Vec<Point>
 }
 
 fn is_case_subject(attributes: &BTreeMap<String, Value>) -> bool {
-    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_SUBJECT_EDGE)
+    attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_SUBJECT)
 }
 
 pub(crate) fn general_compartments(

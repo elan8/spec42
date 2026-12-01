@@ -619,7 +619,6 @@ dependencies = [
  "diagram_product",
  "serde",
  "serde_json",
- "sysml_contract",
 ]
 
 [[package]]

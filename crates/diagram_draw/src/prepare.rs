@@ -3310,9 +3310,9 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     let case_parameters: HashMap<_, _> = projection_edges
         .iter()
         .filter_map(|edge| {
-            use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE};
+            use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT};
             let role = field(edge, "kind").as_str()?;
-            matches!(role, CASE_ACTOR_EDGE | CASE_SUBJECT_EDGE)
+            matches!(role, CASE_ACTOR | CASE_SUBJECT)
                 .then_some((field(edge, "source").as_u64()?, role))
         })
         .collect();

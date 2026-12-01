@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE, INCLUDE_USE_CASE_EDGE};
+use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT, INCLUDE_USE_CASE};
 
 use crate::graph_normalization::normalize_edge_kind;
 use crate::svg::{format_number as n, Element};
@@ -103,11 +103,11 @@ fn apply_edge_marker(edge_kind: &str) -> MarkerStyle {
             false,
             vec![("marker-start", "none"), ("marker-end", "none")],
         ),
-        CASE_ACTOR_EDGE | CASE_SUBJECT_EDGE => ms(
+        CASE_ACTOR | CASE_SUBJECT => ms(
             false,
             vec![("marker-start", "none"), ("marker-end", "none")],
         ),
-        INCLUDE_USE_CASE_EDGE => ms(
+        INCLUDE_USE_CASE => ms(
             false,
             vec![("marker-end", marker_url("general-d3-arrow-open"))],
         ),
@@ -170,7 +170,7 @@ fn path_from_simple_section(section: Option<&EdgeSection>) -> Option<String> {
 
 /// Port of `generalEdgeDisplayLabel` in `render/drawing.ts`.
 fn general_edge_display_label(edge: &LaidOutEdge, edge_kind: &str) -> String {
-    if edge_kind == INCLUDE_USE_CASE_EDGE {
+    if edge_kind == INCLUDE_USE_CASE {
         return "«include»".to_owned();
     }
     if edge_kind == "bind" && edge.label.trim().is_empty() {
@@ -398,20 +398,19 @@ pub fn draw_edges(
             .layout
             .as_ref()
             .and_then(|layout| layout.sections.first());
-        let path =
-            if edge_kind == CASE_ACTOR_EDGE && crate::nodes::is_case_actor(&source.attributes) {
-                section.and_then(|section| {
-                    let points = section_points(section);
-                    if points.len() < 2 {
-                        return None;
-                    }
-                    let mut attached = crate::nodes::actor_attachment(source, points[0]);
-                    attached.extend(points);
-                    Some(points_to_path_d(&attached))
-                })
-            } else {
-                path_from_simple_section(section)
-            };
+        let path = if edge_kind == CASE_ACTOR && crate::nodes::is_case_actor(&source.attributes) {
+            section.and_then(|section| {
+                let points = section_points(section);
+                if points.len() < 2 {
+                    return None;
+                }
+                let mut attached = crate::nodes::actor_attachment(source, points[0]);
+                attached.extend(points);
+                Some(points_to_path_d(&attached))
+            })
+        } else {
+            path_from_simple_section(section)
+        };
         let Some(path) = path else {
             continue;
         };
