@@ -170,11 +170,14 @@ pub enum ElementTableColumn {
 }
 
 #[derive(Deserialize, Serialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ElementTableRow {
     pub reference: usize,
     pub source: usize,
     pub cells: Vec<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub editable_attribute_columns: Option<Vec<u32>>,
 }
 
 #[derive(Deserialize, TS)]

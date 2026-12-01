@@ -723,10 +723,21 @@ impl NormalizedProduct {
                 if row.cells.len() != columns.len() {
                     return Err("element table row has a mismatched column count".to_owned());
                 }
+                if row.editable_attribute_columns.iter().any(|&column| {
+                    let column = column as usize;
+                    !matches!(columns.get(column), Some(Wire::View { .. }))
+                        || row.cells[column].is_none()
+                }) {
+                    return Err(
+                        "editable attribute must reference a populated view column".to_owned()
+                    );
+                }
                 Ok(wire::ElementTableRow {
                     reference: self.reference(&row.element)?,
                     source: self.source(&row.source)?,
                     cells: row.cells.clone(),
+                    editable_attribute_columns: (!row.editable_attribute_columns.is_empty())
+                        .then(|| row.editable_attribute_columns.clone()),
                 })
             })
             .collect::<Result<_, String>>()?;

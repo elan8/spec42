@@ -31,7 +31,7 @@ type RenderedArtifact = {
   durationUs: number;
   projectUri: string;
 };
-type DocumentationTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; row: number };
+type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; row: number; column?: number };
 
 /** A payload the webview can draw without any further round trip. */
 type RenderMessage = {
@@ -78,8 +78,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private readonly expandedBranches = new Set<string>();
   private anchorUri: string | undefined;
   private lastArtifact: RenderedArtifact | undefined;
-  private documentationEditId = 0;
-  private documentationEdit: (DocumentationTarget & { document: vscode.TextDocument }) | undefined;
+  private tableEditId = 0;
+  private tableEdit: (TableEditTarget & { document: vscode.TextDocument; version: number }) | undefined;
   private readonly refreshes = new DiagramRefreshQueue();
   private activeRequest: vscode.CancellationTokenSource | undefined;
   private selection: DiagramSelection | null = null;
@@ -300,10 +300,13 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       return;
     }
     if (kind === "copyJson") { void this.copyJson(); return; }
-    if (kind === "editDocumentation") { void this.editDocumentation(); return; }
-    if (kind === "saveDocumentation") { void this.saveDocumentation(message); return; }
-    if (kind === "cancelDocumentation") {
-      if (this.documentationEdit?.id === (message as { id?: unknown }).id) this.documentationEdit = undefined;
+    if (kind === "editDocumentation" || kind === "editAttribute") {
+      void this.openTableEditor(kind === "editAttribute");
+      return;
+    }
+    if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
+    if (kind === "cancelTableEdit") {
+      if (this.tableEdit?.id === (message as { id?: unknown }).id) this.tableEdit = undefined;
       return;
     }
     if (kind === "switchView") {
@@ -642,71 +645,83 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
   }
 
-  private async editDocumentation(): Promise<void> {
+  private async openTableEditor(attribute: boolean): Promise<void> {
     const artifact = this.lastArtifact;
     const viewHandle = this.selectedHandle;
     const table = artifact?.product.elementTable;
-    const column = table?.columns.findIndex((column) => column.kind === "documentation") ?? -1;
-    if (!artifact || !viewHandle || !table || column < 0 || this.presentationState !== "ready") return;
-    const choices = table.rows.flatMap((row, index) => row.cells[column] === null ? [] : [{
-      label: row.cells[1] ?? row.cells[0] ?? "Unnamed requirement",
-      description: row.cells[1] && row.cells[0] ? row.cells[0] : undefined,
-      row: index,
-    }]);
+    if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
+    const documentation = table.columns.findIndex((column) => column.kind === "documentation");
+    const choices = table.rows.flatMap<vscode.QuickPickItem & { row: number; column?: number }>((row, index) => {
+      const name = row.cells[1] ?? row.cells[0] ?? "Unnamed requirement";
+      if (!attribute) {
+        return documentation >= 0 && row.cells[documentation] !== null ? [{
+          label: name, description: row.cells[1] && row.cells[0] ? row.cells[0] : undefined,
+          row: index, column: undefined,
+        }] : [];
+      }
+      return (row.editableAttributeColumns ?? []).flatMap(column => {
+        const definition = table.columns[column];
+        return definition.kind === "view" ? [{
+          label: name + " · " + definition.name, description: row.cells[column] ?? undefined,
+          row: index, column,
+        }] : [];
+      });
+    });
     const choice = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, {
-      placeHolder: "Choose a requirement to edit",
+      placeHolder: attribute ? "Choose an attribute value to edit" : "Choose a requirement to edit",
     });
     if (!choice) return;
     if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
-      void vscode.window.showWarningMessage("The view changed. Choose the requirement again.");
+      void vscode.window.showWarningMessage("The view changed. Choose the table entry again.");
       return;
     }
-    const id = ++this.documentationEditId;
-    const edit = { id, artifact, viewHandle, row: choice.row };
+    const id = ++this.tableEditId;
+    const edit = { id, artifact, viewHandle, row: choice.row, column: choice.column };
     try {
-      const result = await this.requestDocumentationEdit(edit);
-      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.documentationEditId) return;
-      if (result.state !== "ready") throw new Error("The documentation editor could not open.");
+      const result = await this.requestTableEdit(edit);
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
+      if (result.state !== "ready") throw new Error("The table editor could not open.");
       // Admit the target to editor synchronization so applying always has a client version.
       const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(result.documentUri));
-      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.documentationEditId) return;
-      this.documentationEdit = { ...edit, document };
-      void this.view?.webview.postMessage({ type: "documentationEditor", id, name: choice.label, text: result.text });
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
+      this.tableEdit = { ...edit, document, version: document.version };
+      void this.view?.webview.postMessage({ type: "tableEditor", id, name: choice.label, text: result.text, attribute });
     } catch (error) {
-      void vscode.window.showWarningMessage(this.documentationError(error));
+      void vscode.window.showWarningMessage(this.tableEditError(error));
     }
   }
 
-  private async saveDocumentation(message: unknown): Promise<void> {
+  private async saveTableEdit(message: unknown): Promise<void> {
     const request = message as { id?: unknown; text?: unknown };
-    const edit = this.documentationEdit;
+    const edit = this.tableEdit;
     if (!edit || edit.id !== request.id || typeof request.text !== "string") return;
     let error: string | undefined;
     try {
-      if (edit.document.isClosed || edit.artifact !== this.lastArtifact || edit.viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
+      if (edit.document.isClosed || edit.document.version !== edit.version ||
+          edit.artifact !== this.lastArtifact || edit.viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
         throw new Error("The view changed. Reopen the editor before applying this change.");
       }
-      const result = await this.requestDocumentationEdit(edit, request.text, edit.document.version);
-      if (result.state !== "applied") throw new Error("The documentation edit was not applied.");
-      this.documentationEdit = undefined;
+      const result = await this.requestTableEdit(edit, request.text, edit.version);
+      if (result.state !== "applied") throw new Error("The table edit was not applied.");
+      this.tableEdit = undefined;
     } catch (failure) {
-      error = this.documentationError(failure);
+      error = this.tableEditError(failure);
     }
-    void this.view?.webview.postMessage({ type: "documentationResult", id: edit.id, error });
+    void this.view?.webview.postMessage({ type: "tableEditResult", id: edit.id, error });
   }
 
-  private requestDocumentationEdit(edit: DocumentationTarget, replacement?: string, documentVersion?: number) {
-    const { artifact, viewHandle, row } = edit;
+  private requestTableEdit(edit: TableEditTarget, replacement?: string, documentVersion?: number) {
+    const { artifact, viewHandle, row, column } = edit;
     return this.handles.client.sendRequest<{ state: "ready"; text: string; documentUri: string } | { state: "applied" }>(
-      "spec42/editRequirementDocumentation",
-      { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, row, replacement, documentVersion },
+      column === undefined ? "spec42/editRequirementDocumentation" : "spec42/editTableAttribute",
+      { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, row, column, replacement, documentVersion },
     );
   }
 
-  private documentationError(error: unknown): string {
+  private tableEditError(error: unknown): string {
     if (error instanceof ResponseError && error.code === LSPErrorCodes.ContentModified) {
       this.requestRefresh();
-      return "The model changed. Reopen the documentation editor from the refreshed view.";
+      return "The model changed. Reopen the table editor from the refreshed view.";
     }
     return describeError(error);
   }
@@ -780,24 +795,25 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   dialog{box-sizing:border-box;width:min(90%,540px);color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);border:1px solid var(--vscode-panel-border);padding:16px}
   dialog form{display:grid;gap:12px}
   dialog textarea{box-sizing:border-box;width:100%;resize:vertical;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--vscode-panel-border))}
-  .documentation-actions{display:flex;justify-content:flex-end;gap:8px}
-  #documentation-error{color:var(--vscode-errorForeground)}
+  .table-edit-actions{display:flex;justify-content:flex-end;gap:8px}
+  #table-edit-error{color:var(--vscode-errorForeground)}
 </style></head><body>
 <header>
   <select id="view-select" title="Select a view by namespace" aria-label="View"></select>
   <button id="edit-documentation" type="button" hidden>Edit documentation</button>
+  <button id="edit-attribute" type="button" hidden>Edit attribute value</button>
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>
 </header>
 <aside id="limitations" class="limitations" aria-label="Projection limitations" hidden></aside>
 <main id="diagram" class="canvas"></main>
-<dialog id="documentation-editor" aria-labelledby="documentation-title">
-  <form id="documentation-form">
-    <strong id="documentation-title"></strong>
-    <textarea id="documentation-text" rows="8" aria-label="Requirement documentation"></textarea>
-    <div id="documentation-error" role="alert"></div>
-    <div class="documentation-actions">
-      <button id="documentation-cancel" type="button">Cancel</button>
-      <button id="documentation-save" type="submit">Apply</button>
+<dialog id="table-edit-editor" aria-labelledby="table-edit-title">
+  <form id="table-edit-form">
+    <strong id="table-edit-title"></strong>
+    <textarea id="table-edit-text" rows="8" aria-label="Requirement documentation"></textarea>
+    <div id="table-edit-error" role="alert"></div>
+    <div class="table-edit-actions">
+      <button id="table-edit-cancel" type="button">Cancel</button>
+      <button id="table-edit-save" type="submit">Apply</button>
     </div>
   </form>
 </dialog>

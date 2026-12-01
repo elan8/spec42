@@ -992,6 +992,31 @@ impl GeneratorModelView {
 
     /// Resolve a row only against the catalog and table of this generator's publication.
     pub fn diagram_table_row(&self, handle: &str, row: usize) -> Result<SymbolId, ModelQueryError> {
+        Ok(self.workspace_diagram_table_row(handle, row)?.element)
+    }
+
+    pub fn diagram_table_attribute_literal(
+        &self,
+        handle: &str,
+        row: usize,
+        column: usize,
+    ) -> Result<sysml_query::resolved_slice::DiagramTableAttributeLiteral, ModelQueryError> {
+        self.workspace_diagram_table_row(handle, row)?
+            .attribute_literals
+            .get(&column)
+            .copied()
+            .ok_or_else(|| {
+                ModelQueryError::Unsupported(
+                    "the cell must contain one directly authored Boolean or nonnegative integer requirement attribute value".to_owned(),
+                )
+            })
+    }
+
+    fn workspace_diagram_table_row(
+        &self,
+        handle: &str,
+        row: usize,
+    ) -> Result<sysml_query::resolved_slice::DiagramTableRow, ModelQueryError> {
         let kind = self
             .diagram_handle_kinds
             .lock()
@@ -1007,23 +1032,19 @@ impl GeneratorModelView {
         let table = projection.element_table.ok_or_else(|| {
             ModelQueryError::Unsupported("the selected view has no element table".to_owned())
         })?;
-        let element = table
-            .rows
-            .get(row)
-            .ok_or_else(|| {
-                ModelQueryError::Unresolved("the selected table row is unavailable".to_owned())
-            })?
-            .element;
+        let row = table.rows.into_vec().into_iter().nth(row).ok_or_else(|| {
+            ModelQueryError::Unresolved("the selected table row is unavailable".to_owned())
+        })?;
         if !self
             .by_identity
-            .get(&element)
+            .get(&row.element)
             .is_some_and(|entry| entry.source == ElementSource::Workspace)
         {
             return Err(ModelQueryError::Unsupported(
                 "the selected row is read-only".to_owned(),
             ));
         }
-        Ok(element)
+        Ok(row)
     }
 
     /// The projection of the catalog view `handle`, with the browser branches whose row keys are
@@ -2186,6 +2207,18 @@ impl GeneratorModelView {
                         .into_iter()
                         .map(|cell| cell.map(String::from))
                         .collect(),
+                    editable_attribute_columns: if self
+                        .by_identity
+                        .get(&row.element)
+                        .is_some_and(|entry| entry.source == ElementSource::Workspace)
+                    {
+                        row.attribute_literals
+                            .into_keys()
+                            .map(|column| column as u32)
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
                 })
             })
             .collect::<Result<_, ModelQueryError>>()?;

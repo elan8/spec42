@@ -334,6 +334,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   populateSelect(message.views, message.selectedHandle);
   setStatus(message.header, message.error);
   must<HTMLButtonElement>("edit-documentation").hidden = true;
+  must<HTMLButtonElement>("edit-attribute").hidden = true;
 
   if (message.placeholder) {
     showLimitations();
@@ -359,6 +360,8 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   const documentationColumn = product.elementTable?.columns.findIndex(column => column.kind === "documentation") ?? -1;
   must<HTMLButtonElement>("edit-documentation").hidden = documentationColumn < 0 ||
     !product.elementTable?.rows.some(row => row.cells[documentationColumn] !== null);
+  must<HTMLButtonElement>("edit-attribute").hidden =
+    !product.elementTable?.rows.some(row => row.editableAttributeColumns?.length);
   const rendering = product.rendering?.status;
   if (rendering && rendering !== "supported") {
     if (!isCurrentRender(generation, signal)) return;
@@ -505,31 +508,34 @@ viewSelect.addEventListener("change", () => {
   vscode.postMessage({ type: "switchView", handle: viewSelect.value });
 });
 
-const documentationEditor = must<HTMLDialogElement>("documentation-editor");
-const documentationText = must<HTMLTextAreaElement>("documentation-text");
-const documentationError = must<HTMLElement>("documentation-error");
-const documentationSave = must<HTMLButtonElement>("documentation-save");
-const documentationCancel = must<HTMLButtonElement>("documentation-cancel");
-let documentationEditId: number | undefined;
+const tableEditor = must<HTMLDialogElement>("table-edit-editor");
+const tableEditText = must<HTMLTextAreaElement>("table-edit-text");
+const tableEditError = must<HTMLElement>("table-edit-error");
+const tableEditSave = must<HTMLButtonElement>("table-edit-save");
+const tableEditCancel = must<HTMLButtonElement>("table-edit-cancel");
+let tableEditId: number | undefined;
 
 must<HTMLButtonElement>("edit-documentation").addEventListener("click", () => {
   vscode.postMessage({ type: "editDocumentation" });
 });
-must<HTMLFormElement>("documentation-form").addEventListener("submit", (event) => {
+must<HTMLButtonElement>("edit-attribute").addEventListener("click", () => {
+  vscode.postMessage({ type: "editAttribute" });
+});
+must<HTMLFormElement>("table-edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (documentationEditId === undefined || documentationSave.disabled) return;
-  documentationError.textContent = "";
-  documentationSave.disabled = documentationCancel.disabled = true;
-  vscode.postMessage({ type: "saveDocumentation", id: documentationEditId, text: documentationText.value });
+  if (tableEditId === undefined || tableEditSave.disabled) return;
+  tableEditError.textContent = "";
+  tableEditSave.disabled = tableEditCancel.disabled = true;
+  vscode.postMessage({ type: "saveTableEdit", id: tableEditId, text: tableEditText.value });
 });
-documentationCancel.addEventListener("click", () => documentationEditor.close());
-documentationEditor.addEventListener("cancel", (event) => {
-  if (documentationSave.disabled) event.preventDefault();
+tableEditCancel.addEventListener("click", () => tableEditor.close());
+tableEditor.addEventListener("cancel", (event) => {
+  if (tableEditSave.disabled) event.preventDefault();
 });
-documentationEditor.addEventListener("close", () => {
-  if (documentationEditId !== undefined) {
-    vscode.postMessage({ type: "cancelDocumentation", id: documentationEditId });
-    documentationEditId = undefined;
+tableEditor.addEventListener("close", () => {
+  if (tableEditId !== undefined) {
+    vscode.postMessage({ type: "cancelTableEdit", id: tableEditId });
+    tableEditId = undefined;
   }
 });
 
@@ -553,23 +559,25 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
-  } else if (message.type === "documentationEditor") {
-    const edit = message as { id: number; name: string; text: string };
-    documentationEditId = edit.id;
-    must<HTMLElement>("documentation-title").textContent = edit.name;
-    documentationText.value = edit.text;
-    documentationError.textContent = "";
-    documentationSave.disabled = documentationCancel.disabled = false;
-    if (!documentationEditor.open) documentationEditor.showModal();
-    documentationText.focus();
-  } else if (message.type === "documentationResult") {
+  } else if (message.type === "tableEditor") {
+    const edit = message as { id: number; name: string; text: string; attribute: boolean };
+    tableEditId = edit.id;
+    must<HTMLElement>("table-edit-title").textContent = edit.name;
+    tableEditText.value = edit.text;
+    tableEditText.rows = edit.attribute ? 1 : 8;
+    tableEditText.setAttribute("aria-label", edit.attribute ? "Attribute value" : "Requirement documentation");
+    tableEditError.textContent = "";
+    tableEditSave.disabled = tableEditCancel.disabled = false;
+    if (!tableEditor.open) tableEditor.showModal();
+    tableEditText.focus();
+  } else if (message.type === "tableEditResult") {
     const result = message as { id: number; error?: string };
-    if (result.id !== documentationEditId) return;
-    documentationSave.disabled = documentationCancel.disabled = false;
+    if (result.id !== tableEditId) return;
+    tableEditSave.disabled = tableEditCancel.disabled = false;
     if (result.error) {
-      documentationError.textContent = result.error;
+      tableEditError.textContent = result.error;
     } else {
-      documentationEditor.close();
+      tableEditor.close();
     }
   } else if (message.type === "drawResponse" || message.type === "drawError") {
     onDrawResponse(message as DrawResponseMessage | DrawErrorMessage);

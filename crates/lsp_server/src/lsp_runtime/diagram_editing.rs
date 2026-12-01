@@ -12,14 +12,21 @@ use crate::common::{text_span::to_lsp_range, util};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct DocumentationEditParams {
+pub(super) struct TableEditParams {
     project_uri: Url,
     model_digest: String,
     view_handle: String,
     row: usize,
-    /// Omit to open the editor. An empty string explicitly clears the comment body.
+    /// Omit to prepare the editor without modifying source.
     replacement: Option<String>,
     document_version: Option<i32>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct AttributeEditParams {
+    #[serde(flatten)]
+    edit: TableEditParams,
+    column: usize,
 }
 
 #[derive(Serialize)]
@@ -28,7 +35,7 @@ pub(super) struct DocumentationEditParams {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub(super) enum DocumentationEditResult {
+pub(super) enum TableEditResult {
     Ready { text: String, document_uri: Url },
     Applied,
 }
@@ -36,8 +43,23 @@ pub(super) enum DocumentationEditResult {
 impl Backend {
     pub(super) async fn edit_requirement_documentation(
         &self,
-        params: DocumentationEditParams,
-    ) -> Result<DocumentationEditResult> {
+        params: TableEditParams,
+    ) -> Result<TableEditResult> {
+        self.edit_table_text(params, None).await
+    }
+
+    pub(super) async fn edit_table_attribute(
+        &self,
+        params: AttributeEditParams,
+    ) -> Result<TableEditResult> {
+        self.edit_table_text(params.edit, Some(params.column)).await
+    }
+
+    async fn edit_table_text(
+        &self,
+        params: TableEditParams,
+        column: Option<usize>,
+    ) -> Result<TableEditResult> {
         let owner = self
             .projects
             .query_handle_for_uri(&params.project_uri, None)
@@ -59,21 +81,31 @@ impl Backend {
             let model = service
                 .model_for(Arc::clone(&publication))
                 .map_err(Error::invalid_params)?;
-            let element = model
-                .diagram_table_row(&params.view_handle, params.row)
-                .map_err(|error| Error::invalid_params(error.to_string()))?;
-            let plan = language_service::requirement_documentation::documentation_edit(
-                &publication,
-                element,
-                params.replacement.as_deref(),
-            )
+            let replacement = params.replacement.as_deref();
+            let plan = if let Some(column) = column {
+                let literal = model
+                    .diagram_table_attribute_literal(&params.view_handle, params.row, column)
+                    .map_err(|error| Error::invalid_params(error.to_string()))?;
+                language_service::table_editing::attribute_value_edit(
+                    &publication,
+                    literal,
+                    replacement,
+                )
+            } else {
+                let element = model
+                    .diagram_table_row(&params.view_handle, params.row)
+                    .map_err(|error| Error::invalid_params(error.to_string()))?;
+                language_service::table_editing::documentation_edit(
+                    &publication,
+                    element,
+                    replacement,
+                )
+            }
             .map_err(Error::invalid_params)?;
             let uri = publication
-                .document_identity(plan.body.document)
+                .document_identity(plan.source.document)
                 .and_then(|identity| Url::parse(identity).ok())
-                .ok_or_else(|| {
-                    Error::invalid_params("The documentation source file is unavailable.")
-                })?;
+                .ok_or_else(|| Error::invalid_params("The selected source file is unavailable."))?;
             Ok::<_, Error>((
                 plan,
                 util::normalize_file_uri(&uri),
@@ -101,11 +133,11 @@ impl Backend {
             .ok_or_else(Error::content_modified)?;
         if uri.scheme() != "file" || util::uri_under_any_library(&uri, &current.library_paths) {
             return Err(Error::invalid_params(
-                "The documentation source file is read-only.",
+                "The selected source file is read-only.",
             ));
         }
         if !applying {
-            return Ok(DocumentationEditResult::Ready {
+            return Ok(TableEditResult::Ready {
                 text: plan.text,
                 document_uri: uri,
             });
@@ -115,7 +147,7 @@ impl Backend {
             .filter(|version| Some(*version) == document_version)
             .ok_or_else(Error::content_modified)?;
         let Some(new_text) = plan.replacement else {
-            return Ok(DocumentationEditResult::Applied);
+            return Ok(TableEditResult::Applied);
         };
         if !self
             .runtime_config
@@ -135,7 +167,7 @@ impl Backend {
                         version: Some(version),
                     },
                     edits: vec![OneOf::Left(TextEdit {
-                        range: to_lsp_range(plan.body.range),
+                        range: to_lsp_range(plan.source.range),
                         new_text,
                     })],
                 }])),
@@ -143,12 +175,11 @@ impl Backend {
             })
             .await?;
         if response.applied {
-            Ok(DocumentationEditResult::Applied)
+            Ok(TableEditResult::Applied)
         } else {
             Err(Error::invalid_params(
                 response.failure_reason.unwrap_or_else(|| {
-                    "The editor refused the documentation edit. Refresh the view and try again."
-                        .to_owned()
+                    "The editor refused the table edit. Refresh the view and try again.".to_owned()
                 }),
             ))
         }

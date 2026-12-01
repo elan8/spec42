@@ -1691,6 +1691,8 @@ pub struct DiagramTableRow {
     pub element: DiagramSemanticReference,
     pub source: SourceReference,
     pub cells: Vec<Option<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub editable_attribute_columns: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]

@@ -1085,6 +1085,7 @@ pub async fn run(config: Arc<Spec42Config>, server_name: &str) {
         "spec42/editRequirementDocumentation",
         Backend::edit_requirement_documentation,
     )
+    .custom_method("spec42/editTableAttribute", Backend::edit_table_attribute)
     .custom_method("spec42/layout", Backend::spec42_layout)
     .custom_method("spec42/draw", Backend::spec42_draw)
     .custom_method(
