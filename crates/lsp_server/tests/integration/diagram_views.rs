@@ -88,10 +88,15 @@ fn diagram_views_returns_the_webshop_catalog_over_the_lsp() {
         response["result"]["semanticStatus"]["available"], true,
         "LSP response: {response}"
     );
-    let views = response["result"]["views"]
+    let (defaults, views): (Vec<_>, Vec<_>) = response["result"]["views"]
         .as_array()
-        .unwrap_or_else(|| panic!("diagram views array: {response}"));
+        .unwrap_or_else(|| panic!("diagram views array: {response}"))
+        .iter()
+        .partition(|view| view["reference"]["kind"] == "default-view");
     assert_eq!(views.len(), 7, "LSP response: {response}");
+    // One default view for each of the five documents, after the authored views.
+    assert_eq!(defaults.len(), 5, "LSP response: {response}");
+    assert!(defaults.iter().all(|view| view["namespace"].is_null()));
 
     let mut names = views
         .iter()
@@ -111,7 +116,7 @@ fn diagram_views_returns_the_webshop_catalog_over_the_lsp() {
         ]
     );
 
-    for view in views {
+    for view in &views {
         assert_eq!(view["namespace"], "WebShopViews", "canonical owner: {view}");
         let range = &view["source"]["range"];
         assert!(
@@ -474,5 +479,100 @@ fn diagram_presentation_selects_and_draws_closed_sources_on_one_publication() {
     assert_eq!(
         updated_product["modelDigest"],
         changed["result"]["modelDigest"]
+    );
+}
+
+#[test]
+fn diagram_presentation_offers_the_default_view_of_a_document_without_views() {
+    let stdlib = tempfile::tempdir().unwrap();
+    standard_library_fixture(stdlib.path());
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path().canonicalize().unwrap();
+    std::fs::write(
+        root.join("model.sysml"),
+        "package Garage { part def Car; package Tools { part def Jack; } }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("views.sysml"),
+        concat!(
+            "package Views { private import StandardViewDefinitions::*; ",
+            "view tools : GeneralView { expose Garage::Tools; } }\n",
+        ),
+    )
+    .unwrap();
+    let uri = |file: &str| {
+        url::Url::from_file_path(root.join(file))
+            .unwrap()
+            .to_string()
+    };
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.initialize_with_root(
+        "diagram-default-view-test",
+        &url::Url::from_directory_path(&root).unwrap(),
+    );
+    let request = |preferred: &str, selection: serde_json::Value, known: serde_json::Value| {
+        serde_json::json!({
+            "projectUri": uri("model.sysml"),
+            "selection": selection,
+            "preferredDocumentUri": uri(preferred),
+            "expanded": [],
+            "knownProduct": known,
+        })
+    };
+
+    // A document that authors no view opens on its default view.
+    let first = session.diagram_presentation_when_ready(request(
+        "model.sysml",
+        serde_json::Value::Null,
+        serde_json::Value::Null,
+    ));
+    let result = &first["result"];
+    assert_eq!(result["state"], "ready", "{first}");
+    assert_eq!(
+        result["selection"]["reference"],
+        serde_json::json!({"kind": "default-view", "document": uri("model.sysml")}),
+        "{first}"
+    );
+    assert_eq!(result["selection"]["kind"], "general-view");
+    let views = result["views"].as_array().unwrap();
+    let kinds = views
+        .iter()
+        .map(|view| view["reference"]["kind"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        kinds,
+        ["qualified-name", "default-view", "default-view"],
+        "authored views first, then one default view per document: {first}"
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(result["productJson"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        product["references"][product["selectedView"]["reference"].as_u64().unwrap() as usize]
+            ["kind"],
+        "default-view"
+    );
+
+    // The selection names the default view across requests, as an authored view's does.
+    let known = serde_json::json!({
+        "modelDigest": result["modelDigest"],
+        "selection": result["selection"],
+        "expanded": [],
+    });
+    let unchanged = session.request_once(
+        "spec42/diagramPresentation",
+        request("model.sysml", result["selection"].clone(), known),
+    );
+    assert_eq!(unchanged["result"]["state"], "unchanged", "{unchanged}");
+
+    // A document that authors a view opens on it, not on its default view.
+    let authored = session.diagram_presentation_when_ready(request(
+        "views.sysml",
+        serde_json::Value::Null,
+        serde_json::Value::Null,
+    ));
+    assert_eq!(
+        authored["result"]["selection"]["reference"]["kind"], "qualified-name",
+        "{authored}"
     );
 }

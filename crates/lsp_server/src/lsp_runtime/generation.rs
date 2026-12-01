@@ -96,7 +96,7 @@ pub(crate) struct DiagramParams {
     pub(crate) expanded: Vec<String>,
 }
 
-/// `spec42/diagram`: the schema-13 diagram product of one catalog view, built natively.
+/// `spec42/diagram`: the schema-14 diagram product of one catalog view, built natively.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DiagramResult {
@@ -163,6 +163,8 @@ pub(crate) enum DiagramReferenceChoice {
         ordinal: u32,
         source_domain: String,
     },
+    /// A default view of a workspace document, which the model does not author.
+    DefaultView { document: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
@@ -333,6 +335,9 @@ fn diagram_reference(value: DiagramSemanticReference) -> DiagramReferenceChoice 
             ordinal,
             source_domain: diagram_source_domain(source_domain),
         },
+        DiagramSemanticReference::DefaultView { document } => {
+            DiagramReferenceChoice::DefaultView { document }
+        }
     }
 }
 
@@ -689,6 +694,26 @@ impl GeneratorService {
             .map_err(|error| error.to_string())?
             .into_iter()
             .map(|view| {
+                // A default view has no element: no owner, and the source its summary spans.
+                if let DiagramSemanticReference::DefaultView { .. } = view.reference {
+                    let range = view.source.range;
+                    return Ok(DiagramViewChoice {
+                        handle: view.handle,
+                        kind: view.kind,
+                        reference: diagram_reference(view.reference),
+                        name: view.name,
+                        namespace: None,
+                        source: DiagramViewSourceChoice {
+                            uri: view.source.uri,
+                            range: DiagramRangeChoice {
+                                start_line: range.start_line,
+                                start_character: range.start_character,
+                                end_line: range.end_line,
+                                end_character: range.end_character,
+                            },
+                        },
+                    });
+                }
                 // Use the canonical owner and declaration span; never split a rendered name
                 // to rediscover namespace ownership in the editor.
                 let detail = model
@@ -856,13 +881,18 @@ mod tests {
         let catalog = service
             .diagram_views(Arc::clone(&publication))
             .expect("diagram catalog");
-        let [view] = catalog.views.as_slice() else {
+        // The authored view, then the document's default view.
+        let [view, default] = catalog.views.as_slice() else {
             panic!(
-                "expected one state-transition view, got {}",
+                "expected a state-transition view and a default view, got {}",
                 catalog.views.len()
             );
         };
         assert_eq!(view.kind, DiagramViewKind::StateTransitionView);
+        assert!(matches!(
+            default.reference,
+            DiagramReferenceChoice::DefaultView { .. }
+        ));
 
         let diagram = service
             .diagram(

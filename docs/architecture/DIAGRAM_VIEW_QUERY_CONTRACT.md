@@ -140,7 +140,7 @@ complete item/part subtree; a descendant never becomes a loose root because its 
 
 ## Generated consumer contract
 
-The schema-13 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
+The schema-14 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
 reasons carry `diagnostics`, each with a `code`, `message`, and interned `source` index.
 Its `projection` is a discriminated union keyed by the view kind, so each view carries only its own metadata and scene
 shape. The Rust publisher validates every product against this contract before returning it.

@@ -517,7 +517,7 @@ package SequenceExample {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:20b4582609e4e88f138d8cefbd286b709acd020b67f7d83945e21b0968e0fa4b",
   "documents": [
     {

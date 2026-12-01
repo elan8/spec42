@@ -13,6 +13,7 @@ function referenceLabel(product: DiagramProduct, index: number): string {
     case "tooling-element-id": return reference.elementId;
     case "source-anchor": return `Anonymous ${reference.metaclass}`;
     case "relationship": return `${reference.relationshipKind} #${reference.ordinal}`;
+    case "default-view": return "Default view";
   }
 }
 

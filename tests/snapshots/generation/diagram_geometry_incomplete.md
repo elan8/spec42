@@ -120,7 +120,7 @@ package GeometryExample {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:6cff75f90ca4ff149620f11118eab16dcbdb4e2cf95a659efb3bf787b7d5fdea",
   "documents": [
     {

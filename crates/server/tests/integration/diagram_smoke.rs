@@ -252,6 +252,7 @@ fn the_diagram_command_lists_views_and_renders_one_by_qualified_name() {
                     path: workspace.clone(),
                     workspace_root: Some(workspace.clone()),
                     view: view.map(str::to_owned),
+                    default: false,
                     kind: None,
                     document: None,
                     format,
@@ -291,6 +292,7 @@ fn the_diagram_command_lists_views_and_renders_one_by_qualified_name() {
                 path: workspace.clone(),
                 workspace_root: Some(workspace.clone()),
                 view: Some("No::such".to_owned()),
+                default: false,
                 kind: None,
                 document: None,
                 format: DiagramFormat::Svg,
@@ -328,6 +330,7 @@ fn the_diagram_command_selects_each_kind_of_a_view_typed_by_several_view_definit
                     path: workspace.path().to_path_buf(),
                     workspace_root: Some(workspace.path().to_path_buf()),
                     view: Some("Garage::both".to_owned()),
+                    default: false,
                     kind: kind.map(str::to_owned),
                     document: document.map(str::to_owned),
                     format: DiagramFormat::Json,
@@ -568,5 +571,75 @@ fn a_browser_view_loads_membership_branches_on_demand() {
                 "{inherited} is a member zeta has through Zeta"
             );
         }
+    });
+}
+
+#[test]
+fn the_diagram_command_lists_and_renders_the_default_view_of_a_document_without_views() {
+    with_isolated_data_dir(|| {
+        let workspace = tempfile::tempdir().expect("workspace");
+        std::fs::write(
+            workspace.path().join("model.sysml"),
+            "package Garage {\n\
+             \tpart def Car { part engine; }\n\
+             \tpackage Tools { part def Jack; }\n\
+             }\n\
+             part def Trailer;\n",
+        )
+        .expect("model");
+        let run = |default: bool, format: DiagramFormat| {
+            let path = workspace.path().join("out");
+            spec42::diagram::run_diagram(
+                &stdlib_cli(),
+                &DiagramArgs {
+                    path: workspace.path().to_path_buf(),
+                    workspace_root: Some(workspace.path().to_path_buf()),
+                    view: None,
+                    default,
+                    kind: None,
+                    document: None,
+                    format,
+                    depth: diagram_draw::Nesting::Levels(1),
+                    output: Some(path.clone()),
+                    stats: false,
+                },
+            )
+            .map(|_| std::fs::read_to_string(path).expect("command output"))
+        };
+
+        let listing: serde_json::Value =
+            serde_json::from_str(&run(false, DiagramFormat::Json).expect("listing")).expect("JSON");
+        let [view] = listing.as_array().expect("view list").as_slice() else {
+            panic!("the model authors no view, so only its default view is listed: {listing}");
+        };
+        assert_eq!(view["default"], true);
+        assert_eq!(view["qualifiedName"], serde_json::Value::Null);
+        assert_eq!(view["kind"], "general-view");
+        assert!(view["document"].as_str().unwrap().ends_with("/model.sysml"));
+        assert!(run(false, DiagramFormat::Svg)
+            .expect("listing")
+            .contains("(default)"));
+
+        let product: serde_json::Value =
+            serde_json::from_str(&run(true, DiagramFormat::Json).expect("default view"))
+                .expect("product JSON");
+        assert_eq!(product["selectedView"]["kind"], "general-view");
+        let reference = &product["references"][product["selectedView"]["reference"]
+            .as_u64()
+            .expect("reference index") as usize];
+        assert_eq!(reference["kind"], "default-view");
+        assert_eq!(
+            product["projection"]["exposedRoots"]
+                .as_array()
+                .expect("exposed roots")
+                .len(),
+            2,
+            "the document's two named top-level members: {product}"
+        );
+        let svg = run(true, DiagramFormat::Svg).expect("default view");
+        assert!(
+            svg.contains(">Garage<") && svg.contains(">Trailer<"),
+            "{svg}"
+        );
     });
 }

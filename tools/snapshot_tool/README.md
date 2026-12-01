@@ -519,7 +519,18 @@ viewDocument=model.sysml
 viewQualifiedName=Example::selected
 ```
 
-All three selection keys must occur together and are invalid for conformance plugins. A document
+A fixture selects the document's default view, which the model does not author, with
+`viewDefault=true` in place of `viewQualifiedName`:
+
+```ini
+plugin=native:diagram
+viewKind=general-view
+viewDocument=model.sysml
+viewDefault=true
+```
+
+`viewKind` and `viewDocument` occur together with exactly one of `viewQualifiedName` and
+`viewDefault`; the keys are invalid for conformance plugins. A document
 name is normalized by the same `SourceDocument` constructor used to admit fixture source; the
 qualified name is resolved only within that document. Unresolved, wrong-kind and ambiguous
 references are errors rather than fallback selections.

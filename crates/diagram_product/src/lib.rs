@@ -1,4 +1,4 @@
-//! The schema-13 diagram product: a typed diagram view projection
+//! The schema-14 diagram product: a typed diagram view projection
 //! (`DiagramViewProjection`, as served by `GeneratorModelView::diagram_view`) normalized into the
 //! JSON document `diagram_draw` renders -- documents, sources and semantic references interned
 //! once and referenced by index.
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use spec42_generator_protocol as model;
 
 /// Version of the product format `diagram_draw` consumes.
-pub const SCHEMA_VERSION: u32 = 13;
+pub const SCHEMA_VERSION: u32 = 14;
 
 /// The file name under which generators publish the product.
 pub const ARTIFACT_PATH: &str = "diagram.json";
@@ -75,6 +75,7 @@ enum ReferenceKey {
     Tooling(u8, String),
     Anchor(u8, String, Option<String>, String, [u32; 4]),
     Relationship(u8, String, String, String, u32),
+    DefaultView(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -758,6 +759,10 @@ impl NormalizedProduct {
                 "relationshipKind": relationship_kind.as_str(),
                 "ordinal": ordinal,
             }),
+            model::DiagramSemanticReference::DefaultView { document } => json!({
+                "kind": "default-view",
+                "document": self.document(document, model::DiagramSourceDomain::Workspace)?,
+            }),
         })
     }
 
@@ -1113,6 +1118,9 @@ fn reference_key(value: &model::DiagramSemanticReference) -> ReferenceKey {
             relationship_kind.as_str().to_owned(),
             *ordinal,
         ),
+        model::DiagramSemanticReference::DefaultView { document } => {
+            ReferenceKey::DefaultView(document.clone())
+        }
     }
 }
 
@@ -1135,6 +1143,10 @@ fn reference_document(
             source_domain,
             ..
         } => Some((document, *source_domain)),
+        // A default view is offered for a workspace document.
+        model::DiagramSemanticReference::DefaultView { document } => {
+            Some((document, model::DiagramSourceDomain::Workspace))
+        }
         model::DiagramSemanticReference::ToolingElementId { .. } => None,
     }
 }

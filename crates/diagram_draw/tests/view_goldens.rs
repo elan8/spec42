@@ -12,6 +12,7 @@ const VIEWS: &[&str] = &[
     "diagram_general_complete",
     "diagram_general_multiplicity",
     "diagram_general_packages",
+    "diagram_default_view",
     "diagram_required_constraint_text",
     "diagram_occurrence_presentation",
     "diagram_interconnection_complete",

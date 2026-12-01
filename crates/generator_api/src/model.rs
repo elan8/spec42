@@ -17,9 +17,9 @@ use spec42_generator_protocol::{
 };
 use spec42_generator_protocol::{Metaclass, RelationshipKind as ApiRelationshipKind};
 use sysml_query::resolved_slice::{
-    AnnotationForm, ElementKind, ElementModifier, ElementSource, EvaluatedScalar,
-    MultiplicityBound, MultiplicityFacts, QueryAnswer, QueryOutcome, RelationshipProvenance,
-    RelationshipTarget, SymbolEntry, SymbolId, SymbolToken,
+    AnnotationForm, DiagramProjectedView, ElementKind, ElementModifier, ElementSource,
+    EvaluatedScalar, MultiplicityBound, MultiplicityFacts, QueryAnswer, QueryOutcome,
+    RelationshipProvenance, RelationshipTarget, SymbolEntry, SymbolId, SymbolToken,
 };
 use thiserror::Error;
 
@@ -255,6 +255,17 @@ pub struct GeneratorModelView {
     /// The catalogued kind of each diagram catalog handle. A view typed by several standard view
     /// definitions has one catalog entry, and one handle, per kind.
     diagram_handle_kinds: Mutex<HashMap<String, sysml_query::resolved_slice::DiagramViewKind>>,
+    /// The document and kind of each default view handle. A default view has no element, so its
+    /// handle resolves to the document it is offered for.
+    default_view_handles: Mutex<
+        HashMap<
+            String,
+            (
+                sysml_query::resolved_slice::DocumentId,
+                sysml_query::resolved_slice::DiagramViewKind,
+            ),
+        >,
+    >,
 }
 
 impl std::fmt::Debug for GeneratorModelView {
@@ -297,6 +308,7 @@ impl GeneratorModelView {
             by_identity,
             handles: Mutex::new(HashMap::new()),
             diagram_handle_kinds: Mutex::new(HashMap::new()),
+            default_view_handles: Mutex::new(HashMap::new()),
         })
     }
 
@@ -977,9 +989,31 @@ impl GeneratorModelView {
                 })
             })
             .collect::<Result<Vec<_>, ModelQueryError>>()?;
+        let defaults = outcome(
+            self.model.diagrams().default_views(),
+            "default diagram views",
+        )?;
+        for view in defaults.iter() {
+            let document = self
+                .model
+                .document_identity(view.source.document)
+                .unwrap_or_default();
+            let handle = default_view_handle(document, view.kind);
+            self.default_view_handles
+                .lock()
+                .expect("generator handle index poisoned")
+                .insert(handle.clone(), (view.source.document, view.kind));
+            values.push(self.default_view_summary(handle, view));
+        }
+        // Authored views first, so a consumer that falls back to the first view of a document
+        // selects an authored one; then the default views.
         values.sort_by(|a, b| {
-            a.name
-                .cmp(&b.name)
+            let is_default = |view: &DiagramViewSummary| {
+                matches!(view.reference, DiagramSemanticReference::DefaultView { .. })
+            };
+            is_default(a)
+                .cmp(&is_default(b))
+                .then_with(|| a.name.cmp(&b.name))
                 .then_with(|| a.source.uri.cmp(&b.source.uri))
         });
         self.enforce_limit(values.len())?;
@@ -998,6 +1032,19 @@ impl GeneratorModelView {
         handle: &str,
         expanded: &[String],
     ) -> Result<DiagramViewProjection, ModelQueryError> {
+        let default_view = self
+            .default_view_handles
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied();
+        if let Some((document, kind)) = default_view {
+            let projection = outcome(
+                self.model.diagrams().default_view(document, kind),
+                "default diagram view",
+            )?;
+            return self.diagram_projection(handle, projection);
+        }
         let identity = self.resolve_handle(handle)?;
         let kind = self
             .diagram_handle_kinds
@@ -1014,22 +1061,57 @@ impl GeneratorModelView {
                 .view_expanding(identity, kind, &is_expanded),
             "diagram view",
         )?;
-        let view = DiagramViewSummary {
-            handle: handle.to_owned(),
-            reference: self.diagram_reference(projection.view.semantic_id)?,
-            kind: diagram_kind(projection.view.kind),
-            name: self
-                .model
-                .diagrams()
-                .view_name(projection.view.semantic_id)
-                .unwrap_or_default()
-                .to_owned(),
-            source: source_reference(
-                &projection.view.source,
-                self.model
-                    .document_identity(projection.view.source.document)
-                    .unwrap_or_default(),
-            ),
+        self.diagram_projection(handle, projection)
+    }
+
+    /// The summary of a default view, which no element authors: its reference names the document
+    /// it is offered for, and its source spans the members it exposes.
+    fn default_view_summary(
+        &self,
+        handle: String,
+        view: &sysml_query::resolved_slice::DiagramDefaultView,
+    ) -> DiagramViewSummary {
+        let document = self
+            .model
+            .document_identity(view.source.document)
+            .unwrap_or_default();
+        DiagramViewSummary {
+            handle,
+            reference: DiagramSemanticReference::DefaultView {
+                document: document.to_owned(),
+            },
+            kind: diagram_kind(view.kind),
+            name: default_view_name(view.kind).to_owned(),
+            source: source_reference(&view.source, document),
+        }
+    }
+
+    fn diagram_projection(
+        &self,
+        handle: &str,
+        projection: sysml_query::resolved_slice::DiagramViewProjection,
+    ) -> Result<DiagramViewProjection, ModelQueryError> {
+        let view = match &projection.view {
+            DiagramProjectedView::Authored(entry) => DiagramViewSummary {
+                handle: handle.to_owned(),
+                reference: self.diagram_reference(entry.semantic_id)?,
+                kind: diagram_kind(entry.kind),
+                name: self
+                    .model
+                    .diagrams()
+                    .view_name(entry.semantic_id)
+                    .unwrap_or_default()
+                    .to_owned(),
+                source: source_reference(
+                    &entry.source,
+                    self.model
+                        .document_identity(entry.source.document)
+                        .unwrap_or_default(),
+                ),
+            },
+            DiagramProjectedView::Default(view) => {
+                self.default_view_summary(handle.to_owned(), view)
+            }
         };
         let elements = projection
             .elements
@@ -2558,6 +2640,35 @@ fn diagram_handle(view: &str, kind: sysml_query::resolved_slice::DiagramViewKind
     hash.update(b"\0");
     hash.update(format!("{:?}", diagram_kind(kind)).as_bytes());
     format!("h:{}", lower_hex(&hash.finalize()))
+}
+
+/// The handle of the default view of `document` as `kind`, in its own hash domain so that it
+/// never equals an element's or an authored view's handle.
+fn default_view_handle(
+    document: &str,
+    kind: sysml_query::resolved_slice::DiagramViewKind,
+) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"spec42-generator-default-view-handle-v1\0");
+    hash.update(document.as_bytes());
+    hash.update(b"\0");
+    hash.update(format!("{:?}", diagram_kind(kind)).as_bytes());
+    format!("h:{}", lower_hex(&hash.finalize()))
+}
+
+/// The name a default view is listed under: the standard view definition it draws as.
+fn default_view_name(kind: sysml_query::resolved_slice::DiagramViewKind) -> &'static str {
+    use sysml_query::resolved_slice::DiagramViewKind as Kind;
+    match kind {
+        Kind::General => "General View",
+        Kind::Interconnection => "Interconnection View",
+        Kind::ActionFlow => "Action Flow View",
+        Kind::StateTransition => "State Transition View",
+        Kind::Sequence => "Sequence View",
+        Kind::Browser => "Browser View",
+        Kind::Grid => "Grid View",
+        Kind::Geometry => "Geometry View",
+    }
 }
 
 fn handle_from_semantic_id(id: &str) -> String {

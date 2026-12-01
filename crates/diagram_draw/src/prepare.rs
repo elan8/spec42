@@ -1,5 +1,5 @@
 //! Port of `prepareViewData` and every shipped-view prepare path (general, interconnection,
-//! sequence, action-flow, state-transition, browser, grid, geometry), including schema-13 typed
+//! sequence, action-flow, state-transition, browser, grid, geometry), including schema-14 typed
 //! products.
 
 use std::collections::{HashMap, HashSet};
