@@ -413,6 +413,7 @@ impl SemanticModelBuilder {
                 language: relocation.optional_symbol(record.language)?,
                 text: relocation.symbol(record.text)?,
                 span: record.span,
+                body_span: record.body_span,
             });
         }
 

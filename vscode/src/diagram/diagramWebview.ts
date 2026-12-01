@@ -333,6 +333,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   const prepareStarted = performance.now();
   populateSelect(message.views, message.selectedHandle);
   setStatus(message.header, message.error);
+  must<HTMLButtonElement>("edit-documentation").hidden = true;
 
   if (message.placeholder) {
     showLimitations();
@@ -355,6 +356,9 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   }
 
   showLimitations(product, message.selectedHandle);
+  const documentationColumn = product.elementTable?.columns.findIndex(column => column.kind === "documentation") ?? -1;
+  must<HTMLButtonElement>("edit-documentation").hidden = documentationColumn < 0 ||
+    !product.elementTable?.rows.some(row => row.cells[documentationColumn] !== null);
   const rendering = product.rendering?.status;
   if (rendering && rendering !== "supported") {
     if (!isCurrentRender(generation, signal)) return;
@@ -501,6 +505,34 @@ viewSelect.addEventListener("change", () => {
   vscode.postMessage({ type: "switchView", handle: viewSelect.value });
 });
 
+const documentationEditor = must<HTMLDialogElement>("documentation-editor");
+const documentationText = must<HTMLTextAreaElement>("documentation-text");
+const documentationError = must<HTMLElement>("documentation-error");
+const documentationSave = must<HTMLButtonElement>("documentation-save");
+const documentationCancel = must<HTMLButtonElement>("documentation-cancel");
+let documentationEditId: number | undefined;
+
+must<HTMLButtonElement>("edit-documentation").addEventListener("click", () => {
+  vscode.postMessage({ type: "editDocumentation" });
+});
+must<HTMLFormElement>("documentation-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (documentationEditId === undefined || documentationSave.disabled) return;
+  documentationError.textContent = "";
+  documentationSave.disabled = documentationCancel.disabled = true;
+  vscode.postMessage({ type: "saveDocumentation", id: documentationEditId, text: documentationText.value });
+});
+documentationCancel.addEventListener("click", () => documentationEditor.close());
+documentationEditor.addEventListener("cancel", (event) => {
+  if (documentationSave.disabled) event.preventDefault();
+});
+documentationEditor.addEventListener("close", () => {
+  if (documentationEditId !== undefined) {
+    vscode.postMessage({ type: "cancelDocumentation", id: documentationEditId });
+    documentationEditId = undefined;
+  }
+});
+
 window.addEventListener("message", (event: MessageEvent) => {
   const message = event.data as { type?: string } | null;
   if (!message) return;
@@ -521,6 +553,24 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
+  } else if (message.type === "documentationEditor") {
+    const edit = message as { id: number; name: string; text: string };
+    documentationEditId = edit.id;
+    must<HTMLElement>("documentation-title").textContent = edit.name;
+    documentationText.value = edit.text;
+    documentationError.textContent = "";
+    documentationSave.disabled = documentationCancel.disabled = false;
+    if (!documentationEditor.open) documentationEditor.showModal();
+    documentationText.focus();
+  } else if (message.type === "documentationResult") {
+    const result = message as { id: number; error?: string };
+    if (result.id !== documentationEditId) return;
+    documentationSave.disabled = documentationCancel.disabled = false;
+    if (result.error) {
+      documentationError.textContent = result.error;
+    } else {
+      documentationEditor.close();
+    }
   } else if (message.type === "drawResponse" || message.type === "drawError") {
     onDrawResponse(message as DrawResponseMessage | DrawErrorMessage);
   }

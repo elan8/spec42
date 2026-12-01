@@ -82,6 +82,13 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
+## Editing requirement documentation
+
+In an element table with a Documentation column, use **Edit documentation** to revise an
+existing documentation block on a workspace requirement. The edit applies in VS Code as a
+normal text change, so the file can be reviewed and saved from the editor. If the requirement
+has multiple documentation blocks, choose the intended block directly in the source.
+
 ## Requirement traceability matrices
 
 Add the repository's `libraries/diagram-renderings` directory as a custom library path.

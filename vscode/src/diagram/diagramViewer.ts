@@ -5,7 +5,7 @@ import { ANALYSIS_STATUS_CHANGED_METHOD } from "../generated/editor-status";
 import type { DiagramPresentationParams, DiagramPresentationResult, DiagramSelection, KnownDiagramProduct } from "../generated/diagram-presentation";
 import { DIAGRAM_PRESENTATION_METHOD } from "../generated/diagram-presentation";
 import { DiagramRefreshQueue } from "./diagramRefreshQueue";
-import { State } from "vscode-languageclient/node";
+import { LSPErrorCodes, ResponseError, State } from "vscode-languageclient/node";
 import type { LspClientHandles } from "../activation/lspClient";
 import { isPerformanceLoggingEnabled, logPerfEvent } from "../logger";
 import { RenderMeasurementTracker, type RenderMeasurementIdentity } from "./diagramPerformance";
@@ -29,7 +29,9 @@ type RenderedArtifact = {
   product: DiagramProduct;
   productJson: string;
   durationUs: number;
+  projectUri: string;
 };
+type DocumentationTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; row: number };
 
 /** A payload the webview can draw without any further round trip. */
 type RenderMessage = {
@@ -76,6 +78,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private readonly expandedBranches = new Set<string>();
   private anchorUri: string | undefined;
   private lastArtifact: RenderedArtifact | undefined;
+  private documentationEditId = 0;
+  private documentationEdit: (DocumentationTarget & { document: vscode.TextDocument }) | undefined;
   private readonly refreshes = new DiagramRefreshQueue();
   private activeRequest: vscode.CancellationTokenSource | undefined;
   private selection: DiagramSelection | null = null;
@@ -296,6 +300,12 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       return;
     }
     if (kind === "copyJson") { void this.copyJson(); return; }
+    if (kind === "editDocumentation") { void this.editDocumentation(); return; }
+    if (kind === "saveDocumentation") { void this.saveDocumentation(message); return; }
+    if (kind === "cancelDocumentation") {
+      if (this.documentationEdit?.id === (message as { id?: unknown }).id) this.documentationEdit = undefined;
+      return;
+    }
     if (kind === "switchView") {
       const handle = (message as { handle?: unknown }).handle;
       if (typeof handle === "string" && handle !== this.selectedHandle) {
@@ -531,7 +541,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.expandedBranches.clear();
           for (const key of result.expanded) this.expandedBranches.add(key);
           this.knownProduct = { modelDigest: result.modelDigest, selection: result.selection, expanded: result.expanded };
-          this.lastArtifact = { product, productJson: result.productJson, durationUs: result.durationUs };
+          this.lastArtifact = { product, productJson: result.productJson, durationUs: result.durationUs, projectUri: anchorUri };
           this.presentationState = "ready";
           this.logPerformance("generated", { modelDigest: result.modelDigest, viewHandle: result.selectedHandle, generationMs: performance.now() - started, serverGenerationMs: result.durationUs / 1000, semanticStateVersion: result.semanticStateVersion });
           this.postRender();
@@ -632,6 +642,75 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
   }
 
+  private async editDocumentation(): Promise<void> {
+    const artifact = this.lastArtifact;
+    const viewHandle = this.selectedHandle;
+    const table = artifact?.product.elementTable;
+    const column = table?.columns.findIndex((column) => column.kind === "documentation") ?? -1;
+    if (!artifact || !viewHandle || !table || column < 0 || this.presentationState !== "ready") return;
+    const choices = table.rows.flatMap((row, index) => row.cells[column] === null ? [] : [{
+      label: row.cells[1] ?? row.cells[0] ?? "Unnamed requirement",
+      description: row.cells[1] && row.cells[0] ? row.cells[0] : undefined,
+      row: index,
+    }]);
+    const choice = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, {
+      placeHolder: "Choose a requirement to edit",
+    });
+    if (!choice) return;
+    if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
+      void vscode.window.showWarningMessage("The view changed. Choose the requirement again.");
+      return;
+    }
+    const id = ++this.documentationEditId;
+    const edit = { id, artifact, viewHandle, row: choice.row };
+    try {
+      const result = await this.requestDocumentationEdit(edit);
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.documentationEditId) return;
+      if (result.state !== "ready") throw new Error("The documentation editor could not open.");
+      // Admit the target to editor synchronization so applying always has a client version.
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(result.documentUri));
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.documentationEditId) return;
+      this.documentationEdit = { ...edit, document };
+      void this.view?.webview.postMessage({ type: "documentationEditor", id, name: choice.label, text: result.text });
+    } catch (error) {
+      void vscode.window.showWarningMessage(this.documentationError(error));
+    }
+  }
+
+  private async saveDocumentation(message: unknown): Promise<void> {
+    const request = message as { id?: unknown; text?: unknown };
+    const edit = this.documentationEdit;
+    if (!edit || edit.id !== request.id || typeof request.text !== "string") return;
+    let error: string | undefined;
+    try {
+      if (edit.document.isClosed || edit.artifact !== this.lastArtifact || edit.viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
+        throw new Error("The view changed. Reopen the editor before applying this change.");
+      }
+      const result = await this.requestDocumentationEdit(edit, request.text, edit.document.version);
+      if (result.state !== "applied") throw new Error("The documentation edit was not applied.");
+      this.documentationEdit = undefined;
+    } catch (failure) {
+      error = this.documentationError(failure);
+    }
+    void this.view?.webview.postMessage({ type: "documentationResult", id: edit.id, error });
+  }
+
+  private requestDocumentationEdit(edit: DocumentationTarget, replacement?: string, documentVersion?: number) {
+    const { artifact, viewHandle, row } = edit;
+    return this.handles.client.sendRequest<{ state: "ready"; text: string; documentUri: string } | { state: "applied" }>(
+      "spec42/editRequirementDocumentation",
+      { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, row, replacement, documentVersion },
+    );
+  }
+
+  private documentationError(error: unknown): string {
+    if (error instanceof ResponseError && error.code === LSPErrorCodes.ContentModified) {
+      this.requestRefresh();
+      return "The model changed. Reopen the documentation editor from the refreshed view.";
+    }
+    return describeError(error);
+  }
+
   private async navigate(message: unknown): Promise<void> {
     // A retained frame is readable while analysis runs; its old source ranges are not current.
     if (this.presentationState !== "ready") return;
@@ -695,13 +774,33 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   .loading{display:flex;align-items:center;gap:9px}
   .loading-spinner{width:13px;height:13px;border:2px solid var(--vscode-progressBar-background);border-right-color:transparent;border-radius:50%;animation:diagram-spin .8s linear infinite}
   @keyframes diagram-spin{to{transform:rotate(360deg)}}
+  header button,dialog button{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border:1px solid var(--vscode-contrastBorder,transparent);padding:4px 8px}
+  header button:hover,dialog button:hover{background:var(--vscode-button-hoverBackground)}
+  dialog button:disabled{opacity:.6}
+  dialog{box-sizing:border-box;width:min(90%,540px);color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);border:1px solid var(--vscode-panel-border);padding:16px}
+  dialog form{display:grid;gap:12px}
+  dialog textarea{box-sizing:border-box;width:100%;resize:vertical;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--vscode-panel-border))}
+  .documentation-actions{display:flex;justify-content:flex-end;gap:8px}
+  #documentation-error{color:var(--vscode-errorForeground)}
 </style></head><body>
 <header>
   <select id="view-select" title="Select a view by namespace" aria-label="View"></select>
+  <button id="edit-documentation" type="button" hidden>Edit documentation</button>
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>
 </header>
 <aside id="limitations" class="limitations" aria-label="Projection limitations" hidden></aside>
 <main id="diagram" class="canvas"></main>
+<dialog id="documentation-editor" aria-labelledby="documentation-title">
+  <form id="documentation-form">
+    <strong id="documentation-title"></strong>
+    <textarea id="documentation-text" rows="8" aria-label="Requirement documentation"></textarea>
+    <div id="documentation-error" role="alert"></div>
+    <div class="documentation-actions">
+      <button id="documentation-cancel" type="button">Cancel</button>
+      <button id="documentation-save" type="submit">Apply</button>
+    </div>
+  </form>
+</dialog>
 <script nonce="${nonce}" src="${script}"></script></body></html>`;
   }
 }

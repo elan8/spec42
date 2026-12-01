@@ -548,6 +548,43 @@ impl TestSession {
         serde_json::from_str(&raw).expect("json response")
     }
 
+    pub fn request_with_workspace_edit(
+        &mut self,
+        method: &str,
+        params: serde_json::Value,
+    ) -> (serde_json::Value, Option<serde_json::Value>) {
+        let id = next_id();
+        send_message(
+            &mut self.stdin,
+            &serde_json::json!({
+                "jsonrpc": "2.0", "id": id, "method": method, "params": params,
+            })
+            .to_string(),
+        );
+        let mut edit = None;
+        loop {
+            let message: serde_json::Value =
+                serde_json::from_str(&read_message(&mut self.stdout).expect("request response"))
+                    .expect("JSON response");
+            if message["method"] == "workspace/applyEdit" {
+                assert!(
+                    edit.is_none(),
+                    "one command should request a single workspace edit"
+                );
+                edit = Some(message["params"]["edit"].clone());
+                send_message(
+                    &mut self.stdin,
+                    &serde_json::json!({
+                        "jsonrpc": "2.0", "id": message["id"], "result": { "applied": true },
+                    })
+                    .to_string(),
+                );
+            } else if message["id"] == id {
+                return (message, edit);
+            }
+        }
+    }
+
     /// Drive the presentation protocol from lifecycle notifications, without a sleep/retry timer.
     /// Wakes received before the pending response are retained just as in the real client.
     pub fn diagram_presentation_when_ready(

@@ -410,6 +410,17 @@ impl<D> SemanticModel<D> {
         .iter()
         .map(|index| &self.storage.documentation[*index as usize])
         .filter_map(|record| {
+            let body_source = (|| {
+                let declaration = self.storage.declaration(record.element)?;
+                let document = self.document_handle(declaration.document)?;
+                let range =
+                    document_range(&self.storage, declaration.document, &record.body_span).ok()?;
+                Some(SourceLocation {
+                    document,
+                    range,
+                    role: OccurrenceRole::Declaration,
+                })
+            })();
             Some(Documentation {
                 form: match record.form {
                     crate::lower::facts::AnnotationForm::Documentation => {
@@ -429,6 +440,7 @@ impl<D> SemanticModel<D> {
                     .and_then(|id| self.storage.symbol(id))
                     .map(Into::into),
                 text: crate::TextId::from_index(record.text.index())?,
+                body_source,
             })
         })
         .collect()

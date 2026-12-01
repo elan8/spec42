@@ -631,6 +631,7 @@ pub(crate) struct DocumentationRecord {
     pub(crate) language: Option<NameId>,
     pub(crate) text: NameId,
     pub(crate) span: Span,
+    pub(crate) body_span: Span,
 }
 
 /// Whether a feature value binds (`=`) or assigns (`:=`).

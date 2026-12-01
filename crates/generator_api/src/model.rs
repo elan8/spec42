@@ -990,6 +990,42 @@ impl GeneratorModelView {
         self.diagram_view_expanding(handle, &[])
     }
 
+    /// Resolve a row only against the catalog and table of this generator's publication.
+    pub fn diagram_table_row(&self, handle: &str, row: usize) -> Result<SymbolId, ModelQueryError> {
+        let kind = self
+            .diagram_handle_kinds
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
+            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
+        let identity = self.resolve_handle(handle)?;
+        let projection = outcome(
+            self.model.diagrams().view_of_kind(identity, kind),
+            "diagram view",
+        )?;
+        let table = projection.element_table.ok_or_else(|| {
+            ModelQueryError::Unsupported("the selected view has no element table".to_owned())
+        })?;
+        let element = table
+            .rows
+            .get(row)
+            .ok_or_else(|| {
+                ModelQueryError::Unresolved("the selected table row is unavailable".to_owned())
+            })?
+            .element;
+        if !self
+            .by_identity
+            .get(&element)
+            .is_some_and(|entry| entry.source == ElementSource::Workspace)
+        {
+            return Err(ModelQueryError::Unsupported(
+                "the selected row is read-only".to_owned(),
+            ));
+        }
+        Ok(element)
+    }
+
     /// The projection of the catalog view `handle`, with the browser branches whose row keys are
     /// in `expanded` loaded (keys as an earlier projection of the view published them). A browser
     /// otherwise loads its exposed roots and their members only. Other view kinds ignore it.

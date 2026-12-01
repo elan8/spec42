@@ -14,6 +14,7 @@ mod outline;
 pub mod presentation_hover;
 pub mod references;
 pub mod rename;
+pub mod requirement_documentation;
 mod source_display;
 pub mod symbol;
 pub mod text;

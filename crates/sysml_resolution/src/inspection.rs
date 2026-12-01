@@ -39,6 +39,8 @@ pub struct Documentation {
     /// inspection is produced per element in bulk answers. Read it with
     /// [`PublishedResolution::text`](crate::PublishedResolution::text).
     pub text: TextId,
+    /// The authored comment body, excluding the opening and closing delimiters.
+    pub body_source: Option<SourceLocation>,
 }
 
 /// The exact derived `Element::owner` value.
