@@ -3384,8 +3384,12 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             })
         })
         .collect();
+    // An edge naming no node is a malformed product: it marks nothing rather than aborting the
+    // render, as other node lookups here do.
     for (index, role) in case_parameters {
-        nodes[index as usize]["attributes"]["caseParameter"] = json!(role);
+        if let Some(node) = nodes.get_mut(index as usize) {
+            node["attributes"]["caseParameter"] = json!(role);
+        }
     }
     for (owner_index, raw) in projection_nodes.iter().enumerate() {
         let compartments: Vec<Value> = as_array(field(raw, "compartments"))
