@@ -989,10 +989,25 @@ impl GeneratorModelView {
                 })
             })
             .collect::<Result<Vec<_>, ModelQueryError>>()?;
+        values.sort_by(|a, b| {
+            a.name
+                .cmp(&b.name)
+                .then_with(|| a.source.uri.cmp(&b.source.uri))
+        });
+        self.enforce_limit(values.len())?;
+        Ok(values)
+    }
+
+    /// The default views a host offers beside the authored catalog: one General View of each
+    /// workspace document, which no element declares. They are not part of `diagram_views`, the
+    /// catalog generators see, because their handles name no element: `element` and the other
+    /// element queries do not accept them. `diagram_view` projects them. In document order.
+    pub fn default_diagram_views(&self) -> Result<Vec<DiagramViewSummary>, ModelQueryError> {
         let defaults = outcome(
             self.model.diagrams().default_views(),
             "default diagram views",
         )?;
+        let mut values = Vec::new();
         for view in defaults.iter() {
             // The handle is derived from the document's identity; without one there is nothing
             // to tell two such views apart, so neither is offered.
@@ -1006,17 +1021,7 @@ impl GeneratorModelView {
                 .insert(handle.clone(), (view.source.document, view.kind));
             values.push(self.default_view_summary(handle, view));
         }
-        // Authored views first, so a consumer that falls back to the first view of a document
-        // selects an authored one; then the default views.
-        values.sort_by(|a, b| {
-            let is_default = |view: &DiagramViewSummary| {
-                matches!(view.reference, DiagramSemanticReference::DefaultView { .. })
-            };
-            is_default(a)
-                .cmp(&is_default(b))
-                .then_with(|| a.name.cmp(&b.name))
-                .then_with(|| a.source.uri.cmp(&b.source.uri))
-        });
+        values.sort_by(|a, b| a.source.uri.cmp(&b.source.uri));
         self.enforce_limit(values.len())?;
         Ok(values)
     }

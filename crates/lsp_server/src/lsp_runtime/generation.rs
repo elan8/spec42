@@ -689,9 +689,15 @@ impl GeneratorService {
     }
 
     fn diagram_views_for(model: &GeneratorModelView) -> Result<DiagramViewsResult, String> {
-        let views = model
-            .diagram_views()
-            .map_err(|error| error.to_string())?
+        // Authored views first, so a document that authors one opens on it; then the default
+        // views, which the editor offers beside them.
+        let mut catalog = model.diagram_views().map_err(|error| error.to_string())?;
+        catalog.extend(
+            model
+                .default_diagram_views()
+                .map_err(|error| error.to_string())?,
+        );
+        let views = catalog
             .into_iter()
             .map(|view| {
                 // A default view has no element: no owner, and the source its summary spans.

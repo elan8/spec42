@@ -7402,12 +7402,18 @@ fn generation_arguments(
                 selection.document
             )
         })?;
-    let catalog = model.diagram_views().map_err(|error| {
+    let mut catalog = model.diagram_views().map_err(|error| {
         format!(
             "{}: diagram view catalog failed: {error}",
             fixture_path.display()
         )
     })?;
+    catalog.extend(model.default_diagram_views().map_err(|error| {
+        format!(
+            "{}: default diagram views failed: {error}",
+            fixture_path.display()
+        )
+    })?);
     let qualified_name = match &selection.view {
         SelectedView::Authored(qualified_name) => qualified_name,
         SelectedView::Default => {

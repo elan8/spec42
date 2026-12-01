@@ -643,3 +643,37 @@ fn the_diagram_command_lists_and_renders_the_default_view_of_a_document_without_
         );
     });
 }
+
+#[test]
+fn generators_see_authored_views_only_and_hosts_get_the_default_views_beside_them() {
+    with_isolated_data_dir(|| {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let model_path = workspace.path().join("model.sysml");
+        std::fs::write(&model_path, "package Garage { part def Car; }\n").expect("model");
+        let snapshot =
+            load_snapshot_for_paths(&stdlib_cli(), &model_path, Some(workspace.path()), false)
+                .expect("the model publishes");
+        let publication = snapshot.published_model_arc();
+        let model = GeneratorModelView::new(
+            Arc::clone(&publication),
+            publication.publication().model_digest().to_string(),
+            env!("CARGO_PKG_VERSION"),
+            QueryLimits::default(),
+        )
+        .expect("complete generator model");
+        // The catalog a generator walks names elements only, so `element` accepts every handle.
+        let views = model.diagram_views().expect("the view catalog lists");
+        assert!(views.is_empty(), "the model authors no view: {views:?}");
+        let defaults = model
+            .default_diagram_views()
+            .expect("the default views list");
+        let [default] = defaults.as_slice() else {
+            panic!("one default view: {defaults:?}");
+        };
+        assert!(model.element(&default.handle).is_err());
+        let projection = model
+            .diagram_view(&default.handle)
+            .expect("a default view projects");
+        assert_eq!(projection.exposed_roots.len(), 1);
+    });
+}

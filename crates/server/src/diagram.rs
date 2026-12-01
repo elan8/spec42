@@ -40,6 +40,11 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
     let mut views = model
         .diagram_views()
         .map_err(|error| format!("the diagram view catalog failed: {error}"))?;
+    views.extend(
+        model
+            .default_diagram_views()
+            .map_err(|error| format!("the default diagram views failed: {error}"))?,
+    );
     // Authored views first, by qualified name; then the default views, by document.
     views.sort_by_cached_key(|view| {
         let name = qualified_name(view);
