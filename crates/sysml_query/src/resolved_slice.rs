@@ -421,6 +421,14 @@ impl EvaluationQueries<'_> {
     pub fn evaluate(&self, symbol: SymbolId) -> QueryOutcome<ElementEvaluation> {
         self.model.evaluate(symbol)
     }
+
+    /// The inherited and owned expression results settled for this specific context.
+    pub fn contextual_evaluations(
+        &self,
+        context: SymbolId,
+    ) -> QueryOutcome<Box<[ProjectedContextualEvaluation]>> {
+        self.model.contextual_evaluations(context)
+    }
 }
 
 /// Resolved structure of language constructs a consumer interprets rather than validates: the

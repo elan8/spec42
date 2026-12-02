@@ -5412,7 +5412,7 @@ impl<D> SemanticModel<D> {
         })
     }
 
-    fn contextual_evaluations_for_projection(
+    pub(crate) fn contextual_evaluations_for_projection(
         &self,
         symbol: SymbolId,
     ) -> Box<[crate::ProjectedContextualEvaluation]> {
@@ -5429,6 +5429,7 @@ impl<D> SemanticModel<D> {
                     element: self.symbol_id(*element)?,
                     authored_element: self.symbol_id(contextual.authored)?,
                     effective_element: self.symbol_id(contextual.effective)?,
+                    resolved_unit: contextual.resolved_unit.and_then(|id| self.symbol_id(id)),
                     unbound_inputs: self.project_unbound_inputs(contextual)?,
                     outcome: match &contextual.result {
                         ContextualExpressionResult::Resolved(_) => {

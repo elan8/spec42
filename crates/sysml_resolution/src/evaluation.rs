@@ -14,7 +14,7 @@
 
 use std::fmt;
 
-use crate::{SourceLocation, SymbolId, TextId};
+use crate::{SourceLocation, SymbolId, TextId, TextRange};
 
 pub use sysml_contract::EvaluationFailure;
 
@@ -184,6 +184,10 @@ pub struct AuthoredUnit {
 pub struct ElementEvaluation {
     pub element: SymbolId,
     pub state: EvaluationState,
+    /// The resolved unit carried by a quantity result, including quantities read from operands.
+    pub resolved_unit: Option<SymbolId>,
+    /// The authored feature-value clause in the element's document, if it has one.
+    pub authored_value_range: Option<TextRange>,
     /// The unit tokens authored in this element's expression, in authored order.
     ///
     /// Empty for an expression with no unit token. A consumer reading a value's unit reads the

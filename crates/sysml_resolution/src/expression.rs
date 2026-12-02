@@ -288,6 +288,7 @@ pub(crate) struct ContextualExpressionRow {
     pub(crate) effective: DeclarationId,
     pub(crate) result: ContextualExpressionResult,
     pub(crate) evaluation: crate::EvaluationState,
+    pub(crate) resolved_unit: Option<DeclarationId>,
     pub(crate) unbound_inputs: Box<[UnboundInput]>,
 }
 
