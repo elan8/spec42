@@ -1696,6 +1696,37 @@ mod tests {
     }
 
     #[test]
+    fn element_table_rows_round_trip_with_and_without_editable_columns() {
+        let rows =
+            [Vec::new(), vec![2]].map(|editable_attribute_columns| protocol::DiagramTableRow {
+                element: protocol::DiagramSemanticReference::Qualified {
+                    document: "memory://requirements.sysml".to_owned(),
+                    qualified_name: "Requirements::Limit".to_owned(),
+                    source_domain: protocol::DiagramSourceDomain::Workspace,
+                },
+                source: protocol::SourceReference {
+                    uri: "memory://requirements.sysml".to_owned(),
+                    range: protocol::SourceRange {
+                        start_line: 0,
+                        start_character: 0,
+                        end_line: 0,
+                        end_character: 1,
+                    },
+                },
+                cells: vec![
+                    None,
+                    Some("Limit".to_owned()),
+                    Some("value = 21".to_owned()),
+                ],
+                editable_attribute_columns,
+            });
+        let encoded = postcard::to_allocvec(&rows).expect("encode table rows");
+        let decoded: [protocol::DiagramTableRow; 2] =
+            postcard::from_bytes(&encoded).expect("decode table rows");
+        assert_eq!(decoded, rows);
+    }
+
+    #[test]
     fn returned_artifact_count_is_bounded_before_deserialization() {
         let encoded = postcard::to_allocvec(&Ok::<_, String>(vec![
             protocol::Artifact {

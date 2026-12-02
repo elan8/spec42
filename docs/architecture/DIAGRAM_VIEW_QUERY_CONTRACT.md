@@ -227,6 +227,10 @@ TypeScript consumers. A product of an earlier schema is not accepted. The render
 remain boundary-only compatibility code. A future incompatible wire change must increment `schemaVersion`, regenerate
 the bindings, update the checked-in product corpus, and migrate consumers in the same change.
 
+Element table rows may include `editableAttributeColumns`, a list of populated custom-column
+indices. The edit request resolves the selected cell against the current publication before
+using its authored literal range.
+
 ## Sequence ordering and incomplete content
 
 The normative boundary is OMG SysML 2.0 Language §§7.16.2 (messages), 8.2.3.9 (message notation),

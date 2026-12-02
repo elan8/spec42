@@ -411,7 +411,7 @@ impl SemanticModelBuilder {
         locale: Option<NameId>,
         language: Option<NameId>,
         text: NameId,
-        span: Span,
+        (span, body_span): (Span, Span),
     ) -> Result<(), ConstructionError> {
         if element.index() >= self.declarations.len()
             || text.index() >= self.symbols.len()
@@ -427,6 +427,7 @@ impl SemanticModelBuilder {
             language,
             text,
             span,
+            body_span,
         });
         Ok(())
     }
@@ -657,7 +658,7 @@ impl SemanticModelBuilder {
             locale,
             None,
             text,
-            node.span,
+            (node.span, *node.value.body.span()),
         )
     }
 
@@ -685,7 +686,7 @@ impl SemanticModelBuilder {
             locale,
             None,
             text,
-            node.span,
+            (node.span, *node.value.body.span()),
         )?;
         for target in &node.value.about_targets {
             let span = self.documents[document.index()]
@@ -730,7 +731,7 @@ impl SemanticModelBuilder {
             None,
             language,
             text,
-            node.span,
+            (node.span, *node.value.body.span()),
         )
     }
 

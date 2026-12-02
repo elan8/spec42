@@ -9,7 +9,7 @@ use super::generation::{DiagramPresentationParams, DiagramPresentationResult};
 use super::Backend;
 use crate::session::ServerState;
 
-fn can_deliver(
+pub(super) fn can_deliver(
     state: &ServerState,
     token: &sysml_query::publication::PublicationToken,
     same_owner: bool,
@@ -18,7 +18,7 @@ fn can_deliver(
 }
 
 /// Read the canonical lifecycle; the diagram layer owns no parallel freshness state.
-fn pending_outcome(state: &ServerState) -> Option<DiagramPresentationResult> {
+pub(super) fn pending_outcome(state: &ServerState) -> Option<DiagramPresentationResult> {
     let semantic_state_version = state.session.version().to_string();
     if state.session.lifecycle() == SessionLifecycle::Closed {
         return Some(DiagramPresentationResult::Unavailable {

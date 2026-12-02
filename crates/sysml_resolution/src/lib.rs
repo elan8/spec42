@@ -104,9 +104,10 @@ pub use diagram_query::{
     DiagramSequenceCycleStep, DiagramSequenceEndpoint, DiagramSequenceMessage,
     DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
-    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry,
-    DiagramViewDeclaration, DiagramViewKind, DiagramViewName, DiagramViewProjection,
+    DiagramSuccessionGuard, DiagramTableAttributeLiteral, DiagramTableColumn,
+    DiagramTableLiteralValue, DiagramTableRow, DiagramTextualFragment, DiagramTraceabilityKind,
+    DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewDeclaration, DiagramViewKind,
+    DiagramViewName, DiagramViewProjection,
 };
 pub use evaluation::{
     AnalysisEvaluation, AuthoredUnit, ElementEvaluation, EvaluatedScalar, EvaluationFailure,

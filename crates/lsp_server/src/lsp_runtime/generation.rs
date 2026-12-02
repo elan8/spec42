@@ -456,7 +456,7 @@ impl GeneratorService {
         })
     }
 
-    fn model_for(
+    pub(super) fn model_for(
         &self,
         publication: Arc<PublishedModel>,
     ) -> Result<Arc<GeneratorModelView>, String> {

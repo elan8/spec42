@@ -632,6 +632,20 @@ pub struct DiagramTableRow {
     pub source: SourceLocation,
     /// One cell per column, in column order. An empty cell has no value.
     pub cells: Box<[Option<Box<str>>]>,
+    /// Directly authored attribute literals, keyed by their custom column's index.
+    pub attribute_literals: BTreeMap<usize, DiagramTableAttributeLiteral>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiagramTableAttributeLiteral {
+    pub source: SourceLocation,
+    pub value: DiagramTableLiteralValue,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagramTableLiteralValue {
+    Boolean(bool),
+    Integer(i64),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2648,6 +2662,7 @@ impl PublishedResolution {
                     };
                     cells.push((!text.is_empty()).then(|| text.into_boxed_str()));
                 }
+                let mut attribute_literals = BTreeMap::new();
                 if !column_exposures.is_empty() {
                     let members = resolved_values(self.effective_features(*element));
                     let candidates = members
@@ -2656,7 +2671,7 @@ impl PublishedResolution {
                         .chain(children.get(element).into_iter().flatten().copied())
                         .collect::<BTreeSet<_>>();
                     for (column, exposure) in &column_exposures {
-                        let text = candidates
+                        let selected = candidates
                             .iter()
                             .filter(|candidate| {
                                 exposure
@@ -2666,7 +2681,31 @@ impl PublishedResolution {
                             .filter(|candidate| {
                                 self.diagram_candidate_selected(*column, **candidate, reasons)
                             })
-                            .filter_map(|candidate| self.symbol_name(*candidate))
+                            .copied()
+                            .collect::<Vec<_>>();
+                        let literal = match selected.as_slice() {
+                            [candidate] if is_table_requirement(entry.kind) => self
+                                .table_attribute_literal(*element, *candidate, entries)
+                                .map(|literal| (*candidate, literal)),
+                            _ => None,
+                        };
+                        if let Some((_, literal)) = literal {
+                            attribute_literals.insert(cells.len(), literal);
+                        }
+                        // The value shown is the feature's value for this row, whether or not
+                        // the cell can edit it: an inherited value or a computed one shows too.
+                        let text = selected
+                            .iter()
+                            .filter_map(|candidate| {
+                                let value = self
+                                    .table_cell_value(*element, *candidate)
+                                    .map(|value| value.display_text());
+                                match (self.symbol_name(*candidate), value) {
+                                    (Some(name), Some(value)) => Some(format!("{name} = {value}")),
+                                    (Some(name), None) => Some(name.to_owned()),
+                                    (None, value) => value,
+                                }
+                            })
                             .collect::<Vec<_>>()
                             .join(", ");
                         cells.push((!text.is_empty()).then(|| text.into_boxed_str()));
@@ -2676,6 +2715,7 @@ impl PublishedResolution {
                     element: *element,
                     source: entry.location,
                     cells: cells.into_boxed_slice(),
+                    attribute_literals,
                 })
             })
             .collect::<Vec<_>>();
@@ -2683,6 +2723,75 @@ impl PublishedResolution {
             columns: columns.into_boxed_slice(),
             rows: rows.into_boxed_slice(),
         }
+    }
+
+    /// The value of `feature` for the row element `row`: its evaluation in that
+    /// element's context where the element inherits the feature's expression, else the feature's
+    /// own evaluation. `None` where neither settles on a value.
+    fn table_cell_value(&self, row: SymbolId, feature: SymbolId) -> Option<crate::EvaluatedScalar> {
+        let contextual = self
+            .model
+            .contextual_evaluations_for_projection(row)
+            .iter()
+            .filter(|evaluation| {
+                [
+                    evaluation.element,
+                    evaluation.authored_element,
+                    evaluation.effective_element,
+                ]
+                .contains(&feature)
+            })
+            .find_map(|evaluation| match &evaluation.outcome {
+                crate::ContextualEvaluationOutcome::Resolved(
+                    crate::EvaluationState::Evaluated(value),
+                ) => Some(value.clone()),
+                _ => None,
+            });
+        contextual.or_else(|| match self.evaluate(feature).answer {
+            QueryAnswer::Resolved(evaluation) => match evaluation.state {
+                // Written or computed alike: the cell shows the value either way.
+                crate::EvaluationState::Literal(value)
+                | crate::EvaluationState::Evaluated(value) => Some(value),
+                _ => None,
+            },
+            _ => None,
+        })
+    }
+
+    fn table_attribute_literal(
+        &self,
+        row: SymbolId,
+        candidate: SymbolId,
+        entries: &BTreeMap<SymbolId, SymbolEntry>,
+    ) -> Option<DiagramTableAttributeLiteral> {
+        let entry = entries.get(&candidate)?;
+        if entry.kind != ElementKind::AttributeUsage || entry.owner != Some(row) {
+            return None;
+        }
+        let declaration = self.model.single_declaration::<()>(candidate).ok()?;
+        let authored = self.model.authored_value(declaration)?;
+        if authored.kind != crate::ValueKind::Bind || authored.is_default {
+            return None;
+        }
+        let value_expression = self.model.value_expression(declaration)?;
+        let source = self.model.source_location(value_expression)?;
+        let kind = self.model.storage.declaration(value_expression)?.kind;
+        let expression = self
+            .model
+            .published_expression(value_expression, candidate)?;
+        let root = expression.nodes.get(expression.root? as usize)?;
+        use crate::model::DeclarationKind::{KermlLiteralBoolean, KermlLiteralInteger};
+        use crate::{EvaluatedScalar, ExpressionNodeKind::Literal};
+        let value = match (kind, &root.kind) {
+            (KermlLiteralBoolean, Literal(EvaluatedScalar::Boolean(value))) => {
+                DiagramTableLiteralValue::Boolean(*value)
+            }
+            (KermlLiteralInteger, Literal(EvaluatedScalar::Integer(value))) if *value >= 0 => {
+                DiagramTableLiteralValue::Integer(*value)
+            }
+            _ => return None,
+        };
+        Some(DiagramTableAttributeLiteral { source, value })
     }
 
     /// The port families of an interconnection view's connector edges; see [`DiagramPortFamily`].

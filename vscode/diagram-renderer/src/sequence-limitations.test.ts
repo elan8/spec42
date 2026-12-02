@@ -52,7 +52,8 @@ describe("canonical sequence limitation presentation", () => {
   it("keeps accessible details available for nonempty and empty products, and clears stale details", async () => {
     document.body.innerHTML = `
       <select id="view-select"></select><span id="status"></span><span id="view-kind"></span>
-      <aside id="limitations" hidden></aside><main id="diagram"></main>`;
+      <aside id="limitations" hidden></aside><main id="diagram"></main>
+      <button id="edit-documentation" hidden></button><button id="edit-attribute" hidden></button><dialog id="table-edit-editor"><form id="table-edit-form"><strong id="table-edit-title"></strong><textarea id="table-edit-text"></textarea><div id="table-edit-error"></div><button id="table-edit-cancel" type="button"></button><button id="table-edit-save" type="submit"></button></form></dialog>`;
     const postMessage = vi.fn();
     vi.stubGlobal("acquireVsCodeApi", () => ({ postMessage }));
     await import("../../src/diagram/diagramWebview");

@@ -2,6 +2,357 @@ use std::path::{Path, PathBuf};
 
 use super::harness::TestSession;
 
+#[test]
+fn requirement_documentation_table_edit_changes_only_the_authored_body() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    std::fs::write(
+        stdlib.path().join("SysML_Systems_Library-2.0.0/LibraryRequirements.sysml"),
+        "standard library package LibraryRequirements { requirement def External { doc /* Library wording. */ } }",
+    ).expect("read-only requirement");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Requirements {\n",
+        "    requirement def 'Brake 🧪' { doc locale \"en\" /* Original wording. */ comment /* Keep. */ }\n",
+        "    requirement def Ambiguous { doc /* First */ doc /* Second */ }\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose 'Brake 🧪'; expose Ambiguous; expose LibraryRequirements::External;\n",
+        "        render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    std::fs::write(&path, text).expect("model source");
+    let uri = url::Url::from_file_path(&path).unwrap().to_string();
+    let root_uri = url::Url::from_directory_path(root.path()).unwrap();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.request("initialize", json!({
+        "processId": null, "rootUri": root_uri,
+        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
+    }));
+    session.notify("initialized", json!({}));
+    session.did_open(&uri, text, 7);
+    session.wait_for_publications(&[&uri]);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let view = &catalog["result"]["views"][0];
+    let digest = &catalog["result"]["modelDigest"];
+    let projection = session.request(
+        "spec42/diagram",
+        json!({
+            "modelUri": uri, "handle": view["handle"], "expectedModelDigest": digest
+        }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("diagram product"),
+    )
+    .unwrap();
+    let rows = product["elementTable"]["rows"]
+        .as_array()
+        .expect("table rows");
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let mut params = json!({
+        "projectUri": uri, "modelDigest": digest, "viewHandle": view["handle"],
+        "row": row("Brake 🧪"),
+    });
+    let method = "spec42/editRequirementDocumentation";
+    let ready = session.request(method, params.clone());
+    assert_eq!(ready["result"]["state"], "ready");
+    assert_eq!(ready["result"]["text"], "Original wording.");
+
+    params["replacement"] = json!("Revised wording.");
+    params["documentVersion"] = json!(7);
+    let (applied, edit) = session.request_with_workspace_edit(method, params.clone());
+    assert_eq!(applied["result"], json!({ "state": "applied" }));
+    let edit = edit.expect("workspace edit");
+    let target_uri = edit["documentChanges"][0]["textDocument"]["uri"]
+        .as_str()
+        .unwrap();
+    let target_path = url::Url::parse(target_uri).unwrap().to_file_path().unwrap();
+    assert_eq!(
+        target_path.canonicalize().unwrap(),
+        path.canonicalize().unwrap()
+    );
+    assert_eq!(ready["result"]["documentUri"], target_uri);
+
+    let mut stale_version = params.clone();
+    stale_version["documentVersion"] = json!(6);
+    let (stale, stale_edit) = session.request_with_workspace_edit(method, stale_version);
+    assert!(stale_edit.is_none());
+    assert_eq!(stale["error"]["code"], -32801);
+    let line = text.lines().nth(1).unwrap();
+    let start = line[..line.find("/* Original").unwrap() + 2]
+        .encode_utf16()
+        .count();
+    let end = start + " Original wording. ".len();
+    assert_eq!(
+        edit["documentChanges"],
+        json!([{
+            "textDocument": { "uri": target_uri, "version": 7 },
+            "edits": [{
+                "range": { "start": { "line": 1, "character": start }, "end": { "line": 1, "character": end } },
+                "newText": " Revised wording. "
+            }]
+        }])
+    );
+
+    let mut multiline = params.clone();
+    multiline["replacement"] = json!("First line.\nSecond line.");
+    let (applied, edit) = session.request_with_workspace_edit(method, multiline);
+    assert_eq!(applied["result"], json!({ "state": "applied" }));
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
+        "\n     * First line.\n     * Second line.\n     "
+    );
+
+    let mut ambiguous = params.clone();
+    ambiguous["row"] = json!(row("Ambiguous"));
+    let (refused, edit) = session.request_with_workspace_edit(method, ambiguous);
+    assert!(edit.is_none());
+    assert!(refused["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("more than one documentation block"));
+
+    let mut read_only = params.clone();
+    read_only["row"] = json!(row("External"));
+    let (refused, edit) = session.request_with_workspace_edit(method, read_only);
+    assert!(edit.is_none());
+    assert!(refused["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("read-only"));
+
+    let mut invalid = params.clone();
+    invalid["replacement"] = json!("Ends the comment */");
+    let (refused, edit) = session.request_with_workspace_edit(method, invalid);
+    assert!(edit.is_none());
+    assert!(refused["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("comment terminator"));
+
+    session.did_change_full(
+        &uri,
+        &text.replace("Original wording.", "Revised wording."),
+        8,
+    );
+    let (stale, edit) = session.request_with_workspace_edit(method, params.clone());
+    assert!(edit.is_none());
+    assert_eq!(stale["error"]["code"], -32801);
+
+    // An editor undo enters through normal document synchronization as another text revision.
+    session.did_change_full(&uri, text, 9);
+    params.as_object_mut().unwrap().remove("replacement");
+    let restored = session.request(method, params.clone());
+    assert_eq!(restored["result"]["state"], "ready");
+    assert_eq!(restored["result"]["text"], "Original wording.");
+
+    // A multi-line edit of a CRLF document writes CRLF line breaks, not mixed ones.
+    let crlf = text.replace('\n', "\r\n");
+    session.did_change_full(&uri, &crlf, 10);
+    session.wait_for_publications(&[&uri]);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let mut crlf_edit = params;
+    crlf_edit["modelDigest"] = catalog["result"]["modelDigest"].clone();
+    crlf_edit["viewHandle"] = catalog["result"]["views"][0]["handle"].clone();
+    crlf_edit["replacement"] = json!("First line.\nSecond line.");
+    crlf_edit["documentVersion"] = json!(10);
+    let (applied, edit) = session.request_with_workspace_edit(method, crlf_edit);
+    assert_eq!(
+        applied["result"],
+        json!({ "state": "applied" }),
+        "{applied}"
+    );
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
+        "\r\n     * First line.\r\n     * Second line.\r\n     "
+    );
+}
+
+#[test]
+fn requirement_table_attribute_edit_uses_one_authored_literal() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable { view columnView; } }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Requirements {\n",
+        "    requirement def 'Limit 🧪' { attribute threshold = 21; attribute enabled = true; }\n",
+        "    requirement def Calculated { attribute threshold = 1 + 2; }\n",
+        "    requirement def Derived :> 'Limit 🧪';\n",
+        "    rendering requirementTable :> Views::asElementTable {\n",
+        "        view threshold :> columnView { expose 'Limit 🧪'::threshold; expose Calculated::threshold; }\n",
+        "        view enabled :> columnView { expose 'Limit 🧪'::enabled; }\n",
+        "        view both :> columnView { expose 'Limit 🧪'::threshold; expose 'Limit 🧪'::enabled; }\n",
+        "    }\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose 'Limit 🧪'; expose Calculated; expose Derived; render requirementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    std::fs::write(&path, text).expect("model source");
+    let uri = url::Url::from_file_path(&path).unwrap().to_string();
+    let root_uri = url::Url::from_directory_path(root.path()).unwrap();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.request("initialize", json!({
+        "processId": null, "rootUri": root_uri,
+        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
+    }));
+    session.notify("initialized", json!({}));
+    session.did_open(&uri, text, 4);
+    session.wait_for_publications(&[&uri]);
+    let read_table = |session: &mut TestSession| {
+        let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+        let view = &catalog["result"]["views"][0];
+        let digest = &catalog["result"]["modelDigest"];
+        let projection = session.request(
+            "spec42/diagram",
+            json!({ "modelUri": uri, "handle": view["handle"], "expectedModelDigest": digest }),
+        );
+        let product: serde_json::Value = serde_json::from_str(
+            projection["result"]["productJson"]
+                .as_str()
+                .expect("diagram product"),
+        )
+        .unwrap();
+        (
+            view["handle"].clone(),
+            digest.clone(),
+            product["elementTable"].clone(),
+        )
+    };
+    let (handle, digest, table) = read_table(&mut session);
+    let rows = table["rows"].as_array().expect("table rows");
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let columns = table["columns"].as_array().expect("table columns");
+    let column = |name| {
+        columns
+            .iter()
+            .position(|column| column["name"] == name)
+            .unwrap()
+    };
+    let threshold = column("threshold");
+    let enabled = column("enabled");
+    let limit = row("Limit 🧪");
+    assert_eq!(rows[limit]["cells"][threshold], "threshold = 21");
+    assert_eq!(rows[limit]["cells"][enabled], "enabled = true");
+    // An inherited or computed value shows, though only an authored literal can be edited.
+    assert_eq!(rows[row("Derived")]["cells"][threshold], "threshold = 21");
+    assert_eq!(rows[row("Calculated")]["cells"][threshold], "threshold = 3");
+    assert_eq!(
+        rows[limit]["editableAttributeColumns"],
+        json!([threshold.min(enabled), threshold.max(enabled)])
+    );
+    assert_eq!(
+        rows[row("Derived")]["editableAttributeColumns"],
+        json!(null)
+    );
+    assert_eq!(
+        rows[row("Calculated")]["editableAttributeColumns"],
+        json!(null)
+    );
+
+    let method = "spec42/editTableAttribute";
+    let mut params = json!({
+        "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "row": limit,
+        "column": threshold,
+    });
+    let ready = session.request(method, params.clone());
+    assert_eq!(ready["result"]["text"], "21", "{ready}");
+    let mut boolean = params.clone();
+    boolean["column"] = json!(enabled);
+    assert_eq!(
+        session.request(method, boolean.clone())["result"]["text"],
+        "true"
+    );
+    boolean["replacement"] = json!("false");
+    boolean["documentVersion"] = json!(4);
+    let (applied, edit) = session.request_with_workspace_edit(method, boolean);
+    assert_eq!(applied["result"]["state"], "applied");
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
+        "false"
+    );
+
+    for (row_index, column_index) in [
+        (limit, 1),
+        (limit, column("both")),
+        (row("Derived"), threshold),
+        (row("Calculated"), threshold),
+    ] {
+        let mut read_only = params.clone();
+        read_only["row"] = json!(row_index);
+        read_only["column"] = json!(column_index);
+        let (response, edit) = session.request_with_workspace_edit(method, read_only);
+        assert!(edit.is_none());
+        assert!(response.get("error").is_some());
+    }
+
+    params["documentVersion"] = json!(4);
+    for value in [
+        "true",
+        "3 + 2",
+        "-1",
+        "9223372036854775808",
+        "23; attribute a",
+    ] {
+        params["replacement"] = json!(value);
+        let (response, edit) = session.request_with_workspace_edit(method, params.clone());
+        assert!(edit.is_none());
+        assert!(response["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("nonnegative integer"));
+    }
+    params["replacement"] = json!("21");
+    let (response, edit) = session.request_with_workspace_edit(method, params.clone());
+    assert_eq!(response["result"]["state"], "applied");
+    assert!(edit.is_none());
+
+    params["replacement"] = json!("24");
+    let (response, edit) = session.request_with_workspace_edit(method, params.clone());
+    assert_eq!(response["result"]["state"], "applied");
+    let line = text.lines().nth(1).unwrap();
+    let start = line[..line.find("21").unwrap()].encode_utf16().count();
+    assert_eq!(
+        edit.unwrap()["documentChanges"],
+        json!([{
+            "textDocument": { "uri": ready["result"]["documentUri"], "version": 4 },
+            "edits": [{
+                "range": { "start": { "line": 1, "character": start }, "end": { "line": 1, "character": start + 2 } },
+                "newText": "24"
+            }]
+        }])
+    );
+    let updated = text.replace("threshold = 21", "threshold = 24");
+    session.did_change_full(&uri, &updated, 5);
+    session.wait_for_publications(&[&uri]);
+    let (_, new_digest, table) = read_table(&mut session);
+    assert_ne!(new_digest, digest);
+    assert_eq!(table["rows"][limit]["cells"][threshold], "threshold = 24");
+    let (response, edit) = session.request_with_workspace_edit(method, params);
+    assert_eq!(response["error"]["code"], -32801);
+    assert!(edit.is_none());
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

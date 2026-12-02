@@ -37,6 +37,56 @@ pub enum EvaluatedScalar {
     },
 }
 
+impl EvaluatedScalar {
+    /// The value as a person reads it, wherever Spec42 shows one: a Real rounded to 12
+    /// significant digits, so binary floating-point residue (`0.1 + 0.2`) reads as the decimal it
+    /// stands for, with `.0` kept on a whole number so it is not taken for an Integer; a String as
+    /// a SysML string literal; a quantity with its authored unit.
+    pub fn display_text(&self) -> String {
+        match self {
+            Self::Boolean(value) => value.to_string(),
+            Self::Integer(value) => value.to_string(),
+            Self::Real(value) => real_display_text(*value),
+            Self::String(value) => string_display_text(value),
+            Self::Quantity { magnitude, unit } => {
+                format!("{} [{unit}]", magnitude.display_text())
+            }
+        }
+    }
+}
+
+fn real_display_text(value: f64) -> String {
+    if !value.is_finite() {
+        return value.to_string();
+    }
+    let rounded = format!("{value:.11e}").parse::<f64>().unwrap_or(value);
+    let text = rounded.to_string();
+    if text.contains(['.', 'e']) {
+        text
+    } else {
+        format!("{text}.0")
+    }
+}
+
+fn string_display_text(value: &str) -> String {
+    let mut text = String::with_capacity(value.len() + 2);
+    text.push('"');
+    for character in value.chars() {
+        match character {
+            '"' => text.push_str("\\\""),
+            '\\' => text.push_str("\\\\"),
+            '\n' => text.push_str("\\n"),
+            '\t' => text.push_str("\\t"),
+            '\r' => text.push_str("\\r"),
+            '\u{8}' => text.push_str("\\b"),
+            '\u{c}' => text.push_str("\\f"),
+            other => text.push(other),
+        }
+    }
+    text.push('"');
+    text
+}
+
 /// What evaluation produced for one element.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EvaluationState {
@@ -280,4 +330,30 @@ pub enum EvaluationPolicy {
     /// Publish resolution only; every element with an expression reports
     /// [`EvaluationState::NotRun`].
     Skip,
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::EvaluatedScalar;
+
+    #[test]
+    fn a_value_reads_as_a_person_writes_it() {
+        assert_eq!(EvaluatedScalar::Real(0.1 + 0.2).display_text(), "0.3");
+        assert_eq!(EvaluatedScalar::Real(5.0).display_text(), "5.0");
+        assert_eq!(EvaluatedScalar::Real(-1.25).display_text(), "-1.25");
+        assert_eq!(EvaluatedScalar::Integer(-4).display_text(), "-4");
+        assert_eq!(EvaluatedScalar::Boolean(true).display_text(), "true");
+        assert_eq!(
+            EvaluatedScalar::String("a\t\"b\"".into()).display_text(),
+            "\"a\\t\\\"b\\\"\""
+        );
+        assert_eq!(
+            EvaluatedScalar::Quantity {
+                magnitude: Box::new(EvaluatedScalar::Real(2.0)),
+                unit: "kg".into(),
+            }
+            .display_text(),
+            "2.0 [kg]"
+        );
+    }
 }

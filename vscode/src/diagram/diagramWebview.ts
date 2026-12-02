@@ -333,6 +333,9 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   const prepareStarted = performance.now();
   populateSelect(message.views, message.selectedHandle);
   setStatus(message.header, message.error);
+  closeTableEditorFor(message.selectedHandle);
+  must<HTMLButtonElement>("edit-documentation").hidden = true;
+  must<HTMLButtonElement>("edit-attribute").hidden = true;
 
   if (message.placeholder) {
     showLimitations();
@@ -355,6 +358,11 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   }
 
   showLimitations(product, message.selectedHandle);
+  const documentationColumn = product.elementTable?.columns.findIndex(column => column.kind === "documentation") ?? -1;
+  must<HTMLButtonElement>("edit-documentation").hidden = documentationColumn < 0 ||
+    !product.elementTable?.rows.some(row => row.cells[documentationColumn] !== null);
+  must<HTMLButtonElement>("edit-attribute").hidden =
+    !product.elementTable?.rows.some(row => row.editableAttributeColumns?.length);
   const rendering = product.rendering?.status;
   if (rendering && rendering !== "supported") {
     if (!isCurrentRender(generation, signal)) return;
@@ -498,7 +506,45 @@ async function exportImage(format: "svg" | "png", transparent: boolean): Promise
 
 viewSelect.addEventListener("change", () => {
   updateSelectedViewInfo();
+  closeTableEditorFor(viewSelect.value);
   vscode.postMessage({ type: "switchView", handle: viewSelect.value });
+});
+
+const tableEditor = must<HTMLDialogElement>("table-edit-editor");
+const tableEditText = must<HTMLTextAreaElement>("table-edit-text");
+const tableEditError = must<HTMLElement>("table-edit-error");
+const tableEditSave = must<HTMLButtonElement>("table-edit-save");
+const tableEditCancel = must<HTMLButtonElement>("table-edit-cancel");
+let tableEditId: number | undefined;
+/** The view the open table editor edits; switching to another view closes it. */
+let tableEditView: string | undefined;
+
+function closeTableEditorFor(view: string): void {
+  if (tableEditor.open && tableEditView !== undefined && tableEditView !== view) tableEditor.close();
+}
+
+must<HTMLButtonElement>("edit-documentation").addEventListener("click", () => {
+  vscode.postMessage({ type: "editDocumentation" });
+});
+must<HTMLButtonElement>("edit-attribute").addEventListener("click", () => {
+  vscode.postMessage({ type: "editAttribute" });
+});
+must<HTMLFormElement>("table-edit-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (tableEditId === undefined || tableEditSave.disabled) return;
+  tableEditError.textContent = "";
+  tableEditSave.disabled = tableEditCancel.disabled = true;
+  vscode.postMessage({ type: "saveTableEdit", id: tableEditId, text: tableEditText.value });
+});
+tableEditCancel.addEventListener("click", () => tableEditor.close());
+tableEditor.addEventListener("cancel", (event) => {
+  if (tableEditSave.disabled) event.preventDefault();
+});
+tableEditor.addEventListener("close", () => {
+  if (tableEditId !== undefined) {
+    vscode.postMessage({ type: "cancelTableEdit", id: tableEditId });
+    tableEditId = undefined;
+  }
 });
 
 window.addEventListener("message", (event: MessageEvent) => {
@@ -521,6 +567,27 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
+  } else if (message.type === "tableEditor") {
+    const edit = message as { id: number; name: string; text: string; attribute: boolean };
+    tableEditId = edit.id;
+    tableEditView = viewSelect.value;
+    must<HTMLElement>("table-edit-title").textContent = edit.name;
+    tableEditText.value = edit.text;
+    tableEditText.rows = edit.attribute ? 1 : 8;
+    tableEditText.setAttribute("aria-label", edit.attribute ? "Attribute value" : "Requirement documentation");
+    tableEditError.textContent = "";
+    tableEditSave.disabled = tableEditCancel.disabled = false;
+    if (!tableEditor.open) tableEditor.showModal();
+    tableEditText.focus();
+  } else if (message.type === "tableEditResult") {
+    const result = message as { id: number; error?: string };
+    if (result.id !== tableEditId) return;
+    tableEditSave.disabled = tableEditCancel.disabled = false;
+    if (result.error) {
+      tableEditError.textContent = result.error;
+    } else {
+      tableEditor.close();
+    }
   } else if (message.type === "drawResponse" || message.type === "drawError") {
     onDrawResponse(message as DrawResponseMessage | DrawErrorMessage);
   }

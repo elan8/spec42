@@ -414,7 +414,10 @@ function isElementTable(value: unknown, rendering: unknown, referenceCount: numb
     return column.kind === "view" && indexIn(column.reference, referenceCount) && typeof column.name === "string";
   }) && rows.every(row => row && indexIn(row.reference, referenceCount) &&
     indexIn(row.source, sourceCount) && Array.isArray(row.cells) && row.cells.length === columns.length &&
-    row.cells.every((cell: unknown) => cell === null || typeof cell === "string"));
+    row.cells.every((cell: unknown) => cell === null || typeof cell === "string") &&
+    (row.editableAttributeColumns === undefined ||
+      (Array.isArray(row.editableAttributeColumns) && row.editableAttributeColumns.every((column: unknown) =>
+        indexIn(column, columns.length) && columns[column].kind === "view" && row.cells[column] !== null))));
 }
 
 export function parseDiagramProduct(text: string): DiagramProduct {

@@ -16,6 +16,7 @@ pub mod references;
 pub mod rename;
 mod source_display;
 pub mod symbol;
+pub mod table_editing;
 pub mod text;
 pub mod uri;
 pub mod workspace;

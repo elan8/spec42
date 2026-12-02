@@ -70,6 +70,7 @@ pub use sysml_resolution::{
     ViewExposedElements, ViewExposureObstacle, Visibility, VisibilityProvenance, VisibleMemberRef,
     VisibleMembers,
 };
+pub use sysml_resolution::{DiagramTableAttributeLiteral, DiagramTableLiteralValue};
 
 pub use sysml_resolution::source::RootDigest;
 /// Provenance of an admitted source; the one enum the source authority defines.

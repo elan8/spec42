@@ -124,6 +124,17 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
+## Editing requirements in an element table
+
+In an element table with a Documentation column, use **Edit documentation** to revise an
+existing documentation block on a workspace requirement. The edit applies in VS Code as a
+normal text change, so the file can be reviewed and saved from the editor. If the requirement
+has multiple documentation blocks, choose the intended block directly in the source.
+
+Use **Edit attribute value** when a custom column selects a single attribute owned by that
+requirement and its value is written as `= true`, `= false`, or `=` followed by a nonnegative
+integer. The edit replaces the literal in the source and the table refreshes after analysis.
+
 ## Requirement traceability matrices
 
 Add the repository's `libraries/diagram-renderings` directory as a custom library path.
