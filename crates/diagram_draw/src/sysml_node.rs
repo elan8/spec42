@@ -1074,6 +1074,8 @@ const NOTATION_KEYWORDS: &[(&str, &str)] = &[
     ("MetadataDefinition", "metadata def"),
     ("MetadataUsage", "metadata"),
     ("ReferenceUsage", "ref"),
+    ("Package", "package"),
+    ("LibraryPackage", "library package"),
 ];
 
 pub fn format_stereotype(kind: &str) -> String {
@@ -1092,6 +1094,37 @@ pub fn format_stereotype(kind: &str) -> String {
     } else {
         format!("«{text}»")
     }
+}
+
+/// Height of the folder tab drawn above a package's body (SysML 8.2.3.5).
+pub const PACKAGE_TAB_HEIGHT: f64 = 12.0;
+
+/// The folder tab of a package: a small box above the left of its body, sharing its stroke.
+fn package_tab(
+    width: f64,
+    stroke_width: f64,
+    theme: &Theme,
+    options: &RenderNodeOptions<'_>,
+) -> Element {
+    let tab_width = (width * 0.35).clamp(36.0, 96.0);
+    Element::new("rect")
+        .attr("class", "sysml-package-tab")
+        .attr_f("x", 0.0)
+        .attr_f("y", -PACKAGE_TAB_HEIGHT)
+        .attr_f("width", tab_width)
+        .attr_f("height", PACKAGE_TAB_HEIGHT)
+        // Unfilled: layout and routing size the body only, so an edge that reaches the package's
+        // top under the tab must stay visible, arrowhead included.
+        .style("fill", "none")
+        .style(
+            "stroke",
+            if options.selected {
+                theme.highlight
+            } else {
+                options.stroke_color
+            },
+        )
+        .style("stroke-width", format!("{}px", n(stroke_width)))
 }
 
 pub struct RenderNodeOptions<'a> {
@@ -1154,6 +1187,15 @@ pub fn render_node(compartments: &Compartments, options: RenderNodeOptions<'_>) 
             format!("translate({},{})", n(options.x), n(options.y)),
         )
         .attr("data-element-name", options.data_element_name);
+
+    if options.chrome.package_tab {
+        node = node.child(package_tab(
+            options.width,
+            body.stroke_width_px,
+            theme,
+            &options,
+        ));
+    }
 
     node = node.child(
         Element::new("rect")

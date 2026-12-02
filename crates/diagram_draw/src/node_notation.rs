@@ -25,6 +25,8 @@ pub struct NodeChrome {
     /// CSS class suffix for the node's inner drawn `<g>` (`renderSysMLNode`'s own group), e.g.
     /// `" definition-node"`.
     pub node_class_suffix: &'static str,
+    /// SysML 8.2.3.5: a package is drawn as a folder, with a tab above its body.
+    pub package_tab: bool,
 }
 
 pub struct NodeBodyChromeStyle {
@@ -60,9 +62,29 @@ pub fn notation_role_from_attributes(attributes: &BTreeMap<String, Value>) -> No
 pub struct ChromeOptions {
     pub is_container: Option<bool>,
     pub is_package_container: bool,
+    /// The node is a package or library package, drawn with the folder notation.
+    pub is_package: bool,
+}
+
+/// Whether a node's metaclass is a package (`Package` or `LibraryPackage`).
+pub fn is_package_metaclass(kind: &str) -> bool {
+    matches!(kind, "Package" | "LibraryPackage")
 }
 
 pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrome {
+    // A package is a solid folder with square corners, open or closed (SysML 8.2.3.5). Other
+    // namespaces (an alias, an import) keep the container chrome below.
+    if role == NotationRole::Namespace && opts.is_package {
+        return NodeChrome {
+            is_definition: false,
+            is_container: opts.is_container.unwrap_or(false),
+            corner_radius: 0.0,
+            stroke_dasharray: None,
+            structure_class: "viz-node--package",
+            node_class_suffix: " package-node",
+            package_tab: true,
+        };
+    }
     let is_container = opts.is_container.unwrap_or(role == NotationRole::Namespace);
 
     if is_container {
@@ -81,6 +103,7 @@ pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrom
             },
             structure_class: "viz-node--container",
             node_class_suffix: "",
+            package_tab: false,
         };
     }
 
@@ -92,6 +115,7 @@ pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrom
             stroke_dasharray: Some("2,4"),
             structure_class: "viz-node--reference",
             node_class_suffix: " reference-node",
+            package_tab: false,
         },
         NotationRole::Definition => NodeChrome {
             is_definition: true,
@@ -100,6 +124,7 @@ pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrom
             stroke_dasharray: None,
             structure_class: "viz-node--definition",
             node_class_suffix: " definition-node",
+            package_tab: false,
         },
         NotationRole::Unsupported => NodeChrome {
             is_definition: false,
@@ -108,6 +133,7 @@ pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrom
             stroke_dasharray: Some("3,3"),
             structure_class: "viz-node--unsupported",
             node_class_suffix: " unsupported-node",
+            package_tab: false,
         },
         _ => NodeChrome {
             is_definition: false,
@@ -116,6 +142,7 @@ pub fn resolve_node_chrome(role: NotationRole, opts: ChromeOptions) -> NodeChrom
             stroke_dasharray: None,
             structure_class: "viz-node--usage",
             node_class_suffix: " usage-node",
+            package_tab: false,
         },
     }
 }
@@ -210,4 +237,43 @@ pub fn node_inner_span(width: f64, stroke_width_px: f64) -> (f64, f64) {
 
 fn n(value: f64) -> String {
     crate::svg::format_number(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_package_is_a_solid_square_folder_open_or_closed() {
+        for is_container in [false, true] {
+            let chrome = resolve_node_chrome(
+                NotationRole::Namespace,
+                ChromeOptions {
+                    is_container: Some(is_container),
+                    is_package: true,
+                    ..ChromeOptions::default()
+                },
+            );
+            assert!(chrome.package_tab);
+            assert_eq!(chrome.is_container, is_container);
+            assert_eq!(chrome.corner_radius, 0.0);
+            assert_eq!(chrome.stroke_dasharray, None);
+        }
+    }
+
+    #[test]
+    fn another_namespace_keeps_the_container_chrome_without_a_tab() {
+        let chrome = resolve_node_chrome(NotationRole::Namespace, ChromeOptions::default());
+        assert!(!chrome.package_tab);
+        assert!(chrome.is_container);
+        assert_eq!(chrome.stroke_dasharray, Some("4,4"));
+    }
+
+    #[test]
+    fn package_metaclasses_are_package_and_library_package() {
+        assert!(is_package_metaclass("Package"));
+        assert!(is_package_metaclass("LibraryPackage"));
+        assert!(!is_package_metaclass("Alias"));
+        assert!(!is_package_metaclass("Import"));
+    }
 }

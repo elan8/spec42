@@ -154,6 +154,7 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
             ChromeOptions {
                 is_container: Some(is_layout_container),
                 is_package_container,
+                is_package: false,
             },
         );
         let outer_class = format!("general-node viz-node {}", outer_chrome.structure_class);
@@ -168,7 +169,13 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
         } else {
             notation_role_from_attributes(&node.attributes)
         };
-        let chrome = resolve_node_chrome(role, ChromeOptions::default());
+        let chrome = resolve_node_chrome(
+            role,
+            ChromeOptions {
+                is_package: crate::node_notation::is_package_metaclass(&node.kind),
+                ..ChromeOptions::default()
+            },
+        );
         let state = node_chrome_state_from_attributes(&node.attributes);
         let width = if node.width > 0.0 { node.width } else { 200.0 };
         let height = if node.height > 0.0 { node.height } else { 70.0 };
@@ -224,7 +231,9 @@ pub fn draw_general_containers(nodes: &[LaidOutNode], theme: &Theme) -> Element 
             continue;
         }
         let role = notation_role_from_attributes(&node.attributes);
-        let definition = role == crate::node_notation::NotationRole::Definition;
+        // A definition and a package (SysML 8.2.3.5) have square corners.
+        let definition = role == crate::node_notation::NotationRole::Definition
+            || crate::node_notation::is_package_metaclass(&node.kind);
         let mut body = Element::new("rect")
             .attr("x", n(node.x))
             .attr("y", n(node.y))
@@ -305,6 +314,7 @@ pub fn draw_ibd_nodes(
             ChromeOptions {
                 is_container: Some(is_layout_container),
                 is_package_container,
+                is_package: false,
             },
         );
         let base_class = format!("ibd-part viz-node {}", outer_chrome.structure_class);

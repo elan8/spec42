@@ -2644,7 +2644,6 @@ fn diagram_notation_role(kind: ElementKind) -> DiagramNotationRole {
         // Named for the generator vocabulary without a notation of their own: they keep the role
         // the metamodel gives them.
         Metaclass::Namespace
-        | Metaclass::LibraryPackage
         | Metaclass::AcceptActionUsage
         | Metaclass::SendActionUsage
         | Metaclass::ExhibitStateUsage
@@ -2706,7 +2705,10 @@ fn diagram_notation_role(kind: ElementKind) -> DiagramNotationRole {
         | Metaclass::ViewpointDefinition
         | Metaclass::ConjugatedPortDefinition => DiagramNotationRole::Definition,
         Metaclass::ReferenceUsage => DiagramNotationRole::ReferenceUsage,
-        Metaclass::Package | Metaclass::Alias | Metaclass::Import => DiagramNotationRole::Namespace,
+        // A library package is a package (SysML 8.3.2.4) and shares its notation.
+        Metaclass::Package | Metaclass::LibraryPackage | Metaclass::Alias | Metaclass::Import => {
+            DiagramNotationRole::Namespace
+        }
         Metaclass::Comment
         | Metaclass::Documentation
         | Metaclass::MetadataUsage
