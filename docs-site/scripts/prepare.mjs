@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { generatedGuideNotice } from '../../scripts/lib/docs-generated-notice.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // `docs-site/` holds the tooling; `docs-site/site/` is the VitePress root the plugin serves.
@@ -40,15 +41,14 @@ export function releases(tags) {
   });
 }
 
-// Generated guides begin with an HTML comment marking them as generated. Raw HTML stays disabled,
-// so the comment would otherwise print as visible text. Comments inside code fences are examples
-// and stay.
-export function withoutHtmlComments(markdown) {
-  let fenced = false;
-  return markdown.split('\n').filter(line => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    return fenced || !/^\s*<!--.*-->\s*$/.test(line);
-  }).join('\n');
+// Strip the generator's notice at the start of the file. The Markdown renderer has raw HTML disabled.
+export function withoutGeneratedNotice(markdown) {
+  const end = markdown.indexOf('\n');
+  if (end === -1) return markdown === generatedGuideNotice ? '' : markdown;
+  const firstLine = markdown.slice(0, end);
+  return firstLine === generatedGuideNotice || firstLine === generatedGuideNotice + '\r'
+    ? markdown.slice(end + 1)
+    : markdown;
 }
 
 /**
@@ -143,7 +143,7 @@ export function prepare({ repo = defaultRepo, tags, siteRoot = siteDir, manifest
       // under an old release label; the sidebar for that version leaves it out.
       if (absent) missing[edition].push(route);
       const markdown = absent ? stub(title) : source ? read(source) : fs.readFileSync(path.join(toolDir, 'overview.md'), 'utf8');
-      const body = escapeInterpolation(rewriteLinks(withoutHtmlComments(markdown), { route, source: absent ? null : source, ref, exists }));
+      const body = escapeInterpolation(rewriteLinks(withoutGeneratedNotice(markdown), { route, source: absent ? null : source, ref, exists }));
       const front = ['---', `title: ${JSON.stringify(title)}`, ...(source && !absent ? [`source: ${source}`, `ref: ${ref}`] : []), '---'];
       fs.writeFileSync(path.join(folder, `${route}.md`), `${front.join('\n')}\n\n${body}\n`);
     }
