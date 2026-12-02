@@ -23,6 +23,9 @@ const implemented = new Set([
   "package-with-name-inside", "general-view", "interconnection-view",
 ]);
 const partialPrefixes = ["sequence", "sq-", "control", "succession", "initial", "final", "compartment"];
+// Productions with some, not all, alternatives implemented. A package node is drawn with its name
+// inside; the name-in-tab and imported-package alternatives are not.
+const partialProductions = new Set(["package-node"]);
 
 const clauses = [];
 for (const match of html.matchAll(/<h4><a id="([^"]+)"><\/a>\/\/ Clause ([^<]+)<\/h4>/g)) {
@@ -38,7 +41,8 @@ for (const match of html.matchAll(/<a id="([^"]+)"><\/a>\s*<pre>([\s\S]*?)<\/pre
   const clause = clauseAt(match.index ?? 0);
   const status = implemented.has(id)
     ? "supported"
-    : partialPrefixes.some((prefix) => id.startsWith(prefix) || id.includes(`-${prefix}`))
+    : partialProductions.has(id)
+      || partialPrefixes.some((prefix) => id.startsWith(prefix) || id.includes(`-${prefix}`))
       ? "partial"
       : "unsupported";
   occurrences.push({

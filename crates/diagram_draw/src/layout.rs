@@ -150,8 +150,10 @@ fn build_elk_layout_options(
         ("elk.json.edgeCoords", "ROOT"),
     ];
     let per_kind: &[(&str, &str)] = match kind {
+        // Left to right, like an Interconnection View: a specialization tree reads from the specific
+        // to the general, and a use case diagram stands its actors beside the use cases.
         ElkViewKind::General => &[
-            ("elk.direction", "DOWN"),
+            ("elk.direction", "RIGHT"),
             ("elk.spacing.nodeNode", "40"),
             ("elk.layered.spacing.nodeNodeBetweenLayers", "64"),
             ("elk.spacing.edgeNode", "20"),
@@ -227,10 +229,18 @@ fn general_node_box(node: &Value) -> (f64, f64, crate::sysml_node::Compartments)
     let label = as_string(field(node, "label"), "");
     let kind = as_string(field(node, "kind"), "");
     let attributes = node_attributes(node);
-    let compartments = collect_compartments(&label, &kind, &attributes);
+    let compartments = crate::nodes::general_compartments(
+        collect_compartments(&label, &kind, &attributes),
+        &attributes,
+    );
     let state = node_chrome_state_from_attributes(&attributes);
     let width = compute_node_width(&compartments, &state);
     let height = compute_node_height(&compartments, width, &state);
+    let height = if crate::nodes::is_case_actor(&attributes) {
+        height.max(84.0)
+    } else {
+        height
+    };
     (width, height, compartments)
 }
 
@@ -292,7 +302,9 @@ fn general_diagram_elements(prepared: &Value) -> (Vec<Value>, Vec<Value>) {
         .iter()
         .filter(|node| {
             let kind = as_string(field(node, "kind"), "");
-            is_overview_visual_element_type(&kind)
+            // A package is a namespace node with the standard package notation (SysML
+            // 8.2.3.5); its members nest inside it through the projection's containment edges.
+            (is_overview_visual_element_type(&kind) || is_package_node(node))
                 && !is_connector_usage_element_type(&kind)
                 && !represented_relationship_nodes.contains(&as_string(field(node, "id"), ""))
         })
@@ -311,6 +323,10 @@ fn general_diagram_elements(prepared: &Value) -> (Vec<Value>, Vec<Value>) {
         .cloned()
         .collect();
     (diagram_nodes, diagram_edges)
+}
+
+fn is_package_node(node: &Value) -> bool {
+    crate::node_notation::is_package_metaclass(&as_string(field(node, "kind"), ""))
 }
 
 fn first_nonempty<'a>(values: impl IntoIterator<Item = &'a Value>) -> &'a Value {
@@ -354,60 +370,15 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     if diagram_nodes.is_empty() {
         return None;
     }
-    let package_groups = as_array(field(field(prepared, "meta"), "packageContainerGroups"));
-    let use_hierarchy = package_groups.len() >= 2;
-    let mut flat_children_were_chunked = false;
-    let children = if use_hierarchy {
-        let mut member_to_package = HashMap::new();
-        for group in package_groups {
-            for member_id in as_array(field(group, "memberIds")) {
-                member_to_package
-                    .insert(as_string(member_id, ""), as_string(field(group, "id"), ""));
-            }
-        }
-        let mut by_package: HashMap<String, Vec<Value>> = HashMap::new();
-        let mut orphans = Vec::new();
-        for node in &diagram_nodes {
-            let elk_node = general_leaf_elk_node(node);
-            if let Some(package_id) = member_to_package.get(&as_string(field(node, "id"), "")) {
-                by_package
-                    .entry(package_id.clone())
-                    .or_default()
-                    .push(elk_node);
-            } else {
-                orphans.push(elk_node);
-            }
-        }
-        let mut containers = Vec::new();
-        for group in package_groups {
-            let id = as_string(field(group, "id"), "");
-            let members = by_package.remove(&id).unwrap_or_default();
-            if members.is_empty() {
-                continue;
-            }
-            containers.push(json!({
-                "id": id,
-                "layoutOptions": {
-                    "elk.direction": "DOWN",
-                    "elk.padding": "[top=36,left=20,bottom=20,right=20]",
-                },
-                "children": chunk_general_elk_children(&id, members),
-            }));
-        }
-        containers.extend(orphans);
-        containers
+    let flat_children: Vec<Value> = diagram_nodes.iter().map(general_leaf_elk_node).collect();
+    // Synthetic chunks impose arbitrary compound boundaries on connected nodes,
+    // preventing the layered algorithm from arranging their real hierarchy.
+    let children = if diagram_edges.is_empty() {
+        chunk_general_elk_children("root", flat_children.clone())
     } else {
-        let flat_children: Vec<Value> = diagram_nodes.iter().map(general_leaf_elk_node).collect();
-        // Synthetic chunks impose arbitrary compound boundaries on connected nodes,
-        // preventing the layered algorithm from arranging their real hierarchy.
-        let children = if diagram_edges.is_empty() {
-            chunk_general_elk_children("root", flat_children.clone())
-        } else {
-            flat_children.clone()
-        };
-        flat_children_were_chunked = children.len() != flat_children.len();
-        children
+        flat_children.clone()
     };
+    let flat_children_were_chunked = children.len() != flat_children.len();
     let edges: Vec<Value> = diagram_edges
         .iter()
         .map(|edge| {
@@ -432,20 +403,22 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
             elk_edge
         })
         .collect();
-    let hierarchy_handling = if use_hierarchy || flat_children_were_chunked {
+    let hierarchy_handling = if flat_children_were_chunked {
         Some("INCLUDE_CHILDREN")
     } else {
         None
     };
+    let layout_options = build_elk_layout_options(
+        ElkViewKind::General,
+        &[("elk.hierarchyHandling", hierarchy_handling)],
+    );
     let mut graph = json!({
-            "id": "root",
-            "layoutOptions": build_elk_layout_options(
-                ElkViewKind::General,
-                &[("elk.hierarchyHandling", hierarchy_handling)],
-            ),
-            "children": children,
-            "edges": edges,
+        "id": "root",
+        "layoutOptions": layout_options,
+        "children": children,
+        "edges": edges,
     });
+    // A tree drawing hangs its decomposition down from the root.
     if field(field(prepared, "meta"), "treeDiagram") == &Value::Bool(true) {
         graph["layoutOptions"]["elk.direction"] = json!("DOWN");
     }

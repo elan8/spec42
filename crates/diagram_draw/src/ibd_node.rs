@@ -87,6 +87,7 @@ pub fn render_ibd_node(
         ChromeOptions {
             is_container: Some(is_container),
             is_package_container,
+            is_package: false,
         },
     );
     let body = node_body_chrome_style(

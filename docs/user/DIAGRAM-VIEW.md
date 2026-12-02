@@ -1,6 +1,7 @@
 # Diagram views
 
-The **Views** panel renders views authored in your model as SVG. It lives in the
+The **Views** panel renders the views of your model as SVG: the views it authors, and a
+default view of every file. It lives in the
 **secondary side bar** (right side of VS Code), in the **Spec42** container next to the
 [Feature Inspector](FEATURE-INSPECTOR.md).
 
@@ -23,8 +24,42 @@ elements to include.
 
 The toolbar dropdown lists every authored view in the model, grouped by their owning namespace, with namespace groups and view names sorted alphabetically.
 The selected view kind appears separately; duplicate names include a kind suffix.
-Pick one and the view regenerates in place. If the model authors no views, the panel shows an
-empty state with a hint.
+Pick one and the view regenerates in place.
+
+### Default views
+
+Every file also has a **default view**, listed under **Default views** after the authored
+views as `General View · <file>`. It is a General View of the file's named top-level
+elements, such as its packages and top-level definitions, drawn closed so you can open them
+one at a time. It shows exactly what this authored view would:
+
+```sysml
+view overview : StandardViewDefinitions::GeneralView {
+    expose Vehicle;
+    expose Trailer;
+}
+```
+
+A file that authors no view opens on its default view, so a model can be drawn before you
+write a view. A file with authored views opens on one of them.
+
+To keep and refine a default view, select it and choose **Add View to Model**. Spec42 appends
+the equivalent `view` declaration to the end of the file, named `overview` (or `overview2`,
+and so on, if that name is taken). It is then an authored view like any other: the text stays
+the only place a view is defined.
+
+The panel shows an empty state only when the model declares no view and has no named
+top-level element to draw.
+
+### Views that cannot be drawn
+
+A view is drawn as the standard view definition that types it, directly or through
+specialization. A view typed only by a view definition of your own that specializes none of
+them, such as `view def TreeView;`, has no view kind to draw it. The dropdown lists it, disabled,
+under **Views that cannot be drawn**; its tooltip names the definition that types it. Type it by
+a standard view definition, or make your definition specialize one
+(`view def PartsTreeView :> GeneralView;`), to draw it. `spec42 diagram` lists such views as
+`not-drawable` with the same reason.
 
 ## Staying in sync
 
@@ -38,6 +73,7 @@ restart, or a stalled webview all recover with no user action.
 
 | Button | Action |
 | --- | --- |
+| **Add View to Model** | Shown for a default view: append its `view` declaration to the file. |
 | **Go to definition** | Open the selected view declaration in the editor. |
 | **Home** | Fit and center the whole diagram. |
 | **JSON** | Copy the diagram product to the clipboard. |
@@ -68,7 +104,7 @@ standard SysML view kinds:
 
 | View kind | Shows |
 | --- | --- |
-| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Anonymous required constraints display their authored expression. |
+| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Packages and library packages are drawn as folders containing their owned members; a closed package lists its members. Anonymous required constraints display their authored expression. |
 | **Interconnection View** | Nested parts, their ports on the node boundary, and connections as edges. Port tooltips show declared multiplicities. |
 | **Action Flow View** | Actions and control nodes joined by ordered flows. Action inputs and outputs appear as small squares on the action boundary: inputs on the left, outputs on the right. |
 | **State Transition View** | States and control nodes, with transitions labelled by their trigger, guard and effect. |
@@ -76,6 +112,12 @@ standard SysML view kinds:
 | **Browser View** | The ownership tree of the exposed scope, collapsible. |
 | **Grid View** | Rows, columns and cells built from exposed elements and their relationships. |
 | **Geometry View** | Partial: only 2D shapes with authored coordinates. Other exposed elements are reported as incomplete. |
+
+### Use cases in a General View
+
+Spec42 uses the shorthand notation in SysML v2 Table 23 and §8.2.3.25. Definitions use square-cornered boxes and usages use rounded boxes. An actor appears as a stick figure and a subject appears in a separate box labelled `subject`. Plain lines join the parameters to the case. A solid line with an open arrowhead labelled `«include»` points from the including case to the included case. A case can appear on its own when the view shows neither a subject nor actors.
+
+The view's exposes and filters determine which nodes appear. A parameter line or include arrow appears only when the view shows both ends. The [ticket-machine model](https://github.com/elan8/spec42/blob/main/tests/fixtures/use_case_general_view.sysml) contains two General Views you can compare. [OMG SysML v2, Part 1](https://www.omg.org/spec/SysML/2.0/Language/PDF)
 
 Where a view cannot be drawn completely, the panel reports the reason instead of guessing. Coverage
 per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATRIX.md), and how

@@ -79,6 +79,8 @@ pub enum SemanticReference {
         relationship_kind: String,
         ordinal: u32,
     },
+    /// A default view, which the model does not author, of a workspace document.
+    DefaultView { document: usize },
 }
 
 #[derive(Deserialize, TS)]

@@ -190,6 +190,10 @@ pub(crate) fn workspace_symbol(
     Ok(Some(out))
 }
 
+/// The source action that declares the document's default view in the model; the diagram view
+/// requests it by this kind.
+pub(crate) const ADD_DEFAULT_VIEW_KIND: &str = "source.spec42.addDefaultView";
+
 pub(crate) fn code_action(
     state: &ServerState,
     uri: Url,
@@ -222,6 +226,17 @@ pub(crate) fn code_action(
             let empty = Diagnostic::default();
             let mut action = quick_fix_action(fix, &uri, version, &empty);
             action.kind = Some(CodeActionKind::new(IMPORT_KIND));
+            action.diagnostics = None;
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+    }
+    // Offered only when a client asks for source actions: the lightbulb asks on every cursor move,
+    // and the diagram view, which uses this action, asks for it by kind.
+    if versioned_edits && version.is_some() && only.is_some() && wanted(ADD_DEFAULT_VIEW_KIND) {
+        if let Some(view) = language_service::add_default_view(&snapshot, &path) {
+            let empty = Diagnostic::default();
+            let mut action = quick_fix_action(view, &uri, version, &empty);
+            action.kind = Some(CodeActionKind::new(ADD_DEFAULT_VIEW_KIND));
             action.diagnostics = None;
             actions.push(CodeActionOrCommand::CodeAction(action));
         }

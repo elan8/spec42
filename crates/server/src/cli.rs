@@ -111,6 +111,7 @@ pub struct GenerateArgs {
 }
 
 #[derive(Debug, Clone, Args)]
+#[command(group(clap::ArgGroup::new("target").args(["view", "default"])))]
 pub struct DiagramArgs {
     /// SysML/KerML file or workspace directory.
     pub path: PathBuf,
@@ -120,13 +121,18 @@ pub struct DiagramArgs {
     /// of the model are listed.
     #[arg(long = "view")]
     pub view: Option<String>,
-    /// With `--view`: the view kind to render (`general-view`, `interconnection-view`, ...), for a
-    /// view typed by more than one view definition. Listed with the views.
-    #[arg(long = "kind", requires = "view")]
+    /// Render the default view of a document instead of an authored view: a General View that
+    /// exposes the document's named top-level members. Listed with the views as `(default)`.
+    #[arg(long = "default")]
+    pub default: bool,
+    /// With `--view` or `--default`: the view kind to render (`general-view`,
+    /// `interconnection-view`, ...), for a view typed by more than one view definition. Listed
+    /// with the views.
+    #[arg(long = "kind", requires = "target")]
     pub kind: Option<String>,
-    /// With `--view`: the document declaring the view, as listed (its URI) or as a path suffix
-    /// such as `views/Views.sysml`, for a qualified name declared in more than one document.
-    #[arg(long = "document", requires = "view")]
+    /// With `--view` or `--default`: the view's document, as listed (its URI) or as a path suffix
+    /// such as `views/Views.sysml`, for a view that more than one document has.
+    #[arg(long = "document", requires = "target")]
     pub document: Option<String>,
     /// `svg` renders the view; `json` writes its diagram product, or lists the views
     /// as JSON when no view is given.
@@ -139,9 +145,9 @@ pub struct DiagramArgs {
     /// Write to this file instead of standard output.
     #[arg(long = "output", short = 'o')]
     pub output: Option<PathBuf>,
-    /// With `--view`: report the size of the view's diagram product instead of rendering it --
-    /// bytes per section, element counts, and relationships by provenance and kind.
-    #[arg(long = "stats", requires = "view")]
+    /// With `--view` or `--default`: report the size of the view's diagram product instead of
+    /// rendering it -- bytes per section, element counts, and relationships by provenance and kind.
+    #[arg(long = "stats", requires = "target")]
     pub stats: bool,
 }
 

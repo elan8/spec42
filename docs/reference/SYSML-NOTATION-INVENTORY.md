@@ -2,7 +2,7 @@
 
 Source: `Systems-Modeling/SysML-v2-Release` release `2026-04`, `bnf/SysML-graphical-bnf.html`.
 
-Productions: **513**; supported: **31**; partial: **248**; unsupported: **234**.
+Productions: **513**; supported: **31**; partial: **249**; unsupported: **233**.
 
 | Production | Clause | SVG examples | Status |
 | --- | --- | --- | --- |
@@ -296,7 +296,7 @@ Productions: **513**; supported: **31**; partial: **248**; unsupported: **234**.
 | `occurrences-compartment-element` | `c8.2.3.9` | — | partial |
 | `owned-membership` | `c8.2.3.5` | `owned-membership.svg` | unsupported |
 | `package-compartment` | `c8.2.3.5` | — | partial |
-| `package-node` | `c8.2.3.5` | — | unsupported |
+| `package-node` | `c8.2.3.5` | — | partial |
 | `package-with-name-in-tab` | `c8.2.3.5` | `package-with-name-in-tab.svg` | unsupported |
 | `package-with-name-inside` | `c8.2.3.5` | `package-with-name-inside.svg` | supported |
 | `packages-compartment` | `c8.2.3.5` | `packages-compartment.svg` | partial |

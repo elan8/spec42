@@ -1719,3 +1719,220 @@ fn interconnection_view_orders_a_dotted_bind_source_correctly_when_the_source_is
         "bind inner.nested = boundary: the plain right operand is the target"
     );
 }
+
+#[test]
+fn a_default_view_projects_what_an_authored_view_with_the_same_exposure_projects() {
+    let request = BuildRequest::new(
+        vec![
+            SourceInput::new(
+                "memory://standard-views.sysml",
+                "standard library package StandardViewDefinitions { view def GeneralView; }"
+                    .to_owned(),
+                SourceKind::StandardLibrary,
+            ),
+            SourceInput::new(
+                "memory://model.sysml",
+                concat!(
+                    "package Model { part def Engine; package Parts { part def Wheel; } ",
+                    "part car { part engine : Engine; } } ",
+                    "private import Model::*; ",
+                    "part def Loose :> Model::Engine; ",
+                    "alias EngineAlias for Model::Engine; ",
+                    "comment Note /* Not a drawn element. */",
+                )
+                .to_owned(),
+                SourceKind::Workspace,
+            ),
+            SourceInput::new(
+                "memory://views.sysml",
+                concat!(
+                    "package Views { private import StandardViewDefinitions::*; ",
+                    "view authored : GeneralView { expose Model; expose Loose; } }",
+                )
+                .to_owned(),
+                SourceKind::Workspace,
+            ),
+        ],
+        ConstructionSchedule::Sequential,
+        "contract-v1",
+    )
+    .unwrap();
+    let published = build(request).unwrap();
+    let defaults = match published.diagram_default_views().answer {
+        QueryAnswer::Resolved(defaults) => defaults,
+        other => panic!("expected default views, got {other:?}"),
+    };
+    let document_of = |view: &DiagramDefaultView| {
+        published
+            .document_identity(view.source.document)
+            .unwrap()
+            .to_owned()
+    };
+    // One default view per workspace document with a named top-level member; the import is not
+    // a member to expose, and the standard library offers none.
+    assert_eq!(
+        defaults.iter().map(document_of).collect::<Vec<_>>(),
+        ["memory://model.sysml", "memory://views.sysml"]
+    );
+    let model_default = &defaults[0];
+    assert_eq!(model_default.kind, DiagramViewKind::General);
+    assert_eq!(
+        model_default
+            .exposed
+            .iter()
+            .map(|member| published.qualified_name(*member).unwrap())
+            .collect::<Vec<_>>(),
+        ["Model", "Loose"],
+        "the named top-level members, in source order; not the alias or the comment"
+    );
+
+    let default = match published
+        .diagram_default_view(model_default.source.document, DiagramViewKind::General)
+        .answer
+    {
+        QueryAnswer::Resolved(projection) => projection,
+        other => panic!("expected the default view projection, got {other:?}"),
+    };
+    assert!(matches!(&default.view, DiagramProjectedView::Default(view) if view == model_default));
+    let catalog = match published.diagram_view_catalog().answer {
+        QueryAnswer::Resolved(catalog) => catalog,
+        other => panic!("expected diagram catalog, got {other:?}"),
+    };
+    let [authored_entry] = &catalog[..] else {
+        panic!("expected one authored view, got {catalog:?}");
+    };
+    let authored = match published.diagram_view(authored_entry.semantic_id).answer {
+        QueryAnswer::Resolved(projection) => projection,
+        other => panic!("expected the authored view projection, got {other:?}"),
+    };
+    assert!(!default.elements.is_empty());
+    assert_eq!(default.exposed_roots, authored.exposed_roots);
+    assert_eq!(default.elements, authored.elements);
+    assert_eq!(default.relationships, authored.relationships);
+    assert_eq!(default.edges, authored.edges);
+    assert_eq!(default.scene, authored.scene);
+    assert_eq!(default.incomplete_reasons, authored.incomplete_reasons);
+
+    // A document with no default view, or a kind it is not offered as, does not resolve.
+    assert!(matches!(
+        published
+            .diagram_default_view(
+                model_default.source.document,
+                DiagramViewKind::Interconnection
+            )
+            .answer,
+        QueryAnswer::Unresolved
+    ));
+}
+
+#[test]
+fn the_default_view_declaration_names_its_members_and_an_unused_view_name() {
+    let request = BuildRequest::new(
+        vec![
+            SourceInput::new(
+                "memory://standard-views.sysml",
+                "standard library package StandardViewDefinitions { view def GeneralView; }"
+                    .to_owned(),
+                SourceKind::StandardLibrary,
+            ),
+            SourceInput::new(
+                "memory://model.sysml",
+                "package Garage { part def Car; } part def 'Tow bar'; package overview;".to_owned(),
+                SourceKind::Workspace,
+            ),
+        ],
+        ConstructionSchedule::Sequential,
+        "contract-v1",
+    )
+    .unwrap();
+    let published = build(request).unwrap();
+    let document = published.document_of("memory://model.sysml").unwrap();
+    let declaration = match published
+        .diagram_default_view_declaration(document, DiagramViewKind::General)
+        .answer
+    {
+        QueryAnswer::Resolved(declaration) => declaration,
+        other => panic!("expected a view declaration, got {other:?}"),
+    };
+    // `overview` is a top-level member already.
+    assert_eq!(declaration.name.spelling(), "overview2");
+    assert_eq!(
+        published.import_path(declaration.definition).as_deref(),
+        Some("StandardViewDefinitions::GeneralView")
+    );
+    assert_eq!(
+        declaration
+            .exposes
+            .iter()
+            .map(|member| published.import_reference_spelling(*member).unwrap())
+            .collect::<Vec<_>>(),
+        ["Garage", "'Tow bar'", "overview"]
+    );
+    let library = published
+        .document_of("memory://standard-views.sysml")
+        .unwrap();
+    assert!(matches!(
+        published
+            .diagram_default_view_declaration(library, DiagramViewKind::General)
+            .answer,
+        QueryAnswer::Unresolved
+    ));
+}
+
+#[test]
+fn a_view_typed_by_no_standard_view_definition_is_reported_not_catalogued() {
+    let request = BuildRequest::new(
+        vec![
+            SourceInput::new(
+                "memory://standard-views.sysml",
+                "standard library package StandardViewDefinitions { view def GeneralView; }"
+                    .to_owned(),
+                SourceKind::StandardLibrary,
+            ),
+            SourceInput::new(
+                "memory://model.sysml",
+                concat!(
+                    "package Views { private import StandardViewDefinitions::*; part def Car; ",
+                    "view def TreeView; view def PartsTreeView :> TreeView; ",
+                    "view tree : PartsTreeView { expose Car; } ",
+                    "view overview : GeneralView { expose Car; } }",
+                )
+                .to_owned(),
+                SourceKind::Workspace,
+            ),
+        ],
+        ConstructionSchedule::Sequential,
+        "contract-v1",
+    )
+    .unwrap();
+    let published = build(request).unwrap();
+    let catalog = match published.diagram_view_catalog().answer {
+        QueryAnswer::Resolved(catalog) => catalog,
+        other => panic!("expected diagram catalog, got {other:?}"),
+    };
+    assert_eq!(
+        catalog
+            .iter()
+            .map(|entry| published.qualified_name(entry.semantic_id).unwrap())
+            .collect::<Vec<_>>(),
+        ["Views::overview"]
+    );
+    let nonstandard = match published.diagram_nonstandard_views().answer {
+        QueryAnswer::Resolved(views) => views,
+        other => panic!("expected nonstandard views, got {other:?}"),
+    };
+    let [view] = &nonstandard[..] else {
+        panic!("expected one nonstandard view, got {nonstandard:?}");
+    };
+    assert_eq!(
+        published.qualified_name(view.semantic_id),
+        Some("Views::tree")
+    );
+    assert_eq!(
+        view.definitions
+            .iter()
+            .map(|definition| published.qualified_name(*definition).unwrap())
+            .collect::<Vec<_>>(),
+        ["Views::PartsTreeView"]
+    );
+}

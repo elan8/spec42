@@ -17,9 +17,9 @@ use spec42_generator_protocol::{
 };
 use spec42_generator_protocol::{Metaclass, RelationshipKind as ApiRelationshipKind};
 use sysml_query::resolved_slice::{
-    AnnotationForm, ElementKind, ElementModifier, ElementSource, EvaluatedScalar,
-    MultiplicityBound, MultiplicityFacts, QueryAnswer, QueryOutcome, RelationshipProvenance,
-    RelationshipTarget, SymbolEntry, SymbolId, SymbolToken,
+    AnnotationForm, DiagramProjectedView, ElementKind, ElementModifier, ElementSource,
+    EvaluatedScalar, MultiplicityBound, MultiplicityFacts, QueryAnswer, QueryOutcome,
+    RelationshipProvenance, RelationshipTarget, SymbolEntry, SymbolId, SymbolToken,
 };
 use thiserror::Error;
 
@@ -63,6 +63,19 @@ pub struct MultiplicitySummary {
     pub ordered: bool,
     pub unique: Option<bool>,
     pub implied: bool,
+}
+
+/// An authored view that no standard view definition types. The diagram catalog cannot draw it,
+/// since no view kind applies, so a host reports it with the definitions that type it instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NonstandardViewSummary {
+    pub reference: DiagramSemanticReference,
+    pub name: String,
+    /// The owning namespace's qualified name; `None` in a root namespace.
+    pub namespace: Option<String>,
+    pub source: SourceReference,
+    /// The qualified names of the view definitions that type it.
+    pub definitions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -255,6 +268,17 @@ pub struct GeneratorModelView {
     /// The catalogued kind of each diagram catalog handle. A view typed by several standard view
     /// definitions has one catalog entry, and one handle, per kind.
     diagram_handle_kinds: Mutex<HashMap<String, sysml_query::resolved_slice::DiagramViewKind>>,
+    /// The document and kind of each default view handle. A default view has no element, so its
+    /// handle resolves to the document it is offered for.
+    default_view_handles: Mutex<
+        HashMap<
+            String,
+            (
+                sysml_query::resolved_slice::DocumentId,
+                sysml_query::resolved_slice::DiagramViewKind,
+            ),
+        >,
+    >,
 }
 
 impl std::fmt::Debug for GeneratorModelView {
@@ -297,6 +321,7 @@ impl GeneratorModelView {
             by_identity,
             handles: Mutex::new(HashMap::new()),
             diagram_handle_kinds: Mutex::new(HashMap::new()),
+            default_view_handles: Mutex::new(HashMap::new()),
         })
     }
 
@@ -986,6 +1011,85 @@ impl GeneratorModelView {
         Ok(values)
     }
 
+    /// The default views a host offers beside the authored catalog: one General View of each
+    /// workspace document, which no element declares. They are not part of `diagram_views`, the
+    /// catalog generators see, because their handles name no element: `element` and the other
+    /// element queries do not accept them. `diagram_view` projects them. In document order.
+    pub fn default_diagram_views(&self) -> Result<Vec<DiagramViewSummary>, ModelQueryError> {
+        let defaults = outcome(
+            self.model.diagrams().default_views(),
+            "default diagram views",
+        )?;
+        let mut values = Vec::new();
+        for view in defaults.iter() {
+            // The handle is derived from the document's identity; without one there is nothing
+            // to tell two such views apart, so neither is offered.
+            let Some(document) = self.model.document_identity(view.source.document) else {
+                continue;
+            };
+            let handle = default_view_handle(document, view.kind);
+            self.default_view_handles
+                .lock()
+                .expect("generator handle index poisoned")
+                .insert(handle.clone(), (view.source.document, view.kind));
+            values.push(self.default_view_summary(handle, view));
+        }
+        values.sort_by(|a, b| a.source.uri.cmp(&b.source.uri));
+        self.enforce_limit(values.len())?;
+        Ok(values)
+    }
+
+    /// The authored views the catalog leaves out because no standard view definition types them,
+    /// by name.
+    pub fn nonstandard_diagram_views(
+        &self,
+    ) -> Result<Vec<NonstandardViewSummary>, ModelQueryError> {
+        let views = outcome(
+            self.model.diagrams().nonstandard_views(),
+            "nonstandard diagram views",
+        )?;
+        let mut values = views
+            .iter()
+            .map(|view| {
+                let owner = self
+                    .by_identity
+                    .get(&view.semantic_id)
+                    .and_then(|registered| registered.entry.owner)
+                    .and_then(|owner| self.model.qualified_name(owner))
+                    .map(str::to_owned);
+                Ok(NonstandardViewSummary {
+                    reference: self.diagram_reference(view.semantic_id)?,
+                    name: self
+                        .model
+                        .diagrams()
+                        .view_name(view.semantic_id)
+                        .unwrap_or_default()
+                        .to_owned(),
+                    namespace: owner,
+                    source: source_reference(
+                        &view.source,
+                        self.model
+                            .document_identity(view.source.document)
+                            .unwrap_or_default(),
+                    ),
+                    definitions: view
+                        .definitions
+                        .iter()
+                        .filter_map(|definition| self.model.qualified_name(*definition))
+                        .map(str::to_owned)
+                        .collect(),
+                })
+            })
+            .collect::<Result<Vec<_>, ModelQueryError>>()?;
+        values.sort_by(|a, b| {
+            a.name
+                .cmp(&b.name)
+                .then_with(|| a.source.uri.cmp(&b.source.uri))
+        });
+        self.enforce_limit(values.len())?;
+        Ok(values)
+    }
+
     pub fn diagram_view(&self, handle: &str) -> Result<DiagramViewProjection, ModelQueryError> {
         self.diagram_view_expanding(handle, &[])
     }
@@ -998,6 +1102,19 @@ impl GeneratorModelView {
         handle: &str,
         expanded: &[String],
     ) -> Result<DiagramViewProjection, ModelQueryError> {
+        let default_view = self
+            .default_view_handles
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied();
+        if let Some((document, kind)) = default_view {
+            let projection = outcome(
+                self.model.diagrams().default_view(document, kind),
+                "default diagram view",
+            )?;
+            return self.diagram_projection(handle, projection);
+        }
         let identity = self.resolve_handle(handle)?;
         let kind = self
             .diagram_handle_kinds
@@ -1014,22 +1131,57 @@ impl GeneratorModelView {
                 .view_expanding(identity, kind, &is_expanded),
             "diagram view",
         )?;
-        let view = DiagramViewSummary {
-            handle: handle.to_owned(),
-            reference: self.diagram_reference(projection.view.semantic_id)?,
-            kind: diagram_kind(projection.view.kind),
-            name: self
-                .model
-                .diagrams()
-                .view_name(projection.view.semantic_id)
-                .unwrap_or_default()
-                .to_owned(),
-            source: source_reference(
-                &projection.view.source,
-                self.model
-                    .document_identity(projection.view.source.document)
-                    .unwrap_or_default(),
-            ),
+        self.diagram_projection(handle, projection)
+    }
+
+    /// The summary of a default view, which no element authors: its reference names the document
+    /// it is offered for, and its source spans the members it exposes.
+    fn default_view_summary(
+        &self,
+        handle: String,
+        view: &sysml_query::resolved_slice::DiagramDefaultView,
+    ) -> DiagramViewSummary {
+        let document = self
+            .model
+            .document_identity(view.source.document)
+            .unwrap_or_default();
+        DiagramViewSummary {
+            handle,
+            reference: DiagramSemanticReference::DefaultView {
+                document: document.to_owned(),
+            },
+            kind: diagram_kind(view.kind),
+            name: default_view_name(view.kind).to_owned(),
+            source: source_reference(&view.source, document),
+        }
+    }
+
+    fn diagram_projection(
+        &self,
+        handle: &str,
+        projection: sysml_query::resolved_slice::DiagramViewProjection,
+    ) -> Result<DiagramViewProjection, ModelQueryError> {
+        let view = match &projection.view {
+            DiagramProjectedView::Authored(entry) => DiagramViewSummary {
+                handle: handle.to_owned(),
+                reference: self.diagram_reference(entry.semantic_id)?,
+                kind: diagram_kind(entry.kind),
+                name: self
+                    .model
+                    .diagrams()
+                    .view_name(entry.semantic_id)
+                    .unwrap_or_default()
+                    .to_owned(),
+                source: source_reference(
+                    &entry.source,
+                    self.model
+                        .document_identity(entry.source.document)
+                        .unwrap_or_default(),
+                ),
+            },
+            DiagramProjectedView::Default(view) => {
+                self.default_view_summary(handle.to_owned(), view)
+            }
         };
         let elements = projection
             .elements
@@ -2823,6 +2975,35 @@ fn diagram_handle(view: &str, kind: sysml_query::resolved_slice::DiagramViewKind
     format!("h:{}", lower_hex(&hash.finalize()))
 }
 
+/// The handle of the default view of `document` as `kind`, in its own hash domain so that it
+/// never equals an element's or an authored view's handle.
+fn default_view_handle(
+    document: &str,
+    kind: sysml_query::resolved_slice::DiagramViewKind,
+) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"spec42-generator-default-view-handle-v1\0");
+    hash.update(document.as_bytes());
+    hash.update(b"\0");
+    hash.update(format!("{:?}", diagram_kind(kind)).as_bytes());
+    format!("h:{}", lower_hex(&hash.finalize()))
+}
+
+/// The name a default view is listed under: the standard view definition it draws as.
+fn default_view_name(kind: sysml_query::resolved_slice::DiagramViewKind) -> &'static str {
+    use sysml_query::resolved_slice::DiagramViewKind as Kind;
+    match kind {
+        Kind::General => "General View",
+        Kind::Interconnection => "Interconnection View",
+        Kind::ActionFlow => "Action Flow View",
+        Kind::StateTransition => "State Transition View",
+        Kind::Sequence => "Sequence View",
+        Kind::Browser => "Browser View",
+        Kind::Grid => "Grid View",
+        Kind::Geometry => "Geometry View",
+    }
+}
+
 fn handle_from_semantic_id(id: &str) -> String {
     let mut hash = Sha256::new();
     hash.update(b"spec42-generator-handle-v2\0");
@@ -2907,7 +3088,6 @@ fn diagram_notation_role(kind: ElementKind) -> DiagramNotationRole {
         // Named for the generator vocabulary without a notation of their own: they keep the role
         // the metamodel gives them.
         Metaclass::Namespace
-        | Metaclass::LibraryPackage
         | Metaclass::AcceptActionUsage
         | Metaclass::SendActionUsage
         | Metaclass::ExhibitStateUsage
@@ -2969,7 +3149,10 @@ fn diagram_notation_role(kind: ElementKind) -> DiagramNotationRole {
         | Metaclass::ViewpointDefinition
         | Metaclass::ConjugatedPortDefinition => DiagramNotationRole::Definition,
         Metaclass::ReferenceUsage => DiagramNotationRole::ReferenceUsage,
-        Metaclass::Package | Metaclass::Alias | Metaclass::Import => DiagramNotationRole::Namespace,
+        // A library package is a package (SysML 8.3.2.4) and shares its notation.
+        Metaclass::Package | Metaclass::LibraryPackage | Metaclass::Alias | Metaclass::Import => {
+            DiagramNotationRole::Namespace
+        }
         Metaclass::Comment
         | Metaclass::Documentation
         | Metaclass::MetadataUsage

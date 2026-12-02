@@ -37,6 +37,12 @@ redefinition edges, source text, or product-local layout keys.
 For an anonymous required constraint in a General View, the optional `requiredConstraintText`
 field carries the authored result expression used for `«require constraint»` notation.
 
+For General Views, the use-case shorthand uses `case-actor`, `case-subject`, and
+`include-use-case` edges. Actor and subject lines start at the parameter and end at the case.
+The query reads the parameter's effective membership role and preserves the node's semantic
+owner. An include arrow joins two projected occurrences using the resolved include relationship
+or the inline include declaration. All endpoints are subject to the view's exposure and filters.
+
 A custom view definition inherits the most specific standard diagram kinds reachable through its
 canonical subclassification closure: `ActionFlowView` and `StateTransitionView` specialize
 `InterconnectionView`, so a view typed by either is not also an interconnection view. Multiple

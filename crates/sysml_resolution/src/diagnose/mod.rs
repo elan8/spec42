@@ -211,18 +211,30 @@ impl<D> SemanticModel<D> {
                         continue;
                     };
                     let mut related = Vec::new();
-                    let mut message: Box<str> = code.describe().into();
+                    let authored_target = self.authored_path(reference.path);
+                    // The settled outcome decides the diagnostic. Its source span supplies the
+                    // spelling for display, including quotes, chain separators and import suffixes.
+                    let spelling = sources
+                        .parsed(document_id)
+                        .and_then(|parsed| parsed.source.slice(&reference.span))
+                        .map(message_spelling)
+                        .filter(|spelling| !spelling.is_empty())
+                        .unwrap_or_else(|| authored_target.to_string());
+                    let mut message = reference_message(
+                        &code,
+                        reference.kind,
+                        &spelling,
+                        source.owner.and_then(|owner| self.effective_name(owner)),
+                    );
                     if matches!(status, ResolutionStatus::Unresolved) {
                         if let Some((hidden, visibility)) =
                             self.hidden_qualified_segment(reference)?
                         {
                             let name = self.display_name(hidden);
-                            message = format!(
-                                "'{name}' is {visibility}, so a qualified name cannot reach it. \
-                                 Make '{name}' public, or use its simple name inside its \
-                                 namespace."
-                            )
-                            .into();
+                            message.push_str(&format!(
+                                " '{name}' is {visibility}, so the qualified name cannot reach it. \
+                                 Make '{name}' public, or use its simple name inside its namespace."
+                            ));
                             related.push(self.related_declaration(hidden, RELATED_HIDDEN_MEMBER)?);
                         }
                     }
@@ -240,12 +252,10 @@ impl<D> SemanticModel<D> {
                             == sysml_contract::DiagnosticCategory::Unresolved)
                             .then(
                                 || crate::diagnostics::DiagnosticPayload::UnresolvedReference {
-                                    authored_target: self
-                                        .authored_path(reference.path)
-                                        .into_boxed_str(),
+                                    authored_target: authored_target.into_boxed_str(),
                                 },
                             ),
-                        message,
+                        message: message.into_boxed_str(),
                         subject: self.symbol_id(reference.source),
                         code,
                         severity,
@@ -471,6 +481,90 @@ pub(crate) fn reference_diagnostic(
                 _ => DiagnosticCode::AmbiguousReference,
             },
         )),
+    }
+}
+
+/// A reference's source text as one line: whitespace outside quoted names is dropped, so a
+/// qualified name or feature chain written across lines reads as it resolves.
+fn message_spelling(source: &str) -> String {
+    let mut spelling = String::with_capacity(source.len());
+    let mut quoted = false;
+    let mut escaped = false;
+    for character in source.trim().chars() {
+        if quoted {
+            spelling.push(character);
+            match character {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '\'' => quoted = false,
+                _ => {}
+            }
+        } else if character == '\'' {
+            quoted = true;
+            spelling.push(character);
+        } else if !character.is_whitespace() {
+            spelling.push(character);
+        }
+    }
+    spelling
+}
+
+/// `target` set off in a message: in quotes, unless it carries SysML name quotes already, which
+/// a second pair would double (`''My Engine''`).
+fn quoted_target(target: &str) -> String {
+    if target.contains('\'') {
+        target.to_owned()
+    } else {
+        format!("'{target}'")
+    }
+}
+
+fn reference_message(
+    code: &DiagnosticCode,
+    kind: ReferenceKind,
+    target: &str,
+    owner: Option<&str>,
+) -> String {
+    let target = quoted_target(target);
+    match code {
+        DiagnosticCode::UnresolvedTypeReference => format!("Type {target} does not resolve."),
+        DiagnosticCode::UnresolvedSpecializesReference => {
+            format!("Specialization target {target} does not resolve.")
+        }
+        DiagnosticCode::UnresolvedImportTarget => {
+            format!("Import target {target} does not resolve.")
+        }
+        DiagnosticCode::ViewExposeUnresolved => {
+            format!("Expose target {target} does not resolve.")
+        }
+        DiagnosticCode::UnresolvedReference
+            if matches!(
+                kind,
+                ReferenceKind::Redefinition | ReferenceKind::Subsetting
+            ) =>
+        {
+            match owner {
+                Some(owner) => format!("Feature {target} does not resolve in '{owner}'."),
+                None => format!("Feature {target} does not resolve."),
+            }
+        }
+        DiagnosticCode::UnresolvedReference => format!("Reference {target} does not resolve."),
+        DiagnosticCode::AmbiguousImportTarget => {
+            format!("Import target {target} names several elements.")
+        }
+        DiagnosticCode::AmbiguousReference => {
+            format!("Reference {target} names several elements.")
+        }
+        DiagnosticCode::UnsupportedFilteredImport => {
+            format!("Filtered import target {target} is parsed but not semantically supported.")
+        }
+        DiagnosticCode::UnsupportedReference => {
+            format!("Reference {target} uses a form that is not semantically supported.")
+        }
+        DiagnosticCode::NonConvergedResolution => {
+            format!("Resolution did not converge for reference {target}.")
+        }
+        _ => code.describe().into(),
     }
 }
 

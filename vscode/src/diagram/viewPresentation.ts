@@ -6,6 +6,9 @@ export type ViewChoice = {
   group: string;
   kindLabel?: string;
   definition?: SourceNavigation;
+  /** Listed but not selectable: an authored view no view kind draws; `reason` says why. */
+  disabled?: boolean;
+  reason?: string;
 };
 
 export function populateViewSelect(select: HTMLSelectElement, views: ViewChoice[], selected: string): void {
@@ -20,12 +23,13 @@ export function populateViewSelect(select: HTMLSelectElement, views: ViewChoice[
     const option = document.createElement("option");
     option.value = view.handle;
     option.textContent = view.label;
-    option.title = view.kindLabel ?? "";
+    option.title = view.reason ?? view.kindLabel ?? "";
+    option.disabled = view.disabled === true;
     option.selected = view.handle === selected;
     group.appendChild(option);
   }
   select.replaceChildren(...groups.values());
-  select.disabled = views.length === 0;
+  select.disabled = !views.some((view) => !view.disabled);
 }
 
 /** Change only the canvas background, retaining semantic element fills and the viewBox. */

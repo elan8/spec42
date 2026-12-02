@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT, INCLUDE_USE_CASE};
+
 use crate::graph_normalization::normalize_edge_kind;
 use crate::svg::{format_number as n, Element};
 use crate::theme::{stroke_color_for_edge, Theme};
@@ -101,6 +103,14 @@ fn apply_edge_marker(edge_kind: &str) -> MarkerStyle {
             false,
             vec![("marker-start", "none"), ("marker-end", "none")],
         ),
+        CASE_ACTOR | CASE_SUBJECT => ms(
+            false,
+            vec![("marker-start", "none"), ("marker-end", "none")],
+        ),
+        INCLUDE_USE_CASE => ms(
+            false,
+            vec![("marker-end", marker_url("general-d3-arrow-open"))],
+        ),
         "satisfy" | "not-satisfy" | "verify" | "derivation" => ms(
             false,
             vec![
@@ -160,6 +170,9 @@ fn path_from_simple_section(section: Option<&EdgeSection>) -> Option<String> {
 
 /// Port of `generalEdgeDisplayLabel` in `render/drawing.ts`.
 fn general_edge_display_label(edge: &LaidOutEdge, edge_kind: &str) -> String {
+    if edge_kind == INCLUDE_USE_CASE {
+        return "«include»".to_owned();
+    }
     if edge_kind == "bind" && edge.label.trim().is_empty() {
         return "=".to_owned();
     }
@@ -384,15 +397,30 @@ pub fn draw_edges(
         let Some(&target) = nodes_by_id.get(edge.target.as_str()) else {
             continue;
         };
-        let Some(path) =
-            path_from_simple_section(edge.layout.as_ref().and_then(|l| l.sections.first()))
-        else {
-            continue;
-        };
         let edge_kind = edge
             .edge_kind
             .clone()
             .unwrap_or_else(|| normalize_edge_kind(&edge.label));
+        let section = edge
+            .layout
+            .as_ref()
+            .and_then(|layout| layout.sections.first());
+        let path = if edge_kind == CASE_ACTOR && crate::nodes::is_case_actor(&source.attributes) {
+            section.and_then(|section| {
+                let points = section_points(section);
+                if points.len() < 2 {
+                    return None;
+                }
+                let mut attached = crate::nodes::actor_attachment(source, points[0]);
+                attached.extend(points);
+                Some(points_to_path_d(&attached))
+            })
+        } else {
+            path_from_simple_section(section)
+        };
+        let Some(path) = path else {
+            continue;
+        };
         let display_label = general_edge_display_label(edge, &edge_kind);
         let stroke = stroke_color_for_edge(theme);
         // `edgeKind === "hierarchy" ? 1.4 : isInterconnectionView ? 2 : 1.8` in `drawEdges` --

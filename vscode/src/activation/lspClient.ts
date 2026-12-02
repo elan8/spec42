@@ -380,6 +380,7 @@ export function startLanguageClient(
     middleware: analysisRequestMiddleware,
     documentSelector: MODEL_DOCUMENT_SELECTOR,
     synchronize: {
+      configurationSection: ["spec42.inlayHints"],
       fileEvents: [
         vscode.workspace.createFileSystemWatcher("**/*.{sysml,kerml}"),
         vscode.workspace.createFileSystemWatcher("**/{.project.json,spec42.toml,sysand-lock.toml,env.toml}"),
@@ -388,6 +389,10 @@ export function startLanguageClient(
     initializationOptions: {
       libraryPaths,
       startupTraceId,
+      inlayHints: {
+        evaluatedValues: getConfigBoolean("inlayHints.evaluatedValues", true),
+        implicitTypes: getConfigBoolean("inlayHints.implicitTypes", true),
+      },
       codeLens: {
         enabled: false,
       },
