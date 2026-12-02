@@ -77,6 +77,12 @@ standard SysML view kinds:
 | **Grid View** | Rows, columns and cells built from exposed elements and their relationships. |
 | **Geometry View** | Partial: only 2D shapes with authored coordinates. Other exposed elements are reported as incomplete. |
 
+### Use cases in a General View
+
+Spec42 uses the shorthand notation in SysML v2 Table 23 and §8.2.3.25. Definitions use square-cornered boxes and usages use rounded boxes. An actor appears as a stick figure and a subject appears in a separate box labelled `subject`. Plain lines join the parameters to the case. A solid line with an open arrowhead labelled `«include»` points from the including case to the included case. A case can appear on its own when the view shows neither a subject nor actors.
+
+The view's exposes and filters determine which nodes appear. A parameter line or include arrow appears only when the view shows both ends. The [ticket-machine model](https://github.com/elan8/spec42/blob/main/tests/fixtures/use_case_general_view.sysml) contains two General Views you can compare. [OMG SysML v2, Part 1](https://www.omg.org/spec/SysML/2.0/Language/PDF)
+
 Where a view cannot be drawn completely, the panel reports the reason instead of guessing. Coverage
 per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATRIX.md), and how
 each drawn symbol compares with the specification's notation in the

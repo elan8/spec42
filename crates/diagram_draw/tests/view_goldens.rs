@@ -13,6 +13,8 @@ const VIEWS: &[&str] = &[
     "diagram_general_specialization_tree",
     "diagram_general_multiplicity",
     "diagram_required_constraint_text",
+    "diagram_use_cases",
+    "diagram_use_cases_exposure",
     "diagram_occurrence_presentation",
     "diagram_interconnection_complete",
     "diagram_port_families",
@@ -113,5 +115,67 @@ fn a_general_view_lays_out_from_the_specific_to_the_general_left_to_right() {
             left(specific) < left(general),
             "{specific} is left of {general}"
         );
+    }
+}
+
+#[test]
+fn case_actor_glyph_uses_the_projected_role_for_an_item_metaclass() {
+    let mut payload = generated_diagram("diagram_use_cases");
+    let projection = &mut payload["projection"];
+    let actor = projection["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == diagram_draw::edge_kind::CASE_ACTOR)
+        .unwrap()["source"]
+        .as_u64()
+        .unwrap() as usize;
+    projection["nodes"][actor]["metaclass"] = serde_json::json!("ItemUsage");
+    let svg = render_svg_from_payload(&payload, 1280.0, 900.0).unwrap();
+    assert_eq!(svg.matches("class=\"case-actor-symbol\"").count(), 2);
+}
+
+#[test]
+fn general_use_case_view_only_draws_projected_parameters_and_include_ends() {
+    use diagram_draw::edge_kind::{CASE_ACTOR, CASE_SUBJECT, INCLUDE_USE_CASE};
+
+    for (name, expected_actors, expected_targets) in [
+        (
+            "diagram_use_cases",
+            2,
+            &["authorizePayment", "issueTicket"][..],
+        ),
+        ("diagram_use_cases_exposure", 0, &["issueTicket"][..]),
+    ] {
+        let payload = generated_diagram(name);
+        let projection = &payload["projection"];
+        let edges = projection["edges"].as_array().unwrap();
+        let nodes = projection["nodes"].as_array().unwrap();
+        let node_name = |node: &serde_json::Value| {
+            nodes[node.as_u64().unwrap() as usize]["name"]
+                .as_str()
+                .unwrap()
+        };
+        assert_eq!(
+            edges
+                .iter()
+                .filter(|edge| edge["kind"] == CASE_ACTOR)
+                .count(),
+            expected_actors
+        );
+        assert_eq!(
+            edges
+                .iter()
+                .filter(|edge| edge["kind"] == CASE_SUBJECT)
+                .count(),
+            1
+        );
+        let mut targets = Vec::new();
+        for edge in edges.iter().filter(|edge| edge["kind"] == INCLUDE_USE_CASE) {
+            assert_eq!(node_name(&edge["source"]), "buyTicket");
+            targets.push(node_name(&edge["target"]));
+        }
+        targets.sort_unstable();
+        assert_eq!(targets, expected_targets);
     }
 }

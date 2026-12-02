@@ -1101,6 +1101,7 @@ pub struct RenderNodeOptions<'a> {
     pub height: f64,
     pub node_class: String,
     pub data_element_name: &'a str,
+    pub heading: Option<&'a str>,
     pub stroke_color: &'a str,
     pub selected: bool,
     pub chrome: crate::node_notation::NodeChrome,
@@ -1201,7 +1202,12 @@ pub fn render_node(compartments: &Compartments, options: RenderNodeOptions<'_>) 
             .attr_f("x", header.center_x)
             .attr_f("y", header.stereotype_baseline)
             .attr("text-anchor", "middle")
-            .text(format_stereotype(&compartments.stereotype))
+            .text(
+                options
+                    .heading
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format_stereotype(&compartments.stereotype)),
+            )
             .style("font-size", format!("{}px", n(STEREOTYPE_FONT_SIZE)))
             .style("fill", theme.text_secondary),
     );

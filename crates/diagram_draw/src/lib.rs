@@ -11,6 +11,7 @@ mod catalog;
 mod containers;
 pub mod disclosure;
 pub mod draw_input;
+pub mod edge_kind;
 mod edges;
 mod graph_normalization;
 mod hit_target;
