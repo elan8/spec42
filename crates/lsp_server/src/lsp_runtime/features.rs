@@ -22,7 +22,7 @@ pub(crate) use completion::{
 };
 pub(crate) use editing_features::{
     code_action, document_symbol, folding_range, formatting, prepare_rename, rename,
-    signature_help, workspace_symbol,
+    signature_help, workspace_symbol, ADD_DEFAULT_VIEW_KIND,
 };
 pub(crate) use inlay_hints::inlay_hint;
 pub(crate) use navigation_requests::{

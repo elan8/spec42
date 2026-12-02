@@ -576,3 +576,97 @@ fn diagram_presentation_offers_the_default_view_of_a_document_without_views() {
         "{authored}"
     );
 }
+
+#[test]
+fn adding_the_default_view_to_the_model_declares_an_equivalent_authored_view() {
+    let stdlib = tempfile::tempdir().unwrap();
+    standard_library_fixture(stdlib.path());
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path().canonicalize().unwrap();
+    let source = "package Garage {\n    part def Car;\n    package Tools { part def Jack; }\n}\npart def 'Tow bar';\n";
+    std::fs::write(root.join("model.sysml"), source).unwrap();
+    let uri = url::Url::from_file_path(root.join("model.sysml"))
+        .unwrap()
+        .to_string();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    // The action is a versioned document edit, which the client must support.
+    session.initialize_with_root_and_capabilities(
+        "diagram-add-default-view-test",
+        &url::Url::from_directory_path(&root).unwrap(),
+        serde_json::json!({"workspace": {"workspaceEdit": {"documentChanges": true}}}),
+    );
+    session.did_open(&uri, source, 1);
+    let present = |session: &mut TestSession| {
+        let response = session.diagram_presentation_when_ready(serde_json::json!({
+            "projectUri": uri, "selection": null, "preferredDocumentUri": uri,
+            "expanded": [], "knownProduct": null,
+        }));
+        assert_eq!(response["result"]["state"], "ready", "{response}");
+        let product: serde_json::Value =
+            serde_json::from_str(response["result"]["productJson"].as_str().unwrap()).unwrap();
+        (response["result"].clone(), product)
+    };
+    let (before, default_product) = present(&mut session);
+    assert_eq!(before["selection"]["reference"]["kind"], "default-view");
+
+    let actions = session.request(
+        "textDocument/codeAction",
+        serde_json::json!({"textDocument":{"uri":uri},
+            "range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},
+            "context":{"diagnostics":[],"only":["source.spec42.addDefaultView"]}}),
+    );
+    let actions = actions["result"].as_array().expect("code actions");
+    let [action] = actions.as_slice() else {
+        panic!("one add-default-view action: {actions:?}");
+    };
+    assert_eq!(action["kind"], "source.spec42.addDefaultView");
+    let document = &action["edit"]["documentChanges"][0];
+    assert_eq!(document["textDocument"]["version"], 1);
+    let [edit] = document["edits"].as_array().unwrap().as_slice() else {
+        panic!("one insertion: {document}");
+    };
+    assert_eq!(edit["range"]["start"], edit["range"]["end"]);
+    assert_eq!(
+        edit["range"]["start"]["line"], 5,
+        "appended at the end: {edit}"
+    );
+    let added = edit["newText"].as_str().unwrap();
+    assert_eq!(
+        added,
+        "\nview overview : StandardViewDefinitions::GeneralView {\n    expose Garage;\n    expose 'Tow bar';\n}\n"
+    );
+
+    let edited = format!("{source}{added}");
+    session.did_change_full(&uri, &edited, 2);
+    let (after, authored_product) = present(&mut session);
+    assert_eq!(
+        after["selection"]["reference"]["kind"], "qualified-name",
+        "the document now opens on its authored view: {after}"
+    );
+    assert_eq!(after["selection"]["reference"]["qualifiedName"], "overview");
+    // Every expose of the added view resolves: an unresolved one would mark it incomplete.
+    assert_eq!(
+        authored_product["completeness"]["status"], "complete",
+        "{authored_product}"
+    );
+    // The authored view draws what the default view drew: the same nodes, labels and edges.
+    let drawn = |product: &serde_json::Value| {
+        let nodes = product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|node| node["name"].clone())
+            .collect::<Vec<_>>();
+        (
+            nodes,
+            product["projection"]["edges"].as_array().unwrap().len(),
+        )
+    };
+    let (default_nodes, default_edges) = drawn(&default_product);
+    let (mut authored_nodes, authored_edges) = drawn(&authored_product);
+    // The authored view is itself a top-level member now, so the default view would expose it;
+    // the authored view does not draw itself.
+    authored_nodes.retain(|name| name != "overview");
+    assert_eq!(authored_nodes, default_nodes);
+    assert_eq!(authored_edges, default_edges);
+}

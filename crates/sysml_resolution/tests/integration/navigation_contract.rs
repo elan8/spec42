@@ -1824,3 +1824,57 @@ fn a_default_view_projects_what_an_authored_view_with_the_same_exposure_projects
         QueryAnswer::Unresolved
     ));
 }
+
+#[test]
+fn the_default_view_declaration_names_its_members_and_an_unused_view_name() {
+    let request = BuildRequest::new(
+        vec![
+            SourceInput::new(
+                "memory://standard-views.sysml",
+                "standard library package StandardViewDefinitions { view def GeneralView; }"
+                    .to_owned(),
+                SourceKind::StandardLibrary,
+            ),
+            SourceInput::new(
+                "memory://model.sysml",
+                "package Garage { part def Car; } part def 'Tow bar'; package overview;".to_owned(),
+                SourceKind::Workspace,
+            ),
+        ],
+        ConstructionSchedule::Sequential,
+        "contract-v1",
+    )
+    .unwrap();
+    let published = build(request).unwrap();
+    let document = published.document_of("memory://model.sysml").unwrap();
+    let declaration = match published
+        .diagram_default_view_declaration(document, DiagramViewKind::General)
+        .answer
+    {
+        QueryAnswer::Resolved(declaration) => declaration,
+        other => panic!("expected a view declaration, got {other:?}"),
+    };
+    // `overview` is a top-level member already.
+    assert_eq!(declaration.name.spelling(), "overview2");
+    assert_eq!(
+        published.import_path(declaration.definition).as_deref(),
+        Some("StandardViewDefinitions::GeneralView")
+    );
+    assert_eq!(
+        declaration
+            .exposes
+            .iter()
+            .map(|member| published.import_reference_spelling(*member).unwrap())
+            .collect::<Vec<_>>(),
+        ["Garage", "'Tow bar'", "overview"]
+    );
+    let library = published
+        .document_of("memory://standard-views.sysml")
+        .unwrap();
+    assert!(matches!(
+        published
+            .diagram_default_view_declaration(library, DiagramViewKind::General)
+            .answer,
+        QueryAnswer::Unresolved
+    ));
+}

@@ -111,7 +111,7 @@ export function diagramViewsForDocument(
   documentUri: string
 ): Array<typeof DIAGRAM_VIEWS[number]> {
   const authoredKinds = new Set(catalog.views
-    .filter((view) => view.source.uri === documentUri)
+    .filter((view) => view.reference.kind !== "default-view" && view.source.uri === documentUri)
     .map((view) => view.kind));
   return DIAGRAM_VIEWS.filter((view) => authoredKinds.has(view.id));
 }
@@ -222,12 +222,13 @@ export function allDiagramViewOptions(catalog: DiagramViewCatalog): DiagramViewO
   return options.sort((a, b) => Number(a.isDefault) - Number(b.isDefault) || alphabetically(a.group,b.group) || alphabetically(a.name,b.name) || a.kind.localeCompare(b.kind) || a.documentUri.localeCompare(b.documentUri) || a.handle.localeCompare(b.handle));
 }
 
-/** The subset authored in `documentUri` (used to pick a sensible default when a file is active). */
+/** The views authored in `documentUri`, without its default view (used to pick a sensible
+ * default when a file is active). */
 export function authoredDiagramViewOptions(
   catalog: DiagramViewCatalog,
   documentUri: string,
 ): DiagramViewOption[] {
-  return allDiagramViewOptions(catalog).filter((option) => option.documentUri === documentUri);
+  return allDiagramViewOptions(catalog).filter((option) => !option.isDefault && option.documentUri === documentUri);
 }
 
 export function diagramViewKindForHandle(

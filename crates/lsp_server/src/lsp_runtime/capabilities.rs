@@ -1,3 +1,4 @@
+use super::features::ADD_DEFAULT_VIEW_KIND;
 use crate::host::config::Spec42Config;
 use tower_lsp::lsp_types::*;
 
@@ -37,6 +38,7 @@ pub(crate) fn server_capabilities(
             code_action_kinds: Some(vec![
                 CodeActionKind::QUICKFIX,
                 CodeActionKind::new("source.fixAll.spec42.imports"),
+                CodeActionKind::new(ADD_DEFAULT_VIEW_KIND),
             ]),
             resolve_provider: None,
             work_done_progress_options: WorkDoneProgressOptions::default(),

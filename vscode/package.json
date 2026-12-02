@@ -216,6 +216,13 @@
         "enablement": "spec42.diagram.canGoToDefinition"
       },
       {
+        "command": "spec42.diagram.addViewToModel",
+        "title": "Add View to Model",
+        "icon": "$(add)",
+        "category": "Spec42",
+        "enablement": "spec42.diagram.canAddView"
+      },
+      {
         "command": "spec42.diagram.export",
         "title": "Export View...",
         "icon": "$(export)",
@@ -360,6 +367,11 @@
           "group": "navigation"
         },
         {
+          "command": "spec42.diagram.addViewToModel",
+          "when": "view == spec42DiagramView && spec42.diagram.canAddView",
+          "group": "navigation@0"
+        },
+        {
           "command": "spec42.diagram.home",
           "when": "view == spec42DiagramView",
           "group": "navigation@1"
@@ -442,6 +454,10 @@
         {
           "command": "spec42.diagram.export",
           "when": "spec42.diagram.hasFrame"
+        },
+        {
+          "command": "spec42.diagram.addViewToModel",
+          "when": "spec42.diagram.canAddView"
         }
       ]
     },

@@ -227,6 +227,60 @@ pub fn explicit_redefinition_quick_fix(
     ))
 }
 
+/// Declare the document's default General View in the model: the equivalent `view` usage,
+/// appended to the document's root namespace. Afterwards it is an authored view the user can
+/// refine; the text stays the only place a view is defined.
+pub fn add_default_view(
+    workspace: &impl WorkspaceSnapshot,
+    document_path: &str,
+) -> Option<TextEditSuggestion> {
+    let document = PublishedDocument::current(workspace, document_path)?;
+    let id = document.model.document_of(document.uri.as_str())?;
+    let QueryAnswer::Resolved(declaration) = document
+        .model
+        .diagrams()
+        .default_view_declaration(id, sysml_query::resolved_slice::DiagramViewKind::General)
+        .answer
+    else {
+        return None;
+    };
+    let newline = document.newline();
+    let mut text = String::new();
+    // Separate the view from the last member by a blank line, ending what is there with a line
+    // break first.
+    if !document.text.is_empty() {
+        if !document.text.ends_with('\n') {
+            text.push_str(newline);
+        }
+        if !document.text.trim_end_matches(['\r', '\n']).is_empty()
+            && !document.text.ends_with(&format!("{newline}{newline}"))
+        {
+            text.push_str(newline);
+        }
+    }
+    let edits = document.model.edits();
+    let name = declaration.name.spelling();
+    text.push_str(&format!(
+        "view {name} : {} {{{newline}",
+        edits.import_path(declaration.definition)?
+    ));
+    for member in declaration.exposes.iter() {
+        text.push_str(&format!(
+            "    expose {};{newline}",
+            edits.import_reference_spelling(*member)?
+        ));
+    }
+    text.push_str(&format!("}}{newline}"));
+    let end = crate::text::document_end(document.text);
+    Some(
+        TextEditSuggestion::new(
+            format!("Add the default General View to the model as `{name}`"),
+            vec![document.insert(end, text)],
+        )
+        .with_preferred(false),
+    )
+}
+
 /// One document as the publication saw it: its text and the model published from it.
 struct PublishedDocument<'w> {
     uri: Url,

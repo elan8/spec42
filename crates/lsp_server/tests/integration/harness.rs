@@ -436,6 +436,15 @@ impl TestSession {
         self.initialize_with_client_capabilities(client_name, None, None, capabilities);
     }
 
+    pub fn initialize_with_root_and_capabilities(
+        &mut self,
+        client_name: &str,
+        root_uri: &url::Url,
+        capabilities: serde_json::Value,
+    ) {
+        self.initialize_with_client_capabilities(client_name, Some(root_uri), None, capabilities);
+    }
+
     fn initialize_with_client_capabilities(
         &mut self,
         client_name: &str,
