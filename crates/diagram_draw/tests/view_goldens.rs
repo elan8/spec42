@@ -10,6 +10,7 @@ use diagram_draw::{render_svg_from_payload, xml};
 /// At least one realistic case per view kind, and the cases each view handles differently.
 const VIEWS: &[&str] = &[
     "diagram_general_complete",
+    "diagram_general_specialization_tree",
     "diagram_general_multiplicity",
     "diagram_required_constraint_text",
     "diagram_occurrence_presentation",
@@ -79,5 +80,38 @@ fn rendering_from_source_is_deterministic() {
         let first = render_svg_from_payload(&payload, 1280.0, 900.0).unwrap();
         let second = render_svg_from_payload(&payload, 1280.0, 900.0).unwrap();
         assert_eq!(first, second, "{name} rendered differently twice");
+    }
+}
+
+#[test]
+fn a_general_view_lays_out_from_the_specific_to_the_general_left_to_right() {
+    let svg = render_svg_from_payload(
+        &generated_diagram("diagram_general_specialization_tree"),
+        1280.0,
+        900.0,
+    )
+    .unwrap();
+    // Each drawn node's left edge, from its `data-bounds`.
+    let left = |name: &str| -> f64 {
+        let marker = format!("data-element-name=\"{name}\" data-bounds=\"");
+        let start = svg
+            .find(&marker)
+            .unwrap_or_else(|| panic!("{name} is drawn"))
+            + marker.len();
+        svg[start..].split(',').next().unwrap().parse().unwrap()
+    };
+    // Each specialization stands left of its general type, one layer per level.
+    for (specific, general) in [
+        ("ElectricCar", "Car"),
+        ("Car", "RoadVehicle"),
+        ("Truck", "RoadVehicle"),
+        ("RoadVehicle", "Vehicle"),
+        ("Tram", "RailVehicle"),
+        ("RailVehicle", "Vehicle"),
+    ] {
+        assert!(
+            left(specific) < left(general),
+            "{specific} is left of {general}"
+        );
     }
 }

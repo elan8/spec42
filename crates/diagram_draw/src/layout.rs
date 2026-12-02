@@ -148,8 +148,10 @@ fn build_elk_layout_options(
         ("elk.json.edgeCoords", "ROOT"),
     ];
     let per_kind: &[(&str, &str)] = match kind {
+        // Left to right, like an Interconnection View: a specialization tree reads from the specific
+        // to the general, and a use case diagram stands its actors beside the use cases.
         ElkViewKind::General => &[
-            ("elk.direction", "DOWN"),
+            ("elk.direction", "RIGHT"),
             ("elk.spacing.nodeNode", "40"),
             ("elk.layered.spacing.nodeNodeBetweenLayers", "64"),
             ("elk.spacing.edgeNode", "20"),
