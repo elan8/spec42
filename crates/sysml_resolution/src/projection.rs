@@ -178,6 +178,8 @@ pub struct ProjectedContextualEvaluation {
     pub authored_element: SymbolId,
     pub effective_element: SymbolId,
     pub outcome: ContextualEvaluationOutcome,
+    /// The resolved unit carried by a quantity result in this context.
+    pub resolved_unit: Option<SymbolId>,
     pub unbound_inputs: Box<[crate::PublishedUnboundInput]>,
 }
 

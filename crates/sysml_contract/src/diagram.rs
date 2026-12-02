@@ -288,3 +288,7 @@ impl DiagramRelationshipKind {
         }
     }
 }
+/// General View shorthand edges for SysML use cases (Table 23).
+pub const CASE_ACTOR_EDGE: &str = "case-actor";
+pub const CASE_SUBJECT_EDGE: &str = "case-subject";
+pub const INCLUDE_USE_CASE_EDGE: &str = "include-use-case";

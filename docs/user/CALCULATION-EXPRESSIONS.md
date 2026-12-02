@@ -4,6 +4,16 @@ Spec42 distinguishes parsing, semantic resolution and evaluation. A parsed expre
 resolve its references without being executable by the model-level evaluator. A clean
 validation result therefore does not guarantee a computed value.
 
+In VS Code, Spec42 shows computed feature values next to their expressions and inherited roll-up
+results next to the usage that provides the inputs. It also shows types inherited through
+redefinition or subsetting. Both are on by default. Use `spec42.inlayHints.evaluatedValues` and
+`spec42.inlayHints.implicitTypes` to control them independently.
+
+To try a computed hint with the bundled models, add
+`attribute nominalMillivolts : Integer = 3 * 1500;` to `BatteryOutlet` in the timer model,
+or `attribute nominalMillivolts : Integer = 12 * 1000;` to `PowerPort` in the drone model.
+The editor shows `⇒ 4500` and `⇒ 12000` respectively.
+
 ## Inherited roll-ups
 
 Define a roll-up such as `attribute totalMass : MassValue = chassis.mass + supply.mass;`

@@ -242,6 +242,29 @@ impl LanguageServer for Backend {
     }
 
     async fn did_change_configuration(&self, params: DidChangeConfigurationParams) {
+        let settings = params.settings.get("spec42").unwrap_or(&params.settings);
+        if let Some(hints) = settings.get("inlayHints") {
+            if let (Some(runtime), Ok(hints)) = (
+                self.runtime_config.get(),
+                serde_json::from_value(hints.clone()),
+            ) {
+                let changed = {
+                    let mut current = runtime.inlay_hints.lock().expect("inlay hint settings");
+                    std::mem::replace(&mut *current, hints) != hints
+                };
+                if changed {
+                    documents::refresh_inlay_hints(&self.client, &self.runtime_config).await;
+                }
+            }
+            // VS Code pushes the `spec42.inlayHints` section alone; that payload says nothing
+            // about libraries. A client that pushes more is reconfigured as before.
+            if settings
+                .as_object()
+                .is_some_and(|section| section.keys().all(|key| key == "inlayHints"))
+            {
+                return;
+            }
+        }
         self.projects
             .set_library_defaults(documents::configured_library_paths(
                 &self.config,
@@ -563,8 +586,21 @@ impl LanguageServer for Backend {
     }
 
     async fn inlay_hint(&self, params: InlayHintParams) -> Result<Option<Vec<InlayHint>>> {
-        let state = self.state_for_uri(&params.text_document.uri)?;
-        features::inlay_hint(&state, params.text_document.uri, params.range)
+        let state = self.source_state_for_uri(&params.text_document.uri)?;
+        require_current_analysis(&state)?;
+        let settings = *self
+            .runtime_config
+            .get()
+            .expect("initialize precedes all other LSP requests")
+            .inlay_hints
+            .lock()
+            .expect("inlay hint settings");
+        Ok(Some(features::inlay_hint(
+            &state,
+            params.text_document.uri,
+            params.range,
+            settings,
+        )))
     }
 
     async fn formatting(&self, params: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {

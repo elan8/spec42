@@ -1032,6 +1032,18 @@ impl PublishedResolution {
         self.model.evaluate(symbol)
     }
 
+    /// The same contextual evaluation rows used in the whole-model projection, for one context.
+    pub fn contextual_evaluations(
+        &self,
+        context: SymbolId,
+    ) -> QueryOutcome<Box<[ProjectedContextualEvaluation]>> {
+        if let Err(outcome) = self.model.single_declaration(context) {
+            return outcome;
+        }
+        self.model
+            .resolved_outcome(self.model.contextual_evaluations_for_projection(context))
+    }
+
     /// The resolved structure of one element's authored constraint / calc / value expression.
     ///
     /// Every feature reference is paired with the specific inherited or redefined feature it
@@ -1605,7 +1617,14 @@ impl DebugQueries<'_> {
     }
 
     pub fn write_diagnostics_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {
-        self.model.write_diagnostics_sexpr(output)
+        self.model.write_diagnostics_sexpr(output, false)
+    }
+
+    pub fn write_diagnostics_with_messages_sexpr(
+        &self,
+        output: &mut dyn fmt::Write,
+    ) -> fmt::Result {
+        self.model.write_diagnostics_sexpr(output, true)
     }
 
     pub fn write_navigation_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {

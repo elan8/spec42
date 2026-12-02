@@ -148,8 +148,10 @@ fn build_elk_layout_options(
         ("elk.json.edgeCoords", "ROOT"),
     ];
     let per_kind: &[(&str, &str)] = match kind {
+        // Left to right, like an Interconnection View: a specialization tree reads from the specific
+        // to the general, and a use case diagram stands its actors beside the use cases.
         ElkViewKind::General => &[
-            ("elk.direction", "DOWN"),
+            ("elk.direction", "RIGHT"),
             ("elk.spacing.nodeNode", "40"),
             ("elk.layered.spacing.nodeNodeBetweenLayers", "64"),
             ("elk.spacing.edgeNode", "20"),
@@ -225,10 +227,18 @@ fn general_node_box(node: &Value) -> (f64, f64, crate::sysml_node::Compartments)
     let label = as_string(field(node, "label"), "");
     let kind = as_string(field(node, "kind"), "");
     let attributes = node_attributes(node);
-    let compartments = collect_compartments(&label, &kind, &attributes);
+    let compartments = crate::nodes::general_compartments(
+        collect_compartments(&label, &kind, &attributes),
+        &attributes,
+    );
     let state = node_chrome_state_from_attributes(&attributes);
     let width = compute_node_width(&compartments, &state);
     let height = compute_node_height(&compartments, width, &state);
+    let height = if crate::nodes::is_case_actor(&attributes) {
+        height.max(84.0)
+    } else {
+        height
+    };
     (width, height, compartments)
 }
 
@@ -396,13 +406,14 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     } else {
         None
     };
+    let layout_options = build_elk_layout_options(
+        ElkViewKind::General,
+        &[("elk.hierarchyHandling", hierarchy_handling)],
+    );
     Some(GeneralElkGraphBuild {
         graph: json!({
             "id": "root",
-            "layoutOptions": build_elk_layout_options(
-                ElkViewKind::General,
-                &[("elk.hierarchyHandling", hierarchy_handling)],
-            ),
+            "layoutOptions": layout_options,
             "children": children,
             "edges": edges,
         }),
