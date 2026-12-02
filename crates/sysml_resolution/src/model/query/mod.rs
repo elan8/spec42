@@ -5411,7 +5411,7 @@ impl<D> SemanticModel<D> {
         })
     }
 
-    fn contextual_evaluations_for_projection(
+    pub(crate) fn contextual_evaluations_for_projection(
         &self,
         symbol: SymbolId,
     ) -> Box<[crate::ProjectedContextualEvaluation]> {

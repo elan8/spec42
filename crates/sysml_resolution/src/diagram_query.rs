@@ -2313,23 +2313,25 @@ impl PublishedResolution {
                                 .map(|literal| (*candidate, literal)),
                             _ => None,
                         };
-                        let text = if let Some((candidate, literal)) = literal {
+                        if let Some((_, literal)) = literal {
                             attribute_literals.insert(cells.len(), literal);
-                            let value = match literal.value {
-                                DiagramTableLiteralValue::Boolean(value) => value.to_string(),
-                                DiagramTableLiteralValue::Integer(value) => value.to_string(),
-                            };
-                            match self.symbol_name(candidate) {
-                                Some(name) => format!("{name} = {value}"),
-                                None => value,
-                            }
-                        } else {
-                            selected
-                                .iter()
-                                .filter_map(|candidate| self.symbol_name(*candidate))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        };
+                        }
+                        // The value shown is the feature's value for this row, whether or not
+                        // the cell can edit it: an inherited value or a computed one shows too.
+                        let text = selected
+                            .iter()
+                            .filter_map(|candidate| {
+                                let value = self
+                                    .table_cell_value(*element, *candidate)
+                                    .map(|value| value.display_text());
+                                match (self.symbol_name(*candidate), value) {
+                                    (Some(name), Some(value)) => Some(format!("{name} = {value}")),
+                                    (Some(name), None) => Some(name.to_owned()),
+                                    (None, value) => value,
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
                         cells.push((!text.is_empty()).then(|| text.into_boxed_str()));
                     }
                 }
@@ -2345,6 +2347,39 @@ impl PublishedResolution {
             columns: columns.into_boxed_slice(),
             rows: rows.into_boxed_slice(),
         }
+    }
+
+    /// The value of `feature` for the row element `row`: its evaluation in that
+    /// element's context where the element inherits the feature's expression, else the feature's
+    /// own evaluation. `None` where neither settles on a value.
+    fn table_cell_value(&self, row: SymbolId, feature: SymbolId) -> Option<crate::EvaluatedScalar> {
+        let contextual = self
+            .model
+            .contextual_evaluations_for_projection(row)
+            .iter()
+            .filter(|evaluation| {
+                [
+                    evaluation.element,
+                    evaluation.authored_element,
+                    evaluation.effective_element,
+                ]
+                .contains(&feature)
+            })
+            .find_map(|evaluation| match &evaluation.outcome {
+                crate::ContextualEvaluationOutcome::Resolved(
+                    crate::EvaluationState::Evaluated(value),
+                ) => Some(value.clone()),
+                _ => None,
+            });
+        contextual.or_else(|| match self.evaluate(feature).answer {
+            QueryAnswer::Resolved(evaluation) => match evaluation.state {
+                // Written or computed alike: the cell shows the value either way.
+                crate::EvaluationState::Literal(value)
+                | crate::EvaluationState::Evaluated(value) => Some(value),
+                _ => None,
+            },
+            _ => None,
+        })
     }
 
     fn table_attribute_literal(

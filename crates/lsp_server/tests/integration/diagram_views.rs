@@ -254,7 +254,9 @@ fn requirement_table_attribute_edit_uses_one_authored_literal() {
     let limit = row("Limit 🧪");
     assert_eq!(rows[limit]["cells"][threshold], "threshold = 21");
     assert_eq!(rows[limit]["cells"][enabled], "enabled = true");
-    assert_eq!(rows[row("Derived")]["cells"][threshold], "threshold");
+    // An inherited or computed value shows, though only an authored literal can be edited.
+    assert_eq!(rows[row("Derived")]["cells"][threshold], "threshold = 21");
+    assert_eq!(rows[row("Calculated")]["cells"][threshold], "threshold = 3");
     assert_eq!(
         rows[limit]["editableAttributeColumns"],
         json!([threshold.min(enabled), threshold.max(enabled)])
