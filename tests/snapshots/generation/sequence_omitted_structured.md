@@ -882,7 +882,7 @@ package Repro {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:9e3eaeb6ea9ab6d45ae4ca07a341d4f8bbfb883a7416303bcedceaf79478b0cc",
   "documents": [
     {

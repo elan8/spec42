@@ -1336,6 +1336,16 @@ impl GeneratorModelView {
                     sysml_query::resolved_slice::DiagramEdgeKind::InitialState => {
                         DiagramEdgeKind::InitialState
                     }
+                    sysml_query::resolved_slice::DiagramEdgeKind::Traceability(kind) => {
+                        use spec42_generator_protocol::RelationshipKind as Wire;
+                        use sysml_query::resolved_slice::DiagramTraceabilityKind as Owned;
+                        DiagramEdgeKind::Relationship(match kind {
+                            Owned::Satisfy => Wire::Satisfy,
+                            Owned::NotSatisfy => Wire::NotSatisfy,
+                            Owned::Verify => Wire::Verify,
+                            Owned::Derivation => Wire::Derivation,
+                        })
+                    }
                     sysml_query::resolved_slice::DiagramEdgeKind::Relationship(kind) => {
                         DiagramEdgeKind::Relationship(
                             spec42_generator_protocol::RelationshipKind::parse(kind),
@@ -1689,18 +1699,49 @@ impl GeneratorModelView {
                 })
             })
             .collect::<Result<Vec<_>, ModelQueryError>>()?;
-        let metadata = diagram_metadata(
-            view.kind,
-            &roots,
-            &elements,
-            &relationships,
-            &edges,
-            &scene,
-            browser_rows,
-            port_families,
-        );
+        let rendering = projection
+            .rendering
+            .map(|rendering| self.diagram_rendering(rendering))
+            .transpose()?;
+        let interconnection_metadata = (view.kind == DiagramViewKind::GeneralView
+            && matches!(
+                rendering,
+                Some(spec42_generator_protocol::DiagramRendering::Supported {
+                    kind: spec42_generator_protocol::DiagramRenderingKind::InterconnectionDiagram,
+                    ..
+                })
+            ))
+        .then(|| {
+            diagram_metadata(
+                DiagramViewKind::InterconnectionView,
+                &roots,
+                &elements,
+                &relationships,
+                &edges,
+                &scene,
+                Vec::new(),
+                port_families.clone(),
+            )
+        });
+        let metadata =
+            if let Some(spec42_generator_protocol::DiagramRendering::Matrix { selection, .. }) =
+                &rendering
+            {
+                grid_metadata(&roots, &elements, &edges, Some(*selection))
+            } else {
+                diagram_metadata(
+                    view.kind,
+                    &roots,
+                    &elements,
+                    &relationships,
+                    &edges,
+                    &scene,
+                    browser_rows,
+                    port_families,
+                )
+            };
         Ok(DiagramViewProjection {
-            schema_version: 1,
+            schema_version: 3,
             model_digest: self.model_digest.clone(),
             view,
             completeness: if reasons.is_empty() {
@@ -1720,6 +1761,17 @@ impl GeneratorModelView {
             edges,
             metadata,
             scene,
+            rendering,
+            element_table: projection
+                .element_table
+                .map(|table| self.diagram_element_table(table))
+                .transpose()?,
+            textual_notation: projection
+                .textual_fragments
+                .as_deref()
+                .map(|fragments| self.diagram_textual_notation(fragments))
+                .transpose()?,
+            interconnection_metadata,
         })
     }
 
@@ -2165,6 +2217,178 @@ impl GeneratorModelView {
         })
     }
 
+    fn diagram_textual_notation(
+        &self,
+        fragments: &[sysml_query::resolved_slice::DiagramTextualFragment],
+    ) -> Result<String, ModelQueryError> {
+        use language_service::formatting::{format_document_text, FormatOptions};
+        let mut excerpts = Vec::new();
+        for fragment in fragments {
+            // A fragment whose text this publication cannot slice is named, not dropped, and
+            // never fails the view the rest of the notation can still show.
+            let excerpt = self.textual_excerpt(fragment).unwrap_or_else(|| {
+                format!(
+                    "// The source text of an exposed element in {} is unavailable.",
+                    self.model
+                        .document_identity(fragment.source.document)
+                        .unwrap_or("an unknown document")
+                )
+            });
+            excerpts.push(excerpt);
+        }
+        Ok(format_document_text(
+            &excerpts.join("\n\n"),
+            FormatOptions {
+                tab_size: 4,
+                insert_spaces: true,
+            },
+        )
+        .trim_end()
+        .to_owned())
+    }
+
+    /// The authored text of one fragment, without its excluded members. An excluded member goes
+    /// with the indentation before it and the line break after it, so it leaves no blank line.
+    fn textual_excerpt(
+        &self,
+        fragment: &sysml_query::resolved_slice::DiagramTextualFragment,
+    ) -> Option<String> {
+        use language_service::text::position_to_byte_offset;
+        let source = self.model.source_text(fragment.source.document)?;
+        let offset = |position: sysml_query::resolved_slice::TextPosition| {
+            position_to_byte_offset(source, position.line, position.character)
+        };
+        let bytes = source.as_bytes();
+        let mut cursor = offset(fragment.source.range.start)?;
+        let end = offset(fragment.source.range.end)?;
+        let mut excerpt = String::new();
+        for range in &fragment.excluded {
+            let mut excluded_start = offset(range.start)?;
+            let mut excluded_end = offset(range.end)?;
+            let line_start = source[..excluded_start]
+                .rfind('\n')
+                .map_or(0, |newline| newline + 1);
+            let rest_of_line = source[excluded_end..]
+                .find('\n')
+                .map_or(source.len(), |newline| excluded_end + newline);
+            // A member on lines of its own takes those lines with it.
+            if source[line_start..excluded_start].trim().is_empty()
+                && source[excluded_end..rest_of_line].trim().is_empty()
+            {
+                excluded_start = line_start.max(cursor);
+                excluded_end = (rest_of_line + 1).min(bytes.len()).min(end);
+            }
+            if cursor < excluded_start {
+                excerpt.push_str(source.get(cursor..excluded_start)?);
+            }
+            cursor = cursor.max(excluded_end);
+        }
+        excerpt.push_str(source.get(cursor..end)?);
+        Some(excerpt.trim().to_owned())
+    }
+
+    fn diagram_element_table(
+        &self,
+        table: sysml_query::resolved_slice::DiagramElementTable,
+    ) -> Result<spec42_generator_protocol::DiagramElementTable, ModelQueryError> {
+        use spec42_generator_protocol::{
+            DiagramElementTable, DiagramTableColumn as Wire, DiagramTableRow,
+        };
+        use sysml_query::resolved_slice::DiagramTableColumn as Owned;
+        let columns = table
+            .columns
+            .into_vec()
+            .into_iter()
+            .map(|column| {
+                Ok(match column {
+                    Owned::Identifier => Wire::Identifier,
+                    Owned::Name => Wire::Name,
+                    Owned::Documentation => Wire::Documentation,
+                    Owned::View { view, name } => Wire::View {
+                        view: self.diagram_reference(view)?,
+                        name: name.into(),
+                    },
+                })
+            })
+            .collect::<Result<_, ModelQueryError>>()?;
+        let rows = table
+            .rows
+            .into_vec()
+            .into_iter()
+            .map(|row| {
+                Ok(DiagramTableRow {
+                    element: self.diagram_reference(row.element)?,
+                    source: source_reference(
+                        &row.source,
+                        self.model
+                            .document_identity(row.source.document)
+                            .unwrap_or_default(),
+                    ),
+                    cells: row
+                        .cells
+                        .into_vec()
+                        .into_iter()
+                        .map(|cell| cell.map(String::from))
+                        .collect(),
+                })
+            })
+            .collect::<Result<_, ModelQueryError>>()?;
+        Ok(DiagramElementTable { columns, rows })
+    }
+
+    fn diagram_rendering(
+        &self,
+        rendering: sysml_query::resolved_slice::DiagramRendering,
+    ) -> Result<spec42_generator_protocol::DiagramRendering, ModelQueryError> {
+        use spec42_generator_protocol::{
+            DiagramRendering as Wire, DiagramRenderingKind as WireKind,
+        };
+        use sysml_query::resolved_slice::{
+            DiagramRendering as Owned, DiagramRenderingKind as OwnedKind,
+        };
+        let kind_id = |kind| match kind {
+            OwnedKind::ElementTable => WireKind::ElementTable,
+            OwnedKind::InterconnectionDiagram => WireKind::InterconnectionDiagram,
+            OwnedKind::TreeDiagram => WireKind::TreeDiagram,
+            OwnedKind::TextualNotation => WireKind::TextualNotation,
+            OwnedKind::RelationshipMatrix => WireKind::RelationshipMatrix,
+        };
+        Ok(match rendering {
+            Owned::Supported { target, kind } => Wire::Supported {
+                target: self.diagram_reference(target)?,
+                kind: kind_id(kind),
+            },
+            Owned::Unsupported { target, kind } => Wire::Unsupported {
+                target: self.diagram_reference(target)?,
+                kind: kind.map(kind_id),
+            },
+            Owned::Matrix { target, selection } => {
+                use spec42_generator_protocol::{
+                    DiagramMatrixRelationship as WireRelationship, DiagramMatrixRows as WireRows,
+                };
+                use sysml_query::resolved_slice::{
+                    DiagramMatrixRelationship as OwnedRelationship, DiagramMatrixRows as OwnedRows,
+                };
+                Wire::Matrix {
+                    target: self.diagram_reference(target)?,
+                    selection: spec42_generator_protocol::DiagramMatrixSelection {
+                        relationship: match selection.relationship {
+                            OwnedRelationship::Satisfaction => WireRelationship::Satisfaction,
+                            OwnedRelationship::Verification => WireRelationship::Verification,
+                            OwnedRelationship::Derivation => WireRelationship::Derivation,
+                        },
+                        rows: match selection.rows {
+                            OwnedRows::Source => WireRows::Source,
+                            OwnedRows::Target => WireRows::Target,
+                        },
+                    },
+                }
+            }
+            Owned::Unresolved => Wire::Unresolved,
+            Owned::Ambiguous => Wire::Ambiguous,
+        })
+    }
+
     fn diagram_incomplete_reason(
         &self,
         reason: sysml_query::resolved_slice::DiagramIncompleteReason,
@@ -2234,6 +2458,9 @@ impl GeneratorModelView {
             Owned::ViewFilterUnresolved => DiagramIncompleteReason::ViewFilterUnresolved,
             Owned::ViewFilterAmbiguous => DiagramIncompleteReason::ViewFilterAmbiguous,
             Owned::ViewFilterUnsupported => DiagramIncompleteReason::ViewFilterUnsupported,
+            Owned::ViewRenderingUnresolved => DiagramIncompleteReason::ViewRenderingUnresolved,
+            Owned::ViewRenderingAmbiguous => DiagramIncompleteReason::ViewRenderingAmbiguous,
+            Owned::ViewRenderingUnsupported => DiagramIncompleteReason::ViewRenderingUnsupported,
             Owned::GeometryFactsUnavailable => DiagramIncompleteReason::GeometryFactsUnavailable,
             Owned::SequenceMessageEndpointOutsideLifeline => {
                 DiagramIncompleteReason::SequenceMessageEndpointOutsideLifeline
@@ -2561,7 +2788,7 @@ fn diagram_metadata(
                 .collect(),
             rows: browser_rows,
         },
-        DiagramViewKind::GridView => grid_metadata(roots, elements, edges),
+        DiagramViewKind::GridView => grid_metadata(roots, elements, edges, None),
         DiagramViewKind::GeometryView => DiagramViewMetadata::Geometry {
             elements: elements
                 .iter()
@@ -2581,8 +2808,12 @@ fn grid_metadata(
     roots: &[DiagramOccurrenceIdentity],
     elements: &[DiagramElement],
     edges: &[DiagramEdge],
+    selection: Option<spec42_generator_protocol::DiagramMatrixSelection>,
 ) -> DiagramViewMetadata {
-    use spec42_generator_protocol::{DiagramGridCell, DiagramGridLayout};
+    use spec42_generator_protocol::{
+        DiagramGridCell, DiagramGridLayout, DiagramMatrixRelationship, DiagramMatrixRows,
+        RelationshipKind,
+    };
     let declared = |occurrence: &DiagramOccurrenceIdentity| {
         elements
             .iter()
@@ -2601,11 +2832,31 @@ fn grid_metadata(
     let roots = roots.as_slice();
     let relationships = edges
         .iter()
-        .filter(|edge| matches!(edge.kind, DiagramEdgeKind::Relationship(_)))
-        .filter(|edge| roots.contains(&edge.source_occurrence))
-        .filter(|edge| roots.contains(&edge.target_occurrence))
+        .enumerate()
+        .filter(|(_, edge)| {
+            matches!(
+                (&edge.kind, selection.map(|value| value.relationship)),
+                (DiagramEdgeKind::Relationship(_), None)
+                    | (
+                        DiagramEdgeKind::Relationship(
+                            RelationshipKind::Satisfy | RelationshipKind::NotSatisfy,
+                        ),
+                        Some(DiagramMatrixRelationship::Satisfaction),
+                    )
+                    | (
+                        DiagramEdgeKind::Relationship(RelationshipKind::Verify),
+                        Some(DiagramMatrixRelationship::Verification),
+                    )
+                    | (
+                        DiagramEdgeKind::Relationship(RelationshipKind::Derivation),
+                        Some(DiagramMatrixRelationship::Derivation),
+                    )
+            )
+        })
+        .filter(|(_, edge)| roots.contains(&edge.source_occurrence))
+        .filter(|(_, edge)| roots.contains(&edge.target_occurrence))
         .collect::<Vec<_>>();
-    if relationships.is_empty() {
+    if relationships.is_empty() && selection.is_none() {
         // The elements that declare a relationship are drawn as cells, never as rows.
         let origins = edges
             .iter()
@@ -2623,24 +2874,36 @@ fn grid_metadata(
             cells: Vec::new(),
         };
     }
-    let along = |end: fn(&DiagramEdge) -> &DiagramOccurrenceIdentity| {
+    type EdgeEnd = fn(&DiagramEdge) -> &DiagramOccurrenceIdentity;
+    let along = |end: EdgeEnd| {
         roots
             .iter()
-            .filter(|root| relationships.iter().any(|edge| end(edge) == *root))
+            .filter(|root| relationships.iter().any(|(_, edge)| end(edge) == *root))
             .cloned()
             .collect::<Vec<_>>()
     };
+    let (row, column): (EdgeEnd, EdgeEnd) =
+        if selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target) {
+            (
+                |edge| &edge.target_occurrence,
+                |edge| &edge.source_occurrence,
+            )
+        } else {
+            (
+                |edge| &edge.source_occurrence,
+                |edge| &edge.target_occurrence,
+            )
+        };
     DiagramViewMetadata::Grid {
         layout: DiagramGridLayout::RelationshipMatrix,
-        rows: along(|edge| &edge.source_occurrence),
-        columns: along(|edge| &edge.target_occurrence),
+        rows: along(row),
+        columns: along(column),
         cells: relationships
             .iter()
-            .map(|edge| DiagramGridCell {
-                row: edge.source_occurrence.clone(),
-                column: edge.target_occurrence.clone(),
-                origin: edge.origin_occurrence.clone(),
-                kind: edge.kind.clone(),
+            .map(|(edge_index, edge)| DiagramGridCell {
+                row: row(edge).clone(),
+                column: column(edge).clone(),
+                edge: *edge_index as u32,
             })
             .collect(),
     }

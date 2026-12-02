@@ -1,5 +1,5 @@
 //! Port of `prepareViewData` and every shipped-view prepare path (general, interconnection,
-//! sequence, action-flow, state-transition, browser, grid, geometry), including schema-14 typed
+//! sequence, action-flow, state-transition, browser, grid, geometry), including typed
 //! products.
 
 use std::collections::{HashMap, HashSet};
@@ -2983,6 +2983,56 @@ fn prepare_typed_action_flow(
     }))
 }
 
+fn prepare_element_table(
+    name: &str,
+    table: diagram_product::wire::ElementTable,
+    references: &[Value],
+    navigation: &NavigationFn<'_>,
+) -> Result<Value, String> {
+    use diagram_product::wire::ElementTableColumn;
+    let columns = table
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            let label = match column {
+                ElementTableColumn::Identifier => "Identifier",
+                ElementTableColumn::Name => "Name",
+                ElementTableColumn::Documentation => "Documentation",
+                ElementTableColumn::View { name, .. } => name,
+            };
+            json!({ "key": format!("c:{index}"), "label": label })
+        })
+        .collect::<Vec<_>>();
+    let mut nodes = Vec::new();
+    let mut cells = Vec::new();
+    for (index, row) in table.rows.into_iter().enumerate() {
+        if row.cells.len() != columns.len() {
+            return Err("element table row has a mismatched column count".to_owned());
+        }
+        let reference = references
+            .get(row.reference)
+            .ok_or_else(|| "element table row has an invalid reference".to_owned())?;
+        let source = navigation(&json!(row.source));
+        let id = format!("table:{index}");
+        nodes.push(json!({
+            "id": id, "label": row.cells.get(1).and_then(Option::as_deref).unwrap_or_default(),
+            "kind": "Element", "uri": field(&source, "uri"), "range": field(&source, "range"),
+            "attributes": { "semanticReference": reference },
+        }));
+        let mut cell = Map::new();
+        cell.insert("id".to_owned(), json!(id));
+        for (index, value) in row.cells.into_iter().enumerate() {
+            cell.insert(format!("c:{index}"), json!(value));
+        }
+        cells.push(cell);
+    }
+    Ok(json!({
+        "title": name, "view": "grid-view", "nodes": nodes, "edges": [],
+        "meta": { "elementTable": true, "columns": columns, "cells": cells, "provisional": false },
+    }))
+}
+
 fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>> {
     if field(input, "schemaVersion").as_u64() != Some(u64::from(diagram_product::SCHEMA_VERSION)) {
         if input.get("selectedView").is_some() && input.get("projection").is_some() {
@@ -3003,7 +3053,33 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     if field(projection, "kind").as_str() != Some(selected_kind) {
         return None;
     }
+    if let Some(rendering) = input.get("rendering") {
+        let error = match field(rendering, "status").as_str() {
+            Some("supported") => None,
+            Some("unsupported") => Some(format!(
+                "Rendering {} is unsupported for {selected_kind}.",
+                field(rendering, "kind")
+                    .as_str()
+                    .unwrap_or("selected by the view"),
+            )),
+            Some("unresolved") => Some("The view rendering could not be resolved.".to_owned()),
+            Some("ambiguous") => Some("The view rendering is ambiguous.".to_owned()),
+            _ => Some("The view rendering has an invalid status.".to_owned()),
+        };
+        if let Some(error) = error {
+            return Some(Err(error));
+        }
+    }
     let selected_name = selected.get("name")?.as_str()?;
+    let rendering_kind = field(field(input, "rendering"), "kind").as_str();
+    if rendering_kind == Some("textual-notation") {
+        return Some(input.get("textualNotation").and_then(Value::as_str)
+            .ok_or_else(|| "the projected textual notation is missing".to_owned())
+            .map(|text| json!({
+                "title": selected_name, "view": "textual-notation", "nodes": [], "edges": [],
+                "meta": { "text": text, "projectionLimitations": field(field(input, "completeness"), "reasons") },
+            })));
+    }
     let projection_nodes = projection.get("nodes")?.as_array()?;
     let projection_edges = projection.get("edges")?.as_array()?;
     let navigation: NavigationFn<'_> = Box::new(move |index: &Value| {
@@ -3030,6 +3106,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             },
         })
     });
+    if field(field(input, "rendering"), "kind").as_str() == Some("element-table") {
+        return Some(
+            serde_json::from_value(field(input, "elementTable").clone())
+                .map_err(|error| format!("invalid element table: {error}"))
+                .and_then(|table| {
+                    prepare_element_table(selected_name, table, &references, &navigation)
+                }),
+        );
+    }
     if selected_kind == "action-flow-view" {
         return Some(prepare_typed_action_flow(
             selected_name,
@@ -3245,13 +3330,24 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             },
         })));
     }
-    if selected_kind == "interconnection-view" {
+    if selected_kind == "interconnection-view" || rendering_kind == Some("interconnection-diagram")
+    {
+        let metadata = if selected_kind == "interconnection-view" {
+            field(projection, "metadata")
+        } else {
+            field(input, "interconnectionMetadata")
+        };
+        if !metadata.is_object() {
+            return Some(Err(
+                "the projected interconnection metadata is missing".to_owned()
+            ));
+        }
         return Some(Ok(prepare_interconnection_from_typed_projection(
             selected_name,
             projection_nodes,
             projection_edges,
             field(projection, "exposedRoots"),
-            field(projection, "metadata"),
+            metadata,
             &references,
             as_array(field(projection, "relationships")),
             &navigation,
@@ -3374,9 +3470,33 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         attributes.insert("typedCompartments".into(), Value::Array(compartments));
         nodes[owner_index]["attributes"] = Value::Object(attributes);
     }
+    let tree = rendering_kind == Some("tree-diagram");
+    // A tree draws decomposition only. A relationship edge it leaves out would have hidden the
+    // node of the relationship itself (a satisfy or connection usage); without the edge that node
+    // would reappear as a loose box, so it goes too, with every edge that touches it.
+    let tree_relationship_nodes: HashSet<String> = if tree {
+        projection_edges
+            .iter()
+            .filter(|edge| {
+                !matches!(
+                    field(edge, "kind").as_str(),
+                    Some("containment" | "noncomposite-membership")
+                )
+            })
+            .filter_map(|edge| {
+                let origin = field(edge, "origin").as_u64()?;
+                let endpoint = |name| field(edge, name).as_u64();
+                (Some(origin) != endpoint("source") && Some(origin) != endpoint("target"))
+                    .then(|| format!("n:{origin}"))
+            })
+            .collect()
+    } else {
+        HashSet::new()
+    };
     let edges: Vec<Value> = projection_edges
         .iter()
         .enumerate()
+        .filter(|(_, edge)| !tree || matches!(field(edge, "kind").as_str(), Some("containment" | "noncomposite-membership")))
         .map(|(index, edge)| {
             let origin = field(edge, "origin").as_u64().map(|i| format!("n:{i}"));
             json!({
@@ -3384,7 +3504,7 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                 "source": format!("n:{}", as_string(field(edge, "source"), "")),
                 "target": format!("n:{}", as_string(field(edge, "target"), "")),
                 "label": "",
-                "edgeKind": normalize_edge_kind(&as_string(field(edge, "kind"), "relationship")),
+                "edgeKind": if tree { "decomposition".to_owned() } else { normalize_edge_kind(&as_string(field(edge, "kind"), "relationship")) },
                 "attributes": {
                     "typedProjection": true,
                     "originNodeId": origin,
@@ -3429,6 +3549,18 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     });
     if let Some(sequence_diagram) = sequence_diagram {
         meta["sequenceDiagram"] = sequence_diagram;
+    }
+    let mut edges = edges;
+    if tree {
+        meta["treeDiagram"] = json!(true);
+        nodes.retain(|node| !tree_relationship_nodes.contains(&as_string(field(node, "id"), "")));
+        edges.retain(|edge| {
+            !tree_relationship_nodes.contains(&as_string(field(edge, "source"), ""))
+                && !tree_relationship_nodes.contains(&as_string(field(edge, "target"), ""))
+        });
+        for node in &mut nodes {
+            node["attributes"]["typedCompartments"] = json!([]);
+        }
     }
     let mut prepared = json!({
         "title": selected_name,

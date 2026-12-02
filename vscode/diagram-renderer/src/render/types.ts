@@ -68,6 +68,7 @@ export const NATIVE_DIAGRAM_VIEWS = new Set([
   "browser-view",
   "grid-view",
   "geometry-view",
+  "textual-notation",
 ]);
 
 export function isNativeDiagramView(view: string): boolean {

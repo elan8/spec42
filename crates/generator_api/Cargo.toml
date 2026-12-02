@@ -5,6 +5,7 @@ edition.workspace = true
 description = "Runtime-neutral semantic and artifact API for Spec42 generators"
 
 [dependencies]
+language_service = { path = "../language_service" }
 sysml_query = { path = "../sysml_query" }
 spec42-generator-protocol = { path = "../generator_protocol" }
 serde = { workspace = true }

@@ -170,9 +170,15 @@ pub fn render_grid_view(
     let columns = grid_columns(prepared);
     let table_width: f64 = columns.iter().map(|column| column.width).sum();
     let row_height = 30.0;
+    let element_table = field(&prepared.meta, "elementTable") == &Value::Bool(true);
 
     let mut root = Element::new("g").attr("class", "viz-root");
-    root = root.child(title_text(prepared.title.as_str(), "Grid View", theme));
+    let notation = if element_table {
+        "Element Table"
+    } else {
+        "Grid View"
+    };
+    root = root.child(title_text(prepared.title.as_str(), notation, theme));
     if field(&prepared.meta, "provisional") == &Value::Bool(true) {
         root = root.child(provisional_badge(theme, "provisional SysML notation"));
     }
@@ -203,27 +209,57 @@ pub fn render_grid_view(
             );
         x += column.width;
     }
+    let mut row_top = row_height;
     for (row_index, row) in cells.iter().enumerate() {
+        let contents = columns
+            .iter()
+            .map(|column| {
+                let value = as_string(field(row, &column.key), "");
+                if element_table {
+                    value
+                        .lines()
+                        .flat_map(|line| crate::sysml_node::wrap_element_name(line, 34, usize::MAX))
+                        .collect::<Vec<_>>()
+                } else {
+                    let max_chars = if column.width > 100.0 { 28 } else { 8 };
+                    vec![truncate_label(&value, max_chars)]
+                }
+            })
+            .collect::<Vec<_>>();
+        let line_count = contents.iter().map(Vec::len).max().unwrap_or(1).max(1);
+        let height = row_height + (line_count - 1) as f64 * 14.0;
         let mut group = Element::new("g")
             .attr("class", "grid-row")
             .attr(
                 "data-node-id",
-                node_id_from_meta(row, &prepared.nodes, row_index, "grid-row"),
+                if element_table {
+                    as_string(field(row, "id"), "")
+                } else {
+                    node_id_from_meta(row, &prepared.nodes, row_index, "grid-row")
+                },
             )
-            .attr(
-                "transform",
-                format!("translate(0,{})", n((row_index + 1) as f64 * row_height)),
-            );
+            .attr("transform", format!("translate(0,{})", n(row_top)));
         x = 0.0;
-        for column in &columns {
-            let cell_text = as_string(field(row, &column.key), "");
-            let max_chars = if column.width > 100.0 { 28 } else { 8 };
+        for (column, lines) in columns.iter().zip(contents) {
             let mut text = Element::new("text")
                 .attr_f("x", x + 10.0)
                 .attr_f("y", 20.0)
                 .style("font-size", "10px")
-                .style("fill", theme.text_primary)
-                .text(truncate_label(&cell_text, max_chars));
+                .style("fill", theme.text_primary);
+            if element_table {
+                text =
+                    text.child(Element::new("title").text(as_string(field(row, &column.key), "")));
+                for (line, content) in lines.into_iter().enumerate() {
+                    text = text.child(
+                        Element::new("tspan")
+                            .attr_f("x", x + 10.0)
+                            .attr_f("y", 20.0 + line as f64 * 14.0)
+                            .text(content),
+                    );
+                }
+            } else {
+                text = text.text(lines.into_iter().next().unwrap_or_default());
+            }
             if !column.notation_status.is_empty() {
                 text = text.attr("data-notation-status", column.notation_status.clone());
             }
@@ -233,7 +269,7 @@ pub fn render_grid_view(
                         .attr("class", "grid-cell")
                         .attr_f("x", x)
                         .attr_f("width", column.width)
-                        .attr_f("height", row_height)
+                        .attr_f("height", height)
                         .style(
                             "fill",
                             if row_index.is_multiple_of(2) {
@@ -248,6 +284,7 @@ pub fn render_grid_view(
                 .child(text);
             x += column.width;
         }
+        row_top += height;
         table = table.child(group);
     }
     root = root.child(table);
@@ -257,7 +294,7 @@ pub fn render_grid_view(
             0.0,
             0.0,
             left + table_width + 80.0,
-            top + (cells.len() + 2) as f64 * row_height + 80.0,
+            top + row_top + row_height + 80.0,
         ),
     )
 }

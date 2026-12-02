@@ -670,7 +670,7 @@ package Feed {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:8eee87c53a3e12643cbd8c06c4dabb66c85957aa9b39e6a7eedc0b9db8a0ff69",
   "documents": [
     {

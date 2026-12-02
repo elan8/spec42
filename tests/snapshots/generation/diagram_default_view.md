@@ -345,7 +345,7 @@ part def Trailer;
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:daf407744f452ba663a72d1b54322ace12fdb49a90942e8b6136ba4b9ef9a9f0",
   "documents": [
     {

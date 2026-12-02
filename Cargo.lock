@@ -903,6 +903,7 @@ dependencies = [
 name = "generator_api"
 version = "0.64.0"
 dependencies = [
+ "language_service",
  "serde",
  "sha2 0.11.1",
  "spec42-generator-protocol",

@@ -160,13 +160,22 @@ impl<D> SemanticModel<D> {
         ) {
             return self.query_outcome(QueryAnswer::Unsupported);
         }
-        let members = self
-            .effective_usage_members(view_id)
-            .into_iter()
-            .filter(|member| {
-                self.effective_membership_role(*member)
-                    == Some(crate::MembershipRole::ViewRendering)
-            });
+        let is_rendering = |member: &DeclarationId| {
+            self.effective_membership_role(*member) == Some(crate::MembershipRole::ViewRendering)
+        };
+        let mut members = self
+            .child_declarations(view_id)
+            .iter()
+            .copied()
+            .filter(is_rendering)
+            .collect::<Vec<_>>();
+        if members.is_empty() {
+            members.extend(
+                self.effective_usage_members(view_id)
+                    .into_iter()
+                    .filter(is_rendering),
+            );
+        }
         let mut renderings = Vec::new();
         let mut unsettled = false;
         let mut ambiguous = false;

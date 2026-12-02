@@ -276,6 +276,19 @@ describe("diagram viewer core", () => {
     };
     const product = parseDiagramProduct(JSON.stringify(value));
     assert.deepEqual(product, value);
+    const rendering = { status: "unsupported", target: 0, kind: "tree-diagram" };
+    const withRendering = JSON.stringify({
+      ...value,
+      rendering,
+      completeness: { status: "incomplete", reasons: [{ code: "view-rendering-unsupported" }] },
+    });
+    const unavailable = parseDiagramProduct(withRendering);
+    assert.deepEqual(unavailable.rendering, rendering);
+    assert.match(diagramLimitations(unavailable)[0].explanation, /unsupported for general-view/);
+    assert.throws(() => parseDiagramProduct(JSON.stringify({
+      ...value,
+      rendering: { ...rendering, target: 1 },
+    })));
     assert.equal(isEmptyIncompleteDiagramProduct(product), true);
     assert.equal(isEmptyIncompleteDiagramProduct({
       ...product,

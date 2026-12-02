@@ -96,13 +96,16 @@ pub use diagnostics::{
 pub use diagram_query::{
     DiagramBrowserMembers, DiagramBrowserRow, DiagramCompartment, DiagramCompartmentKind,
     DiagramCompartmentProvenance, DiagramDefaultView, DiagramEdge, DiagramEdgeKind, DiagramElement,
-    DiagramElementTyping, DiagramEndpointOccurrence, DiagramIncompleteReason, DiagramMembership,
+    DiagramElementTable, DiagramElementTyping, DiagramEndpointOccurrence, DiagramIncompleteReason,
+    DiagramMatrixRelationship, DiagramMatrixRows, DiagramMatrixSelection, DiagramMembership,
     DiagramNonstandardView, DiagramOccurrenceIdentity, DiagramProjectedView, DiagramRelationship,
-    DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget, DiagramScene,
-    DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
-    DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
+    DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget,
+    DiagramRendering, DiagramRenderingKind, DiagramScene, DiagramSemanticReference,
+    DiagramSequenceCycleStep, DiagramSequenceEndpoint, DiagramSequenceMessage,
+    DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTransitionFeature, DiagramViewCatalogEntry,
+    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
+    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry,
     DiagramViewDeclaration, DiagramViewKind, DiagramViewName, DiagramViewProjection,
 };
 pub use evaluation::{

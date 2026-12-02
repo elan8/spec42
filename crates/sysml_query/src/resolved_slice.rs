@@ -20,14 +20,17 @@ pub use sysml_resolution::{
     DerivedElementOwner, Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticLocation,
     DiagnosticOrigin, DiagnosticSeverity, DiagramBrowserMembers, DiagramBrowserRow,
     DiagramCompartment, DiagramCompartmentKind, DiagramCompartmentProvenance, DiagramDefaultView,
-    DiagramEdge, DiagramEdgeKind, DiagramElement, DiagramElementTyping, DiagramEndpointOccurrence,
-    DiagramIncompleteReason, DiagramMembership, DiagramNonstandardView, DiagramOccurrenceIdentity,
-    DiagramProjectedView, DiagramRelationship, DiagramRelationshipEndpoint,
-    DiagramRelationshipKind, DiagramRelationshipTarget, DiagramScene, DiagramSemanticReference,
+    DiagramEdge, DiagramEdgeKind, DiagramElement, DiagramElementTable, DiagramElementTyping,
+    DiagramEndpointOccurrence, DiagramIncompleteReason, DiagramMatrixRelationship,
+    DiagramMatrixRows, DiagramMatrixSelection, DiagramMembership, DiagramNonstandardView,
+    DiagramOccurrenceIdentity, DiagramProjectedView, DiagramRelationship,
+    DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget,
+    DiagramRendering, DiagramRenderingKind, DiagramScene, DiagramSemanticReference,
     DiagramSequenceCycleStep, DiagramSequenceEndpoint, DiagramSequenceMessage,
     DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTransitionFeature, DiagramViewCatalogEntry,
+    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
+    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry,
     DiagramViewDeclaration, DiagramViewKind, DiagramViewProjection, DocumentId, DocumentToken,
     Documentation, EffectiveType, EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
     ElementDerivedDocumentationCollection, ElementDetails, ElementDetailsAt, ElementEvaluation,
@@ -84,11 +87,29 @@ pub use sysml_resolution::{EffectiveIdentification, EffectiveName, EffectiveName
 #[derive(Debug)]
 pub struct PublishedModel {
     inner: sysml_resolution::PublishedResolution,
+    source_texts: std::collections::BTreeMap<Box<str>, std::sync::Arc<str>>,
 }
 
 impl PublishedModel {
-    pub(crate) fn from_resolution(inner: sysml_resolution::PublishedResolution) -> Self {
-        Self { inner }
+    pub(crate) fn from_resolution(
+        inner: sysml_resolution::PublishedResolution,
+        documents: &[crate::source::SourceDocument],
+    ) -> Self {
+        let source_texts = documents
+            .iter()
+            .map(|document| (document.uri().as_str().into(), document.content_arc()))
+            .collect();
+        Self {
+            inner,
+            source_texts,
+        }
+    }
+
+    /// The immutable source revision this publication resolved, for source-fidelity presentation.
+    pub fn source_text(&self, document: DocumentId) -> Option<&str> {
+        self.source_texts
+            .get(self.document_identity(document)?)
+            .map(AsRef::as_ref)
     }
 }
 

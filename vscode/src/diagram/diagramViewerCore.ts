@@ -375,6 +375,48 @@ function isCompletenessReasonShape(reason: Record<string, unknown>, nodeCount: n
   }
 }
 
+function isRendering(value: unknown, referenceCount: number): boolean {
+  if (value === undefined) return true;
+  if (!value || typeof value !== "object") return false;
+  const rendering = value as Record<string, unknown>;
+  switch (rendering.status) {
+    case "supported":
+    case "unsupported":
+      if (rendering.kind === "relationship-matrix" && rendering.status === "supported") {
+        const matrix = rendering.matrix as Record<string, unknown> | undefined;
+        if (!matrix || !["satisfaction", "verification", "derivation"].some(kind => kind === matrix.relationship) ||
+            (matrix.rows !== "source" && matrix.rows !== "target")) return false;
+      } else if (rendering.matrix !== undefined) return false;
+      return indexIn(rendering.target, referenceCount) &&
+        (rendering.status === "unsupported" && rendering.kind === null ||
+          ["element-table", "interconnection-diagram", "tree-diagram", "textual-notation", "relationship-matrix"]
+            .some(kind => kind === rendering.kind));
+    case "unresolved":
+    case "ambiguous":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function isElementTable(value: unknown, rendering: unknown, referenceCount: number, sourceCount: number): boolean {
+  const selection = rendering as Record<string, unknown> | undefined;
+  const expected = selection?.status === "supported" && selection.kind === "element-table";
+  if (!expected) return value === undefined;
+  if (!value || typeof value !== "object") return false;
+  const { columns, rows } = value as Record<string, unknown>;
+  if (!Array.isArray(columns) || columns.length < 2 || !Array.isArray(rows)) return false;
+  return columns.every((column, index) => {
+    if (!column || typeof column !== "object") return false;
+    if (index === 0) return column.kind === "identifier";
+    if (index === 1) return column.kind === "name";
+    if (index === 2 && column.kind === "documentation") return true;
+    return column.kind === "view" && indexIn(column.reference, referenceCount) && typeof column.name === "string";
+  }) && rows.every(row => row && indexIn(row.reference, referenceCount) &&
+    indexIn(row.source, sourceCount) && Array.isArray(row.cells) && row.cells.length === columns.length &&
+    row.cells.every((cell: unknown) => cell === null || typeof cell === "string"));
+}
+
 export function parseDiagramProduct(text: string): DiagramProduct {
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > MAX_DIAGRAM_PRODUCT_BYTES) throw new Error(oversizedProductMessage(text, bytes));
@@ -393,6 +435,12 @@ export function parseDiagramProduct(text: string): DiagramProduct {
       !Array.isArray(documents) || !documents.every(isDiagramDocument) ||
       !Array.isArray(sources) || !sources.every((source) => isDiagramSource(source, documents.length)) ||
       !Array.isArray(references) || !references.every((reference) => isProductReference(reference, documents.length, sources.length, references.length)) ||
+      !isRendering(product.rendering, references.length) ||
+      !isElementTable(product.elementTable, product.rendering, references.length, sources.length) ||
+      ((product.rendering as Record<string, unknown> | undefined)?.status === "supported" &&
+        (product.rendering as Record<string, unknown>).kind === "textual-notation"
+          ? typeof product.textualNotation !== "string"
+          : product.textualNotation !== undefined) ||
       !view || !DIAGRAM_VIEWS.some((candidate) => candidate.id === view.kind) ||
       !indexIn(view.reference, references.length) || !indexIn(view.source, sources.length) || typeof view.name !== "string" ||
       !completeness || !["complete", "incomplete"].includes(String(completeness.status)) || !Array.isArray(completeness.reasons) ||
@@ -405,6 +453,18 @@ export function parseDiagramProduct(text: string): DiagramProduct {
     throw new Error(`Generated diagram product does not match schema version ${DIAGRAM_PRODUCT_SCHEMA_VERSION}.`);
   }
   const presentationKeys = (projection.nodes as Array<{ presentationKey: string }>).map(node => node.presentationKey);
+  const rendering = product.rendering as Record<string, unknown> | undefined;
+  const crossKindInterconnection = rendering?.status === "supported" &&
+    rendering.kind === "interconnection-diagram" && view.kind !== "interconnection-view";
+  const interconnection = product.interconnectionMetadata as Record<string, unknown> | undefined;
+  if (crossKindInterconnection
+    ? !interconnection || !["parts", "ports", "connectors"].every(key => {
+      const members = interconnection[key];
+      return Array.isArray(members) && members.every(index => indexIn(index, (projection.nodes as unknown[]).length));
+    }) || !Array.isArray(interconnection.portFamilies)
+    : interconnection !== undefined) {
+    throw new Error("Generated diagram product has invalid interconnection metadata.");
+  }
   if (new Set(presentationKeys).size !== presentationKeys.length) {
     throw new Error("Generated diagram product has duplicate presentation keys.");
   }

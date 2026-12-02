@@ -140,6 +140,21 @@ function isDiagramProduct(input: unknown): input is DiagramProduct {
 function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
   if (!isDiagramProduct(input)) return null;
   const { selectedView: selected, projection, documents, sources, references } = input;
+  switch (input.rendering?.status) {
+    case "unsupported":
+      throw new Error(`Rendering ${input.rendering.kind ?? "selected by the view"} is unsupported for ${selected.kind}.`);
+    case "unresolved":
+      throw new Error("The view rendering could not be resolved.");
+    case "ambiguous":
+      throw new Error("The view rendering is ambiguous.");
+  }
+  if (input.rendering?.status === "supported" && input.rendering.kind === "textual-notation") {
+    if (input.textualNotation === undefined) throw new Error("The projected textual notation is missing.");
+    return {
+      title: selected.name, view: "textual-notation", nodes: [], edges: [],
+      meta: { text: input.textualNotation },
+    };
+  }
   const navigation = (index: unknown) => {
     const source = typeof index === "number" ? sources[index] : undefined;
     const document = source ? documents[source.document] : undefined;
@@ -152,6 +167,26 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       } : {},
     };
   };
+  if (input.rendering?.status === "supported" && input.rendering.kind === "element-table") {
+    const table = input.elementTable;
+    if (!table) throw new Error("The projected element table is missing.");
+    const columns = table.columns.map((column, index) => {
+      const labels = { identifier: "Identifier", name: "Name", documentation: "Documentation" };
+      return { key: `c:${index}`, label: column.kind === "view" ? column.name : labels[column.kind] };
+    });
+    const nodes = table.rows.map((row, index) => ({
+      id: `table:${index}`, label: row.cells[1] ?? "", kind: "Element", ...navigation(row.source),
+      attributes: { semanticReference: references[row.reference] },
+    }));
+    const cells = table.rows.map((row, index) => ({
+      id: nodes[index].id,
+      ...Object.fromEntries(row.cells.map((cell, column) => [columns[column].key, cell])),
+    }));
+    return {
+      title: selected.name, view: "grid-view", nodes, edges: [],
+      meta: { elementTable: true, columns, cells, provisional: false },
+    };
+  }
   if (projection.kind === "state-transition-view") {
     const { scene } = projection;
     const frame = scene.frame;
@@ -208,13 +243,14 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       },
     };
   }
-  if (projection.kind === "interconnection-view") {
+  const interconnection = projection.kind === "interconnection-view" ? projection.metadata : input.interconnectionMetadata;
+  if (interconnection) {
     return prepareInterconnectionFromTypedProjection({
       name: selected.name,
       nodes: projection.nodes,
       edges: projection.edges,
       exposedRoots: projection.exposedRoots,
-      metadata: projection.metadata,
+      metadata: interconnection,
       references,
       navigation,
     });
@@ -279,6 +315,7 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
       },
     };
   });
+  const tree = input.rendering?.status === "supported" && input.rendering.kind === "tree-diagram";
   const sequenceDiagram = projection.kind === "sequence-view"
     ? sequenceDiagramFromScene(selected.name, nodes, projection.scene)
     : undefined;
@@ -315,11 +352,14 @@ function prepareTypedDiagramProduct(input: unknown): PreparedView | null {
     title: selected.name,
     view: selected.kind,
     nodes,
-    edges,
+    edges: tree ? edges.filter((_, index) =>
+      ["containment", "noncomposite-membership"].includes(projection.edges[index].kind),
+    ).map(edge => ({ ...edge, edgeKind: "decomposition" })) : edges,
     meta: {
       selectedDiagramReference: references[selected.reference],
       exposedRoots: projection.exposedRoots.map((index) => `n:${index}`),
       viewMetadata: projection.metadata,
+      ...(tree ? { treeDiagram: true } : {}),
       ...(sequenceDiagram ? { sequenceDiagram } : {}),
       ...gridFields,
     },

@@ -709,7 +709,7 @@ package Seq {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:2ef1300cb4328b4de47c2d9f3b196b1c9fcd3342727211139d3cb63db697d7eb",
   "documents": [
     {

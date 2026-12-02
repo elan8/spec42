@@ -135,7 +135,7 @@ package InterconnectionNegative {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:f8b57960a647b11445f69fd0b46d67d6c208b2532889d6e97c51f5047308479f",
   "documents": [
     {

@@ -1,7 +1,7 @@
-//! The schema-14 JSON wire contract. The Rust writer validates against these types before
+//! The diagram JSON wire contract. The Rust writer validates against these types before
 //! publication, and TypeScript bindings are generated from the same declarations.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Deserialize, TS)]
@@ -14,6 +14,18 @@ pub struct DiagramProduct {
     pub sources: Vec<DiagramSource>,
     pub references: Vec<SemanticReference>,
     pub selected_view: SelectedView,
+    #[serde(default)]
+    #[ts(optional)]
+    pub rendering: Option<Rendering>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub element_table: Option<ElementTable>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub textual_notation: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub interconnection_metadata: Option<InterconnectionMetadata>,
     pub completeness: Completeness,
     pub projection: Projection,
 }
@@ -94,6 +106,80 @@ pub enum ViewKind {
 }
 
 #[derive(Deserialize, TS)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum Rendering {
+    Supported {
+        target: usize,
+        kind: RenderingKind,
+        #[serde(default)]
+        #[ts(optional)]
+        matrix: Option<MatrixSelection>,
+    },
+    Unsupported {
+        target: usize,
+        kind: Option<RenderingKind>,
+    },
+    Unresolved,
+    Ambiguous,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum RenderingKind {
+    ElementTable,
+    InterconnectionDiagram,
+    TreeDiagram,
+    TextualNotation,
+    RelationshipMatrix,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixSelection {
+    pub relationship: MatrixRelationship,
+    pub rows: MatrixRows,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum MatrixRelationship {
+    Satisfaction,
+    Verification,
+    Derivation,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum MatrixRows {
+    Source,
+    Target,
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct ElementTable {
+    pub columns: Vec<ElementTableColumn>,
+    pub rows: Vec<ElementTableRow>,
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum ElementTableColumn {
+    Identifier,
+    Name,
+    Documentation,
+    View { reference: usize, name: String },
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct ElementTableRow {
+    pub reference: usize,
+    pub source: usize,
+    pub cells: Vec<Option<String>>,
+}
+
+#[derive(Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct Completeness {
     pub status: CompletenessStatus,
@@ -126,6 +212,9 @@ pub enum IncompleteReason {
     ViewFilterUnresolved,
     ViewFilterAmbiguous,
     ViewFilterUnsupported,
+    ViewRenderingUnresolved,
+    ViewRenderingAmbiguous,
+    ViewRenderingUnsupported,
     GeometryFactsUnavailable,
     SequenceMessageEndpointOutsideLifeline,
     SequenceOrderingCycle { witness: Vec<SequenceCycleStep> },

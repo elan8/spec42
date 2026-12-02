@@ -539,7 +539,7 @@ package RedefinedParts {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:0a49ec9e9bd4999ba3745bebf22d5c94d6c7b29507bf47c95f7a05c681d2f6d4",
   "documents": [
     {

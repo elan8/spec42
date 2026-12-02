@@ -18,6 +18,287 @@ fn generated_diagram(snapshot: &str) -> serde_json::Value {
 }
 
 #[test]
+fn effective_rendering_controls_drawing_without_changing_view_content() {
+    let supported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_inherited.md"
+    ));
+    assert_eq!(supported["completeness"]["status"], "complete");
+    let rendering = &supported["rendering"];
+    assert_eq!(rendering["status"], "supported");
+    assert_eq!(rendering["kind"], "interconnection-diagram");
+    let target = rendering["target"].as_u64().unwrap() as usize;
+    assert_eq!(
+        supported["references"][target]["qualifiedName"],
+        "Renderings::wiring"
+    );
+    let svg = render_svg_from_payload(&supported, 800.0, 600.0).expect("interconnection drawing");
+    assert!(svg.contains("assembly"));
+
+    let unsupported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_unsupported.md"
+    ));
+    assert_eq!(unsupported["rendering"]["status"], "unsupported");
+    assert_eq!(unsupported["rendering"]["kind"], "tree-diagram");
+    assert_eq!(
+        unsupported["completeness"]["reasons"],
+        json!([{ "code": "view-rendering-unsupported" }])
+    );
+    assert_eq!(
+        unsupported["projection"]["exposedRoots"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let error = render_svg_from_payload(&unsupported, 800.0, 600.0).unwrap_err();
+    assert!(matches!(error, PipelineError::InvalidPayload(message)
+        if message.contains("tree-diagram is unsupported for interconnection-view")));
+}
+
+#[test]
+fn element_table_preserves_the_view_kind_and_draws_the_projected_columns() {
+    let requirements = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_element_table_general.md"
+    ));
+    assert_eq!(requirements["projection"]["kind"], "general-view");
+    assert_eq!(
+        requirements["elementTable"]["rows"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let cells = &requirements["elementTable"]["rows"][0]["cells"];
+    assert_eq!(cells[0], "REQ-01");
+    assert_eq!(cells[1], "Temperature");
+    assert_eq!(cells[2], "The controller shall measure temperature.");
+    assert_eq!(cells[3], "ceiling");
+    let svg = render_svg_from_payload(&requirements, 800.0, 600.0).expect("requirement table");
+    assert!(svg.contains("grid-view-table"));
+    for label in [
+        "Identifier",
+        "Name",
+        "Documentation",
+        "parameters",
+        "structure",
+        "REQ-01",
+        "The controller shall measure temperature.",
+    ] {
+        assert!(svg.contains(label), "{label} is missing from the table");
+    }
+
+    let parts = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_element_table_interconnection.md"
+    ));
+    assert_eq!(parts["projection"]["kind"], "interconnection-view");
+    assert_eq!(parts["projection"]["nodes"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        parts["elementTable"]["rows"][0]["cells"],
+        json!(["P-01", "assembly"])
+    );
+    let svg =
+        render_svg_from_payload(&parts, 800.0, 600.0).expect("interconnection contents as a table");
+    assert!(svg.contains("grid-view-table"));
+    assert_eq!(svg.matches("class=\"grid-row\"").count(), 1);
+}
+
+#[test]
+fn traceability_directions_are_shared_by_the_general_view_and_grid() {
+    let general = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_traceability_general.md"
+    ));
+    let grid = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_traceability_grid.md"
+    ));
+    for product in [&general, &grid] {
+        assert_eq!(product["completeness"]["status"], "complete");
+        let projection = &product["projection"];
+        let node_name = |index: &serde_json::Value| {
+            projection["nodes"][index.as_u64().unwrap() as usize]["name"]
+                .as_str()
+                .unwrap()
+        };
+        for (kind, source, target) in [
+            ("satisfy", "vehicle", "systemNeed"),
+            ("not-satisfy", "vehicle", "componentNeed"),
+            ("verify", "roadTest", "systemNeed"),
+            ("derivation", "systemNeed", "componentNeed"),
+        ] {
+            let edge = projection["edges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|edge| edge["kind"] == kind)
+                .unwrap();
+            assert_eq!(node_name(&edge["source"]), source);
+            assert_eq!(node_name(&edge["target"]), target);
+        }
+    }
+
+    let general_svg =
+        render_svg_from_payload(&general, 800.0, 600.0).expect("traceability diagram");
+    for label in ["«satisfy»", "«not satisfy»", "«verify»", "«derive»"] {
+        assert!(
+            general_svg.contains(label),
+            "{label} is missing from the drawing"
+        );
+    }
+    assert_eq!(
+        grid["projection"]["metadata"]["layout"],
+        "relationship-matrix"
+    );
+    assert_eq!(
+        grid["projection"]["metadata"]["cells"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let grid_svg = render_svg_from_payload(&grid, 800.0, 600.0).expect("traceability matrix");
+    assert!(grid_svg.contains("roadTest"));
+}
+
+#[test]
+fn relationship_matrix_transposes_cells_without_reversing_edges() {
+    let payload = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_matrix.md"
+    ));
+    assert_eq!(
+        payload["rendering"]["matrix"],
+        json!({ "relationship": "satisfaction", "rows": "target" })
+    );
+    let projection = &payload["projection"];
+    let cells = projection["metadata"]["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 2);
+    for cell in cells {
+        let edge = &projection["edges"][cell["edge"].as_u64().unwrap() as usize];
+        assert!(matches!(
+            edge["kind"].as_str(),
+            Some("satisfy" | "not-satisfy")
+        ));
+        assert_eq!(cell["row"], edge["target"]);
+        assert_eq!(cell["column"], edge["source"]);
+    }
+    assert!(projection["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "verify"));
+    let svg = render_svg_from_payload(&payload, 800.0, 600.0).expect("satisfaction matrix");
+    for label in ["systemNeed", "componentNeed", "vehicle"] {
+        assert!(svg.contains(label));
+    }
+
+    let unresolved = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_matrix_unsupported.md"
+    ));
+    assert_eq!(unresolved["rendering"]["status"], "unsupported");
+    assert!(render_svg_from_payload(&unresolved, 800.0, 600.0).is_err());
+}
+
+#[test]
+fn tree_and_textual_rendering_use_the_selected_view_content() {
+    let tree = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_tree.md"
+    ));
+    assert_eq!(tree["projection"]["kind"], "general-view");
+    let prepared = draw_input_from_payload(&tree).expect("tree lays out");
+    assert_eq!(prepared["meta"]["treeDiagram"], true);
+    let edges = prepared["edges"].as_array().unwrap();
+    assert_eq!(edges.len(), 3);
+    assert!(edges.iter().all(|edge| edge["edgeKind"] == "decomposition"));
+    let svg = render_svg_from_payload(&tree, 800.0, 600.0).expect("tree draws");
+    for label in ["Assembly", "chassis", "controller", "board"] {
+        assert!(svg.contains(label));
+    }
+
+    let textual = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_textual.md"
+    ));
+    assert_eq!(textual["projection"]["kind"], "general-view");
+    let notation = textual["textualNotation"].as_str().unwrap();
+    // The excluded attribute leaves no blank line behind.
+    assert_eq!(notation, "part def Assembly {\n    part nested;\n}");
+    let svg = render_svg_from_payload(&textual, 800.0, 600.0).expect("notation draws");
+    assert!(svg.contains("textual-notation-source"));
+    assert!(svg.contains("    part nested;"));
+    assert!(!svg.contains("temperature"));
+}
+
+#[test]
+fn a_tree_leaves_out_the_usages_of_the_relationships_it_does_not_draw() {
+    let tree = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_tree_relationships.md"
+    ));
+    let projected = |metaclass: &str| {
+        tree["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["metaclass"] == metaclass)
+    };
+    assert!(projected("SatisfyRequirementUsage") && projected("ConnectionUsage"));
+    let prepared = draw_input_from_payload(&tree).expect("tree lays out");
+    let nodes = prepared["nodes"].as_array().unwrap();
+    let ids = nodes
+        .iter()
+        .map(|node| node["id"].as_str().unwrap())
+        .collect::<std::collections::HashSet<_>>();
+    // Neither relationship's own usage is drawn as a loose box ...
+    for node in nodes {
+        assert!(
+            !["SatisfyRequirementUsage", "ConnectionUsage"]
+                .contains(&node["kind"].as_str().unwrap_or_default()),
+            "{node}"
+        );
+    }
+    // ... and every edge left joins two drawn nodes.
+    for edge in prepared["edges"].as_array().unwrap() {
+        assert_eq!(edge["edgeKind"], "decomposition");
+        assert!(ids.contains(edge["source"].as_str().unwrap()), "{edge}");
+        assert!(ids.contains(edge["target"].as_str().unwrap()), "{edge}");
+    }
+    let svg = render_svg_from_payload(&tree, 800.0, 600.0).expect("tree draws");
+    for label in ["Assembly", "chassis", "controller", "need"] {
+        assert!(svg.contains(label));
+    }
+}
+
+#[test]
+fn structural_general_views_can_draw_in_interconnection_notation() {
+    let payload = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_interconnection_general.md"
+    ));
+    assert_eq!(payload["selectedView"]["kind"], "general-view");
+    assert_eq!(payload["projection"]["kind"], "general-view");
+    assert_eq!(payload["completeness"]["status"], "complete");
+    assert_eq!(payload["rendering"]["status"], "supported");
+    assert_eq!(
+        payload["interconnectionMetadata"]["ports"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(payload["projection"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "connector"));
+    let svg = render_svg_from_payload(&payload, 800.0, 600.0).expect("interconnection drawing");
+    for label in ["Assembly", "sender", "receiver", "output", "input"] {
+        assert!(svg.contains(label), "{label} is missing from the drawing");
+    }
+
+    let unsupported = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_rendering_interconnection_unsupported.md"
+    ));
+    assert_eq!(unsupported["rendering"]["status"], "unsupported");
+    assert_eq!(unsupported["projection"]["nodes"][0]["name"], "systemNeed");
+    assert!(render_svg_from_payload(&unsupported, 800.0, 600.0).is_err());
+}
+
+#[test]
 fn a_filtered_empty_view_explains_the_selection_in_the_svg() {
     let payload = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_filtered_empty.md"

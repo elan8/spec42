@@ -22,7 +22,9 @@ const IBD_PORT_LABEL_HEIGHT: f64 = 10.0;
 pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::LayoutError> {
     let view = as_string(field(prepared, "view"), "general-view");
     match view.as_str() {
-        "sequence-view" | "browser-view" | "grid-view" | "geometry-view" => Ok(prepared.clone()),
+        "sequence-view" | "browser-view" | "grid-view" | "geometry-view" | "textual-notation" => {
+            Ok(prepared.clone())
+        }
         "action-flow-view" | "state-transition-view" => {
             let direction = as_string(field(field(prepared, "meta"), "layoutDirection"), "");
             let horizontal = direction.eq_ignore_ascii_case("horizontal");
@@ -410,13 +412,18 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
         ElkViewKind::General,
         &[("elk.hierarchyHandling", hierarchy_handling)],
     );
+    let mut graph = json!({
+        "id": "root",
+        "layoutOptions": layout_options,
+        "children": children,
+        "edges": edges,
+    });
+    // A tree drawing hangs its decomposition down from the root.
+    if field(field(prepared, "meta"), "treeDiagram") == &Value::Bool(true) {
+        graph["layoutOptions"]["elk.direction"] = json!("DOWN");
+    }
     Some(GeneralElkGraphBuild {
-        graph: json!({
-            "id": "root",
-            "layoutOptions": layout_options,
-            "children": children,
-            "edges": edges,
-        }),
+        graph,
         diagram_nodes,
         diagram_edges,
     })

@@ -168,7 +168,7 @@ package BrowserExample {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:86b10e719bc3104ad5771ff32b006ff7b7a14fa95e621c8808b4e09218a1d6d1",
   "documents": [
     {

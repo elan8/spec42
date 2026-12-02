@@ -623,6 +623,8 @@ pub enum RelationshipKind {
     TypeFeaturing,
     Unioning,
     VerifyRequirementTarget,
+    Verify,
+    NotSatisfy,
     /// A value this Spec42 produced that the enumeration above does not name.
     ///
     /// Carrying it explicitly means a guest can tell "I have never heard of this"
@@ -709,6 +711,8 @@ impl RelationshipKind {
             Self::TypeFeaturing => "typeFeaturing",
             Self::Unioning => "unioning",
             Self::VerifyRequirementTarget => "verifyRequirementTarget",
+            Self::Verify => "verify",
+            Self::NotSatisfy => "not-satisfy",
             Self::Unrecognized(value) => value,
         }
     }
@@ -790,6 +794,8 @@ impl RelationshipKind {
             "typeFeaturing" => Self::TypeFeaturing,
             "unioning" => Self::Unioning,
             "verifyRequirementTarget" => Self::VerifyRequirementTarget,
+            "verify" => Self::Verify,
+            "not-satisfy" => Self::NotSatisfy,
             other => Self::Unrecognized(other.to_owned()),
         }
     }
@@ -1242,6 +1248,58 @@ pub enum DiagramIncompleteReason {
     SequenceContentOmitted {
         elements: Vec<DiagramOccurrenceIdentity>,
     },
+    ViewRenderingUnresolved,
+    ViewRenderingAmbiguous,
+    ViewRenderingUnsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramRenderingKind {
+    ElementTable,
+    InterconnectionDiagram,
+    TreeDiagram,
+    TextualNotation,
+    RelationshipMatrix,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub enum DiagramRendering {
+    Supported {
+        target: DiagramSemanticReference,
+        kind: DiagramRenderingKind,
+    },
+    Unsupported {
+        target: DiagramSemanticReference,
+        kind: Option<DiagramRenderingKind>,
+    },
+    Matrix {
+        target: DiagramSemanticReference,
+        selection: DiagramMatrixSelection,
+    },
+    Unresolved,
+    Ambiguous,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramMatrixSelection {
+    pub relationship: DiagramMatrixRelationship,
+    pub rows: DiagramMatrixRows,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramMatrixRelationship {
+    Satisfaction,
+    Verification,
+    Derivation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiagramMatrixRows {
+    Source,
+    Target,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1479,8 +1537,7 @@ pub enum DiagramGridLayout {
 pub struct DiagramGridCell {
     pub row: DiagramOccurrenceIdentity,
     pub column: DiagramOccurrenceIdentity,
-    pub origin: DiagramOccurrenceIdentity,
-    pub kind: DiagramEdgeKind,
+    pub edge: u32,
 }
 
 /// Connectors whose ports belong to one family of related port definitions.
@@ -1609,6 +1666,34 @@ pub struct DiagramViewProjection {
     pub edges: Vec<DiagramEdge>,
     pub metadata: DiagramViewMetadata,
     pub scene: DiagramScene,
+    pub rendering: Option<DiagramRendering>,
+    pub element_table: Option<DiagramElementTable>,
+    pub textual_notation: Option<String>,
+    pub interconnection_metadata: Option<DiagramViewMetadata>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramElementTable {
+    pub columns: Vec<DiagramTableColumn>,
+    pub rows: Vec<DiagramTableRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub enum DiagramTableColumn {
+    Identifier,
+    Name,
+    Documentation,
+    View {
+        view: DiagramSemanticReference,
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
+pub struct DiagramTableRow {
+    pub element: DiagramSemanticReference,
+    pub source: SourceReference,
+    pub cells: Vec<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1803,7 +1888,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x1082dcd5974a875a,
+            SCHEMA_FINGERPRINT, 0x3773149264ebc449,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1811,7 +1896,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x7b0a82d83846cffd,
+            COMPATIBILITY_TOKEN, 0x0353d52cd68a3628,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

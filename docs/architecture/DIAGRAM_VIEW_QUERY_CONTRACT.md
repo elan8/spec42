@@ -115,6 +115,58 @@ metadata relationships, never display names. An unresolved, ambiguous, or unsupp
 excludes that candidate and publishes the corresponding typed filter-incompleteness reason; no
 consumer guesses or independently reevaluates a filter.
 
+The semantic projection selects the view's owned `render` membership when present and
+otherwise resolves the inherited membership. The rendering target is classified by
+feature specialization to the standard-library declarations `Views::asElementTable`,
+`Views::asInterconnectionDiagram`, `Views::asTreeDiagram`, and `Views::asTextualNotation`.
+The original target remains available even when it specializes one of those declarations.
+The selected rendering leaves the view's exposed and filtered content intact.
+
+The optional top-level `rendering` fact selects the presentation. Its absence uses the view kind's
+default notation. A resolved fact records the rendering target as an interned semantic reference,
+the recognized kind, and whether the pairing is supported. A custom rendering with no recognized
+specialization has a null kind. Element tables and textual rendering work on every view kind.
+Pairings outside the supported combinations and ambiguous or unresolved selections produce a typed completeness
+reason and a drawing diagnostic in the viewer or SVG export. The JSON product remains available.
+
+Schema 15 adds `elementTable` for `asElementTable` and its specializations. Each exposed element
+that passes the view's filters gets one row. The original projection retains the view kind and
+its content. Spec42 supplies Identifier (short name) and Name as leading columns and includes
+Documentation when the table contains requirements. A rendering's views that specialize the
+standard `columnView` contribute the remaining columns in semantic membership order. Spec42 applies
+each column view's exposure and filter to the row's members and displays the selected member names.
+A cell without a value is null. Each row retains the exposed element's semantic reference and
+source location.
+
+General and Grid views consume the semantic requirement traceability facts. Satisfaction
+edges point from the satisfying feature to the requirement. Negative claims have kind
+`not-satisfy`. Verification edges point from the enclosing verification case to the
+verified requirement. Derivation edges point from the original requirement to each derived
+requirement. The view's filters apply to the relationship and its endpoints. Grid views use
+the same edges for cells between exposed rows and columns. A feature chain must match a
+projected occurrence path, so a connection through one usage does not attach to another
+usage of the same type.
+
+The opt-in `Spec42ViewRenderings` library defines relationship matrix renderings for Grid
+views. The projection recognizes specializations of the library's `asRelationshipMatrix`
+usage and requires one relationship choice and one row orientation. The matrix metadata
+selects cells of that relationship family. Target rows transpose the matrix while retaining
+the original direction and identity of each edge. Grid views with default rendering still
+use their existing layout.
+
+General views support `asTreeDiagram`. Their ownership edges feed a top-down decomposition
+layout while the complete semantic graph remains in the projection. For `asTextualNotation`,
+the projection selects the authored source ranges of exposed roots and excludes owned
+declarations rejected by the view's filters. The product formats those excerpts from the
+same immutable source revision resolved by the model. The `textualNotation` field carries
+the result for rendering and export.
+
+Interconnection notation works on interconnection views and on general views whose exposed
+roots are parts or part definitions. In the latter case the product retains the general
+projection and supplies `interconnectionMetadata` over the same occurrences. The drawing
+uses the typed interconnection metadata, connector edges and port families. A nonstructural
+exposed root produces the typed unsupported-rendering reason.
+
 The JSON product contains `schemaVersion`, dependency-complete `modelDigest`, `selectedView`,
 `documents`, `sources`, `references`, `completeness`, and `projection`. Documents, source ranges,
 and public semantic references are interned once. All integer references are zero-based foreign
@@ -146,7 +198,7 @@ complete item/part subtree; a descendant never becomes a loose root because its 
 
 ## Generated consumer contract
 
-The schema-14 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
+The schema-15 wire shape is declared in `crates/diagram_product/src/wire.rs`. Unsupported-syntax
 reasons carry `diagnostics`, each with a `code`, `message`, and interned `source` index.
 Its `projection` is a discriminated union keyed by the view kind, so each view carries only its own metadata and scene
 shape. The Rust publisher validates every product against this contract before returning it.

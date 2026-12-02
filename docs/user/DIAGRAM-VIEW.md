@@ -76,7 +76,7 @@ restart, or a stalled webview all recover with no user action.
 | **Add View to Model** | Shown for a default view: append its `view` declaration to the file. |
 | **Go to definition** | Open the selected view declaration in the editor. |
 | **Home** | Fit and center the whole diagram. |
-| **JSON** | Copy the diagram product (schema 13 in Spec42 0.63.0) to the clipboard. |
+| **JSON** | Copy the diagram product to the clipboard. |
 | **SVG** | Export the current diagram as a standalone SVG file. |
 | **PNG** | Export the current view as a PNG. |
 | **Transparent export** | Export SVG/PNG without a canvas background; keep element fills. |
@@ -123,3 +123,19 @@ Where a view cannot be drawn completely, the panel reports the reason instead of
 per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATRIX.md), and how
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
+
+## Requirement traceability matrices
+
+Add the repository's `libraries/diagram-renderings` directory as a custom library path.
+In a Grid view, expose the requirements and the related elements, then select a rendering
+from `Spec42ViewRenderings`.
+
+| Rendering | Rows | Columns |
+| --- | --- | --- |
+| `asSatisfactionMatrix` | Requirements | Satisfying features |
+| `asVerificationMatrix` | Requirements | Verification cases |
+| `asDerivationMatrix` | Original requirements | Derived requirements |
+
+You can define a custom rendering by specializing `asRelationshipMatrix`, one of
+`satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
+or `targetRows`. See [custom library paths](LIBRARIES.md#custom-libraries).

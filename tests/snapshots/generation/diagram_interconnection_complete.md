@@ -368,7 +368,7 @@ package InterconnectionExample {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "modelDigest": "blake3:038d5d0ba1a4da270f7d67c378f6ca61613cbf1d909c00be4f07c57c1562ed93",
   "documents": [
     {
