@@ -1,4 +1,4 @@
-//! The schema-13 JSON wire contract. The Rust writer validates against these types before
+//! The schema-14 JSON wire contract. The Rust writer validates against these types before
 //! publication, and TypeScript bindings are generated from the same declarations.
 
 use serde::Deserialize;
@@ -67,6 +67,8 @@ pub enum SemanticReference {
         relationship_kind: String,
         ordinal: u32,
     },
+    /// A default view, which the model does not author, of a workspace document.
+    DefaultView { document: usize },
 }
 
 #[derive(Deserialize, TS)]

@@ -125,9 +125,14 @@ export type DiagramViewOption = {
   /** Canonical definition document; grouping uses its semantic owner namespace. */
   documentUri: string;
   group: string;
+  /** A default view, which the model does not author; listed after the authored views. */
+  isDefault: boolean;
   kindLabel?: string;
   definition?: SourceNavigation;
 };
+
+/** The picker group of the default views, listed after every authored namespace. */
+export const DEFAULT_VIEWS_GROUP = "Default views";
 
 const DIAGRAM_VIEW_LABELS = new Map<DiagramViewId, string>(
   DIAGRAM_VIEWS.map((view) => [view.id, view.label]),
@@ -144,32 +149,68 @@ function basename(uri: string): string {
   }
 }
 
+/** The last `count` path segments of `uri`, decoded: `b/model.sysml` for two. */
+function pathTail(uri: string, count: number): string {
+  const segments = uri.replace(/[/\\]+$/, "").split(/[/\\]/);
+  const tail = segments.slice(-count).join("/");
+  try {
+    return decodeURIComponent(tail);
+  } catch {
+    return tail;
+  }
+}
+
 function toOption(view: DiagramViewCatalog["views"][number]): DiagramViewOption {
+  const kindLabel = DIAGRAM_VIEW_LABELS.get(view.kind) ?? view.kind;
+  if (view.reference.kind === "default-view") {
+    return {
+      handle: view.handle,
+      kind: view.kind,
+      name: view.name,
+      label: `${kindLabel} · ${basename(view.source.uri)}`,
+      kindLabel,
+      documentUri: view.source.uri,
+      group: DEFAULT_VIEWS_GROUP,
+      isDefault: true,
+    };
+  }
   return {
     handle: view.handle,
     kind: view.kind,
     name: view.name,
     label: view.name,
-    kindLabel: DIAGRAM_VIEW_LABELS.get(view.kind) ?? view.kind,
+    kindLabel,
     documentUri: view.source.uri,
     group: view.namespace === null ? "(Root namespace)"
       : view.namespace === "" ? "(Unnamed namespace)"
       : view.namespace ?? "(Namespace unavailable)",
+    isDefault: false,
     ...(view.source.range ? { definition: { ...view.source.range, uri: view.source.uri } } : {}),
   };
 }
 
-/** Namespace groups and view names sort alphabetically, independently of kind and file.
- * Older servers without ownership metadata get an explicit unavailable group, not a guessed owner. */
+/** Namespace groups and view names sort alphabetically, independently of kind and file; the
+ * default views follow every authored view. Older servers without ownership metadata get an
+ * explicit unavailable group, not a guessed owner. */
 export function allDiagramViewOptions(catalog: DiagramViewCatalog): DiagramViewOption[] {
   const options = catalog.views.map(toOption);
+  // A default view is labelled by its file; files of the same name in different folders take as
+  // much of their path as tells them apart.
+  const defaults = options.filter((option) => option.isDefault);
+  for (let segments = 2; segments <= 64; segments++) {
+    const labels = new Map<string, number>();
+    for (const option of defaults) labels.set(option.label, (labels.get(option.label) ?? 0) + 1);
+    const clashing = defaults.filter((option) => (labels.get(option.label) ?? 0) > 1);
+    if (clashing.length === 0) break;
+    for (const option of clashing) option.label = `${option.kindLabel} · ${pathTail(option.documentUri, segments)}`;
+  }
   const counts = new Map<string, number>();
-  for (const option of options) {
+  for (const option of options.filter((option) => !option.isDefault)) {
     for (const key of [JSON.stringify([option.group, option.name]), JSON.stringify([option.group, option.name, option.kind])]) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
-  for (const option of options) {
+  for (const option of options.filter((option) => !option.isDefault)) {
     if ((counts.get(JSON.stringify([option.group, option.name])) ?? 0) > 1) {
       option.label = `${option.name} · ${option.kindLabel}`;
       if ((counts.get(JSON.stringify([option.group, option.name, option.kind])) ?? 0) > 1) {
@@ -178,7 +219,7 @@ export function allDiagramViewOptions(catalog: DiagramViewCatalog): DiagramViewO
     }
   }
   const alphabetically = (a: string, b: string) => a.localeCompare(b, undefined, {sensitivity:"base", numeric:true}) || a.localeCompare(b);
-  return options.sort((a, b) => alphabetically(a.group,b.group) || alphabetically(a.name,b.name) || a.kind.localeCompare(b.kind) || a.documentUri.localeCompare(b.documentUri) || a.handle.localeCompare(b.handle));
+  return options.sort((a, b) => Number(a.isDefault) - Number(b.isDefault) || alphabetically(a.group,b.group) || alphabetically(a.name,b.name) || a.kind.localeCompare(b.kind) || a.documentUri.localeCompare(b.documentUri) || a.handle.localeCompare(b.handle));
 }
 
 /** The subset authored in `documentUri` (used to pick a sensible default when a file is active). */
@@ -410,6 +451,7 @@ function isProductReference(value: unknown, documentCount: number, sourceCount: 
   if (!value || typeof value !== "object") return false;
   const reference = value as Record<string, unknown>;
   if (reference.kind === "qualified-name") return indexIn(reference.document, documentCount) && typeof reference.qualifiedName === "string";
+  if (reference.kind === "default-view") return indexIn(reference.document, documentCount);
   if (reference.kind === "tooling-element-id") return typeof reference.elementId === "string" && typeof reference.sourceDomain === "string";
   if (reference.kind === "source-anchor") return indexIn(reference.source, sourceCount) && typeof reference.metaclass === "string" &&
     (reference.ownerQualifiedName === null || typeof reference.ownerQualifiedName === "string");
@@ -470,6 +512,8 @@ function isDiagramRelationship(value: unknown, referenceCount: number, sourceCou
 export function isDiagramSemanticReference(value: unknown): value is DiagramSemanticReference {
   if (!value || typeof value !== "object") return false;
   const reference = value as Record<string, unknown>;
+  // A default view belongs to a workspace document and names no element.
+  if (reference.kind === "default-view") return typeof reference.document === "string";
   if (typeof reference.kind !== "string" || typeof reference.sourceDomain !== "string") return false;
   if (reference.kind === "qualified-name") {
     return typeof reference.document === "string" && typeof reference.qualifiedName === "string";

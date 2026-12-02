@@ -489,7 +489,7 @@ require_no_diagnostics=true
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:c0e48df9c04c17de77a59174c64aa93471597e802bdd06ff4311ecc229bdba17",
   "documents": [
     {

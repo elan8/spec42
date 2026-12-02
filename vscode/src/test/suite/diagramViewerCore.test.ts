@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   allDiagramViewOptions,
   authoredDiagramViewOptions,
+  DEFAULT_VIEWS_GROUP,
   diagramViewsForDocument,
   diagramViewKindForHandle,
   DIAGRAM_VIEWS,
@@ -392,10 +393,48 @@ describe("diagram viewer core", () => {
     assert.equal(diagramViewKindForHandle(catalog, "missing"), undefined);
   });
 
+  it("lists default views after the authored views, in their own group", () => {
+    const catalog = parseDiagramViewCatalog({
+      modelDigest: "digest",
+      views: [{
+        handle: "default:model",
+        kind: "general-view",
+        reference: { kind: "default-view", document: "file:///w/My%20Model.sysml" },
+        namespace: null,
+        name: "General View",
+        source: { uri: "file:///w/My%20Model.sysml", range: { startLine: 0, startCharacter: 0, endLine: 3, endCharacter: 1 } },
+      }, {
+        handle: "view:z",
+        kind: "general-view",
+        reference: { kind: "qualified-name", document: "file:///w/views.sysml", qualifiedName: "Z::structure", sourceDomain: "workspace" },
+        namespace: "Z",
+        name: "structure",
+        source: { uri: "file:///w/views.sysml" },
+      }],
+    });
+    const options = allDiagramViewOptions(catalog);
+    assert.deepEqual(options.map((option) => option.handle), ["view:z", "default:model"]);
+    assert.deepEqual(options.map((option) => option.group), ["Z", DEFAULT_VIEWS_GROUP]);
+    assert.equal(options[1].isDefault, true);
+    assert.equal(options[1].label, "General View · My Model.sysml");
+    assert.equal(options[1].definition, undefined, "a default view has no declaration to navigate to");
+  });
+
+  it("tells default views of same-named files apart by their folders", () => {
+    const view = (folder: string) => ({
+      handle: `default:${folder}`, kind: "general-view",
+      reference: { kind: "default-view", document: `file:///w/${folder}/model.sysml` },
+      namespace: null, name: "General View",
+      source: { uri: `file:///w/${folder}/model.sysml`, range: { startLine: 0, startCharacter: 0, endLine: 1, endCharacter: 1 } },
+    });
+    const options = allDiagramViewOptions(parseDiagramViewCatalog({ modelDigest: "digest", views: [view("a"), view("b")] }));
+    assert.deepEqual(options.map((option) => option.label).sort(), ["General View · a/model.sysml", "General View · b/model.sysml"]);
+  });
+
   it("keeps the remembered view when it survives a catalog refresh, else falls back", () => {
     const options = [
-      { handle: "h1", kind: "general-view" as const, name: "a", label: "a · General View", documentUri: "file:///w/x.sysml", group: "x.sysml" },
-      { handle: "h2", kind: "sequence-view" as const, name: "b", label: "b · Sequence View", documentUri: "file:///w/x.sysml", group: "x.sysml" },
+      { handle: "h1", kind: "general-view" as const, name: "a", label: "a · General View", documentUri: "file:///w/x.sysml", group: "x.sysml", isDefault: false },
+      { handle: "h2", kind: "sequence-view" as const, name: "b", label: "b · Sequence View", documentUri: "file:///w/x.sysml", group: "x.sysml", isDefault: false },
     ];
     assert.equal(resolveDiagramSelection(options, "h2")?.handle, "h2");
     assert.equal(resolveDiagramSelection(options, "gone")?.handle, "h1");

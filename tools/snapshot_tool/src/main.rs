@@ -130,7 +130,16 @@ enum GeneratorPlugin {
 struct DiagramSelection {
     kind: String,
     document: String,
-    qualified_name: String,
+    view: SelectedView,
+}
+
+/// Which view of the selected document a diagram fixture projects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SelectedView {
+    /// An authored view usage, by KerML qualified name (`viewQualifiedName`).
+    Authored(String),
+    /// The document's default view (`viewDefault=true`).
+    Default,
 }
 
 /// Generator selection parsed from fixture metadata. Execution is deliberately kept separate from
@@ -7392,9 +7401,49 @@ fn generation_arguments(
                 selection.document
             )
         })?;
+    let mut catalog = model.diagram_views().map_err(|error| {
+        format!(
+            "{}: diagram view catalog failed: {error}",
+            fixture_path.display()
+        )
+    })?;
+    catalog.extend(model.default_diagram_views().map_err(|error| {
+        format!(
+            "{}: default diagram views failed: {error}",
+            fixture_path.display()
+        )
+    })?);
+    let qualified_name = match &selection.view {
+        SelectedView::Authored(qualified_name) => qualified_name,
+        SelectedView::Default => {
+            let matches = catalog
+                .iter()
+                .filter(|view| {
+                    matches!(
+                        &view.reference,
+                        DiagramSemanticReference::DefaultView { document: uri }
+                            if uri.as_str() == document.uri().as_str()
+                    ) && diagram_kind_id(view.kind) == selection.kind
+                })
+                .collect::<Vec<_>>();
+            return match matches.as_slice() {
+                [view] => Ok(vec![view.handle.clone()]),
+                [] => Err(format!(
+                    "{}: {:?} has no default {:?} view",
+                    fixture_path.display(),
+                    selection.document,
+                    selection.kind
+                )),
+                _ => Err(format!(
+                    "{}: the default view is not unique in the active publication",
+                    fixture_path.display()
+                )),
+            };
+        }
+    };
     let reference = QualifiedElementReference {
         document: Some(document.uri().as_str().into()),
-        qualified_name: selection.qualified_name.clone().into(),
+        qualified_name: qualified_name.clone().into(),
         expected_kind: Some(expected_kind),
     };
     let target = match publication
@@ -7408,17 +7457,11 @@ fn generation_arguments(
             return Err(format!(
                 "{}: diagram view reference {:?} in {:?} did not resolve: {outcome:?}",
                 fixture_path.display(),
-                selection.qualified_name,
+                qualified_name,
                 selection.document
             ))
         }
     };
-    let catalog = model.diagram_views().map_err(|error| {
-        format!(
-            "{}: diagram view catalog failed: {error}",
-            fixture_path.display()
-        )
-    })?;
     let matches = catalog
         .iter()
         .filter(|view| {
@@ -7801,6 +7844,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
     let mut view_kind = None;
     let mut view_document = None;
     let mut view_qualified_name = None;
+    let mut view_default = false;
     let mut source_expectation = None;
     let mut rule_family = None;
     let mut expectation = None;
@@ -7836,6 +7880,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
                 | "viewKind"
                 | "viewDocument"
                 | "viewQualifiedName"
+                | "viewDefault"
                 | "source_expectation"
                 | "rule_family"
                 | "expectation"
@@ -7900,6 +7945,12 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
                     ));
                 }
                 view_qualified_name = Some(value.to_string());
+            }
+            "viewDefault" => {
+                if value != "true" {
+                    return Err(format!("{fallback_name}: META viewDefault must be true"));
+                }
+                view_default = true;
             }
             "source_expectation" => {
                 source_expectation = Some(SourceExpectation::parse(value, fallback_name)?);
@@ -7976,19 +8027,27 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
     let generation = match (fixture_type.as_deref(), plugin) {
         (Some("generate"), Some(plugin)) => {
             let plugin = parse_generator_plugin(&plugin, fallback_name)?;
-            let diagram_selection = match (view_kind, view_document, view_qualified_name) {
-                (Some(kind), Some(document), Some(qualified_name)) => Some(DiagramSelection {
-                    kind,
-                    document,
-                    qualified_name,
-                }),
-                (None, None, None) => None,
-                _ => {
-                    return Err(format!(
-                        "{fallback_name}: META viewKind, viewDocument and viewQualifiedName must be specified together"
-                    ))
-                }
-            };
+            let diagram_selection =
+                match (view_kind, view_document, view_qualified_name, view_default) {
+                    (Some(kind), Some(document), Some(qualified_name), false) => {
+                        Some(DiagramSelection {
+                            kind,
+                            document,
+                            view: SelectedView::Authored(qualified_name),
+                        })
+                    }
+                    (Some(kind), Some(document), None, true) => Some(DiagramSelection {
+                        kind,
+                        document,
+                        view: SelectedView::Default,
+                    }),
+                    (None, None, None, false) => None,
+                    _ => {
+                        return Err(format!(
+                            "{fallback_name}: META viewKind and viewDocument must be specified together with exactly one of viewQualifiedName and viewDefault"
+                        ))
+                    }
+                };
             if diagram_selection.is_some() && plugin != GeneratorPlugin::NativeDiagram {
                 return Err(format!(
                     "{fallback_name}: typed view selection is only valid with plugin=native:diagram"
@@ -8009,7 +8068,11 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
                 "{fallback_name}: META plugin is only valid with type=generate"
             ))
         }
-        _ if view_kind.is_some() || view_document.is_some() || view_qualified_name.is_some() => {
+        _ if view_kind.is_some()
+            || view_document.is_some()
+            || view_qualified_name.is_some()
+            || view_default =>
+        {
             return Err(format!(
                 "{fallback_name}: view selection is only valid with type=generate"
             ))
@@ -10282,7 +10345,7 @@ mod tests {
                 diagram_selection: Some(DiagramSelection {
                     kind: "general-view".to_string(),
                     document: "model.sysml".to_string(),
-                    qualified_name: "Example::selected".to_string(),
+                    view: SelectedView::Authored("Example::selected".to_string()),
                 }),
             })
         );

@@ -1179,6 +1179,9 @@ pub enum DiagramSemanticReference {
         ordinal: u32,
         source_domain: DiagramSourceDomain,
     },
+    /// A view the model does not author: the default view Spec42 offers for a workspace document,
+    /// which exposes the document's named top-level members. Its kind is the view summary's.
+    DefaultView { document: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1800,7 +1803,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0xf0ede3e41c14bb8d,
+            SCHEMA_FINGERPRINT, 0x1082dcd5974a875a,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1808,7 +1811,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x120f57825dc9bd06,
+            COMPATIBILITY_TOKEN, 0x7b0a82d83846cffd,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

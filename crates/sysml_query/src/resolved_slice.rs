@@ -19,16 +19,16 @@ pub use sysml_resolution::{
     DefinitionUsageDerivedPrerequisite, DerivationEndpoint, DerivationRelationship,
     DerivedElementOwner, Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticLocation,
     DiagnosticOrigin, DiagnosticSeverity, DiagramBrowserMembers, DiagramBrowserRow,
-    DiagramCompartment, DiagramCompartmentKind, DiagramCompartmentProvenance, DiagramEdge,
-    DiagramEdgeKind, DiagramElement, DiagramElementTyping, DiagramEndpointOccurrence,
-    DiagramIncompleteReason, DiagramMembership, DiagramOccurrenceIdentity, DiagramRelationship,
-    DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget, DiagramScene,
-    DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
-    DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
-    DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewKind,
-    DiagramViewProjection, DocumentId, DocumentToken, Documentation, EffectiveType,
-    EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
+    DiagramCompartment, DiagramCompartmentKind, DiagramCompartmentProvenance, DiagramDefaultView,
+    DiagramEdge, DiagramEdgeKind, DiagramElement, DiagramElementTyping, DiagramEndpointOccurrence,
+    DiagramIncompleteReason, DiagramMembership, DiagramOccurrenceIdentity, DiagramProjectedView,
+    DiagramRelationship, DiagramRelationshipEndpoint, DiagramRelationshipKind,
+    DiagramRelationshipTarget, DiagramScene, DiagramSemanticReference, DiagramSequenceCycleStep,
+    DiagramSequenceEndpoint, DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene,
+    DiagramStateTransition, DiagramStateTransitionScene, DiagramStateVertex,
+    DiagramStateVertexKind, DiagramSuccessionGuard, DiagramTransitionFeature,
+    DiagramViewCatalogEntry, DiagramViewKind, DiagramViewProjection, DocumentId, DocumentToken,
+    Documentation, EffectiveType, EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
     ElementDerivedDocumentationCollection, ElementDetails, ElementDetailsAt, ElementEvaluation,
     ElementInspection, ElementInspectionAt, ElementKind, ElementModifier, ElementRelationship,
     ElementSearch, ElementSource, EvaluatedScalar, EvaluationFailure, EvaluationState,
@@ -320,6 +320,20 @@ pub struct DiagramQueries<'a> {
 impl DiagramQueries<'_> {
     pub fn catalog(&self) -> QueryOutcome<Box<[DiagramViewCatalogEntry]>> {
         self.model.diagram_view_catalog()
+    }
+
+    /// The default views of the workspace documents; see `PublishedResolution::diagram_default_views`.
+    pub fn default_views(&self) -> QueryOutcome<Box<[DiagramDefaultView]>> {
+        self.model.diagram_default_views()
+    }
+
+    /// The default view of `document` as `kind`.
+    pub fn default_view(
+        &self,
+        document: DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewProjection> {
+        self.model.diagram_default_view(document, kind)
     }
 
     /// The view as its first catalogued kind; see `view_of_kind`.

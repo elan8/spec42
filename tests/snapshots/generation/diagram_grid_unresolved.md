@@ -135,7 +135,7 @@ package GridNegative {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:5b72e0d1c3dc6cddb5f0e414294a4b737af2b9d7eaf4bbe5d359ae9ecd97b8c0",
   "documents": [
     {

@@ -343,7 +343,7 @@ package Fleet {
 ## diagram.json
 ~~~json
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "modelDigest": "blake3:7fcb2fc2a5a10fc25f2eb43721c33d117909b65ff94c61de96f02a80dd73be7d",
   "documents": [
     {
