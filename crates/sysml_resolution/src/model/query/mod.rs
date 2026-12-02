@@ -988,8 +988,9 @@ impl ResolvedSemanticModel {
     pub(crate) fn write_diagnostics_sexpr(
         &self,
         output: &mut dyn std::fmt::Write,
+        include_messages: bool,
     ) -> std::fmt::Result {
-        writer::write_diagnostics(self, output)
+        writer::write_diagnostics(self, output, include_messages)
     }
 
     pub(crate) fn write_types_sexpr(&self, output: &mut dyn std::fmt::Write) -> std::fmt::Result {
@@ -2032,7 +2033,7 @@ impl<D> SemanticModel<D> {
     }
 
     /// KerML `effectiveName()`.
-    fn effective_name(&self, declaration: DeclarationId) -> Option<&str> {
+    pub(crate) fn effective_name(&self, declaration: DeclarationId) -> Option<&str> {
         match self
             .resolution
             .effective_names
@@ -2047,7 +2048,7 @@ impl<D> SemanticModel<D> {
     }
 
     /// KerML `effectiveShortName()`.
-    fn effective_short_name(&self, declaration: DeclarationId) -> Option<&str> {
+    pub(crate) fn effective_short_name(&self, declaration: DeclarationId) -> Option<&str> {
         match self
             .resolution
             .effective_names

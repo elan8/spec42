@@ -53,7 +53,6 @@ use sysml_query::resolved_slice::{
     TypeDerivedRelationshipCollection,
 };
 use sysml_query::source::{SourceDocument as AdmittedDocument, SourceLanguage, SourceService};
-type QuerySourceDocument = AdmittedDocument;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -151,6 +150,7 @@ struct FixtureMeta {
     standard_library_documents: BTreeSet<String>,
     require_complete_publication: bool,
     require_no_diagnostics: bool,
+    diagnostic_messages: bool,
     normative_expectation: Option<NormativeExpectation>,
     legacy_rule_ids: Vec<String>,
 }
@@ -3019,11 +3019,10 @@ fn regenerate_snapshot(
     .map_err(|error| format!("{}: hover workspace failed: {error}", path.display()))?;
     let canonical = render_owned_sections(
         &canonical_model,
-        &documents,
-        &source_documents,
         &hover_workspace,
         &probes,
         &qualified_reference_probes,
+        meta.diagnostic_messages,
         // The projection section is opt-in and its composition is not free, so it is rendered
         // only for the fixtures that declare a `# PROJECTION` section.
         raw_section(fixture, "PROJECTION").is_some(),
@@ -7519,17 +7518,23 @@ impl OwnedSections {
 
 fn render_owned_sections(
     model: &PublishedModel,
-    documents: &[SourceDocument],
-    source_documents: &[QuerySourceDocument],
     hover_workspace: &InMemoryWorkspace,
     probes: &EditorProbes,
     qualified_reference_probes: &[QualifiedReferenceProbe],
+    diagnostic_messages: bool,
     render_projection: bool,
 ) -> Result<OwnedSections, String> {
     // Both strings are complete owner-defined projections. The SMG includes publication phase,
     // completeness, evaluation state, and all owned facts; diagnostics includes canonical order.
     let smg = render_semantic_model(model)?;
-    let diagnostics = render_diagnostics(model, documents, source_documents)?;
+    let mut diagnostics = String::new();
+    let debug = model.debug();
+    if diagnostic_messages {
+        debug.write_diagnostics_with_messages_sexpr(&mut diagnostics)
+    } else {
+        debug.write_diagnostics_sexpr(&mut diagnostics)
+    }
+    .map_err(|error| format!("diagnostic rendering failed: {error}"))?;
     let mut types = String::new();
     model
         .debug()
@@ -7715,19 +7720,6 @@ fn render_semantic_model(model: &PublishedModel) -> Result<String, String> {
     Ok(output)
 }
 
-fn render_diagnostics(
-    model: &PublishedModel,
-    _documents: &[SourceDocument],
-    _source_documents: &[QuerySourceDocument],
-) -> Result<String, String> {
-    let mut rendered = String::new();
-    model
-        .debug()
-        .write_diagnostics_sexpr(&mut rendered)
-        .map_err(|error| format!("diagnostic rendering failed: {error}"))?;
-    Ok(rendered)
-}
-
 fn parse_source_documents(
     fixture: &str,
     fallback_name: &str,
@@ -7794,6 +7786,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
             standard_library_documents: BTreeSet::new(),
             require_complete_publication: false,
             require_no_diagnostics: false,
+            diagnostic_messages: false,
             normative_expectation: None,
             legacy_rule_ids: Vec::new(),
         });
@@ -7820,6 +7813,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
     let mut standard_library_documents = BTreeSet::new();
     let mut require_complete_publication = false;
     let mut require_no_diagnostics = false;
+    let mut diagnostic_messages = false;
     let mut seen = HashSet::new();
     for (line_index, line) in text.lines().enumerate() {
         if line.trim().is_empty() || line.trim_start().starts_with('#') {
@@ -7851,6 +7845,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
                 | "specification_id"
                 | "require_complete_publication"
                 | "require_no_diagnostics"
+                | "diagnostic_messages"
         ) && !seen.insert(key)
         {
             return Err(format!("{fallback_name}: duplicate META key {key:?}"));
@@ -7972,6 +7967,9 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
             "require_no_diagnostics" => {
                 require_no_diagnostics = parse_meta_bool(value, key, fallback_name)?;
             }
+            "diagnostic_messages" => {
+                diagnostic_messages = parse_meta_bool(value, key, fallback_name)?;
+            }
             _ => {}
         }
     }
@@ -8085,6 +8083,7 @@ fn parse_fixture_meta(fixture: &str, fallback_name: &str) -> Result<FixtureMeta,
         standard_library_documents,
         require_complete_publication,
         require_no_diagnostics,
+        diagnostic_messages,
         normative_expectation,
         legacy_rule_ids,
     })
@@ -8747,6 +8746,7 @@ mod tests {
                 standard_library_documents: BTreeSet::new(),
                 require_complete_publication: true,
                 require_no_diagnostics: true,
+                diagnostic_messages: false,
                 normative_expectation: None,
                 legacy_rule_ids: Vec::new(),
             }
@@ -9646,6 +9646,7 @@ mod tests {
                 standard_library_documents: BTreeSet::new(),
                 require_complete_publication: false,
                 require_no_diagnostics: false,
+                diagnostic_messages: false,
                 normative_expectation: Some(NormativeExpectation {
                     blocked_by: None,
                     ..expectation.clone()

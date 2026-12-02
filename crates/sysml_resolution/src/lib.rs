@@ -1605,7 +1605,14 @@ impl DebugQueries<'_> {
     }
 
     pub fn write_diagnostics_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {
-        self.model.write_diagnostics_sexpr(output)
+        self.model.write_diagnostics_sexpr(output, false)
+    }
+
+    pub fn write_diagnostics_with_messages_sexpr(
+        &self,
+        output: &mut dyn fmt::Write,
+    ) -> fmt::Result {
+        self.model.write_diagnostics_sexpr(output, true)
     }
 
     pub fn write_navigation_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {
