@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::edge_kind::CASE_ACTOR;
 use serde_json::{json, Map, Value};
 
 use crate::graph_normalization::{
@@ -446,17 +445,10 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
     } else {
         None
     };
-    let mut layout_options = build_elk_layout_options(
+    let layout_options = build_elk_layout_options(
         ElkViewKind::General,
         &[("elk.hierarchyHandling", hierarchy_handling)],
     );
-    // Side attachments keep actor lines clear of the labels below the figures.
-    if diagram_edges
-        .iter()
-        .any(|edge| field(edge, "edgeKind").as_str() == Some(CASE_ACTOR))
-    {
-        layout_options.insert("elk.direction".into(), json!("RIGHT"));
-    }
     Some(GeneralElkGraphBuild {
         graph: json!({
             "id": "root",
