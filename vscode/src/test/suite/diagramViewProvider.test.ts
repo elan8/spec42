@@ -12,7 +12,7 @@ const reference = (name: string) => ({ kind: "qualified-name" as const, document
 function ready(name = "first", version = "1"): DiagramPresentationResult {
   return {
     state: "ready", semanticStateVersion: version, modelDigest: "model", selectedHandle: name,
-    selection: { kind: "general-view", reference: reference(name) }, durationUs: 10, expanded: [],
+    selection: { kind: "general-view", reference: reference(name) }, durationUs: 10, expanded: [], nonstandardViews: [],
     views: ["first", "second"].map((name) => ({ handle: name, kind: "general-view", reference: reference(name), name, namespace: "P", source: { uri, range: { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 10 } } })),
     productJson: JSON.stringify({
       schemaVersion: DIAGRAM_PRODUCT_SCHEMA_VERSION, modelDigest: "model",
