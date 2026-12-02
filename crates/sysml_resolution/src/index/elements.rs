@@ -447,14 +447,7 @@ impl<D> SemanticModel<D> {
     }
 
     pub(crate) fn authored_value(&self, id: DeclarationId) -> Option<AuthoredValue> {
-        slice_range(
-            &self.facts.feature_value_order,
-            &self.facts.feature_values,
-            id,
-        )
-        .first()
-        .map(|index| &self.storage.feature_values[*index as usize])
-        .map(|record| AuthoredValue {
+        self.feature_value_record(id).map(|record| AuthoredValue {
             kind: match record.kind {
                 crate::lower::facts::FeatureValueKind::Bind => ValueKind::Bind,
                 crate::lower::facts::FeatureValueKind::Assign => ValueKind::Assign,
@@ -462,6 +455,19 @@ impl<D> SemanticModel<D> {
             is_default: record.is_default,
             has_operator: record.has_operator,
         })
+    }
+
+    pub(crate) fn feature_value_record(
+        &self,
+        id: DeclarationId,
+    ) -> Option<&crate::lower::facts::FeatureValueRecord> {
+        slice_range(
+            &self.facts.feature_value_order,
+            &self.facts.feature_values,
+            id,
+        )
+        .first()
+        .map(|index| &self.storage.feature_values[*index as usize])
     }
 
     /// The authored multiplicity of the single declaration of `symbol`, or `Absent`.
@@ -647,6 +653,12 @@ impl<D> SemanticModel<D> {
     /// One indexed lookup, not a search of the evaluation table: an inspector renders many
     /// elements, and a scan here would make each one cost the size of the model.
     pub(crate) fn evaluation_for(&self, id: DeclarationId) -> EvaluationState {
+        self.evaluation_fact(id)
+            .map(|fact| fact.state.clone())
+            .unwrap_or(EvaluationState::NotApplicable)
+    }
+
+    pub(crate) fn evaluation_fact(&self, id: DeclarationId) -> Option<&EvaluationFact> {
         record_visited_index_entries(2);
         let evaluated = self
             .facts
@@ -663,10 +675,7 @@ impl<D> SemanticModel<D> {
                         .flatten()
                 })
             });
-        evaluated
-            .and_then(|index| self.evaluation.get(index as usize))
-            .map(|fact| fact.state.clone())
-            .unwrap_or(EvaluationState::NotApplicable)
+        self.evaluation.get(evaluated? as usize)
     }
 
     pub(crate) fn evaluation_units_for(

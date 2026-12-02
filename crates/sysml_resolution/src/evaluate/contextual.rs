@@ -339,10 +339,22 @@ pub(crate) fn settle<D>(
                 .collect::<Vec<_>>();
             unbound_inputs
                 .sort_by_key(|input| (model.storage.symbol(input.authored), input.feature));
-            updates.push((key, ambiguity, state, unbound_inputs.into_boxed_slice()));
+            let resolved_unit = match outcome.map(|outcome| &outcome.value) {
+                Some(EvaluatedValue::Quantity(_, unit)) if state.value().is_some() => {
+                    unit.identity()
+                }
+                _ => None,
+            };
+            updates.push((
+                key,
+                ambiguity,
+                state,
+                resolved_unit,
+                unbound_inputs.into_boxed_slice(),
+            ));
         }
     }
-    for (key, ambiguity, state, unbound_inputs) in updates {
+    for (key, ambiguity, state, resolved_unit, unbound_inputs) in updates {
         let row = model
             .resolved_expressions
             .contextual
@@ -352,6 +364,7 @@ pub(crate) fn settle<D>(
             row.result = ContextualExpressionResult::Ambiguous(candidates);
         }
         row.evaluation = state;
+        row.resolved_unit = resolved_unit;
         row.unbound_inputs = unbound_inputs;
     }
     Ok(())

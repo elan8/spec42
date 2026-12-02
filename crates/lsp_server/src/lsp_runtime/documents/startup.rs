@@ -81,6 +81,21 @@ pub(crate) async fn initialize(
                 .and_then(|workspace| workspace.semantic_tokens.as_ref())
                 .and_then(|tokens| tokens.refresh_support)
                 .unwrap_or(false),
+            inlay_hints: Arc::new(std::sync::Mutex::new(
+                params
+                    .initialization_options
+                    .as_ref()
+                    .and_then(|options| options.get("inlayHints"))
+                    .and_then(|settings| serde_json::from_value(settings.clone()).ok())
+                    .unwrap_or_default(),
+            )),
+            inlay_hint_refresh_supported: params
+                .capabilities
+                .workspace
+                .as_ref()
+                .and_then(|workspace| workspace.inlay_hint.as_ref())
+                .and_then(|hints| hints.refresh_support)
+                .unwrap_or(false),
             diagnose_library_paths,
         })
         .expect("initialize called twice");

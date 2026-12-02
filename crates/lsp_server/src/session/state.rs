@@ -101,10 +101,28 @@ pub(crate) struct RuntimeConfig {
     /// Opt-in semantic-token merge traces (`spec42.semanticTokens.debug`).
     pub(crate) semantic_tokens_debug: bool,
     pub(crate) semantic_tokens_refresh_supported: bool,
+    pub(crate) inlay_hints: Arc<std::sync::Mutex<InlayHintSettings>>,
+    pub(crate) inlay_hint_refresh_supported: bool,
     /// Development-only: include library paths in the debounced workspace-wide diagnostics
     /// sweep. See `spec42.development.diagnoseLibraryPaths` and
     /// `publish_workspace_diagnostics`'s comment.
     pub(crate) diagnose_library_paths: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct InlayHintSettings {
+    pub(crate) evaluated_values: bool,
+    pub(crate) implicit_types: bool,
+}
+
+impl Default for InlayHintSettings {
+    fn default() -> Self {
+        Self {
+            evaluated_values: true,
+            implicit_types: true,
+        }
+    }
 }
 
 /// The server's live workspace state — managed exclusively by a single

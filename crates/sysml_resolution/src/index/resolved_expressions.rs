@@ -241,6 +241,7 @@ impl ResolvedExpressionIndex {
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
+                            resolved_unit: None,
                             unbound_inputs: Box::default(),
                             authored: element,
                             effective: element,
@@ -286,6 +287,7 @@ impl ResolvedExpressionIndex {
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
+                            resolved_unit: None,
                             unbound_inputs: Box::default(),
                             authored: element,
                             effective,
@@ -426,6 +428,7 @@ impl ResolvedExpressionIndex {
                     (context, element),
                     ContextualExpressionRow {
                         evaluation: crate::EvaluationState::NotRun,
+                        resolved_unit: None,
                         unbound_inputs: Box::default(),
                         authored: origin,
                         effective,

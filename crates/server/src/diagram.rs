@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use generator_api::{
-    DiagramSemanticReference, DiagramViewSummary, GeneratorModelView, QueryLimits,
+    DiagramSemanticReference, DiagramViewSummary, GeneratorModelView, NonstandardViewSummary,
+    QueryLimits,
 };
 use serde::Serialize;
 
@@ -19,10 +20,18 @@ use crate::host_snapshot::load_snapshot_for_paths;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ViewListing<'a> {
-    qualified_name: &'a str,
+    /// Absent for a default view, which the model does not author.
+    qualified_name: Option<&'a str>,
+    /// The view kind, or `not-drawable` for a view no standard view definition types.
     kind: &'static str,
     name: &'a str,
     document: &'a str,
+    default: bool,
+    /// For a `not-drawable` view: why, and the view definitions that type it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typed_by: Option<&'a [String]>,
 }
 
 pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
@@ -38,19 +47,58 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
     let mut views = model
         .diagram_views()
         .map_err(|error| format!("the diagram view catalog failed: {error}"))?;
-    views.sort_by_key(qualified_name);
+    views.extend(
+        model
+            .default_diagram_views()
+            .map_err(|error| format!("the default diagram views failed: {error}"))?,
+    );
+    // Authored views first, by qualified name; then the default views, by document.
+    views.sort_by_cached_key(|view| {
+        let name = qualified_name(view);
+        (name.is_none(), name, view.source.uri.clone())
+    });
 
-    let output = match &args.view {
-        None => list_views(&views, args.format)?,
-        Some(view) => {
-            let summary = select_view(
-                &views,
-                &Selection {
-                    qualified_name: view,
-                    kind: args.kind.as_deref(),
-                    document: args.document.as_deref(),
-                },
-            )?;
+    let nonstandard = model
+        .nonstandard_diagram_views()
+        // Informational only: a failure here must not stop drawing a drawable view.
+        .unwrap_or_else(|error| {
+            eprintln!("warning: the views that cannot be drawn are not listed: {error}");
+            Vec::new()
+        });
+
+    let target = match (&args.view, args.default) {
+        (Some(view), _) => Some(Target::Named(view)),
+        (None, true) => Some(Target::Default),
+        (None, false) => None,
+    };
+    let output = match target {
+        None => list_views(&views, &nonstandard, args.format)?,
+        Some(target) => {
+            let view = target.describe();
+            let selection = Selection {
+                target,
+                kind: args.kind.as_deref(),
+                document: args.document.as_deref(),
+            };
+            // A drawable view the selection names wins; only a name no drawable view answers to
+            // is explained as a view that cannot be drawn.
+            let summary = select_view(&views, &selection).map_err(|error| {
+                let Target::Named(name) = target else {
+                    return error;
+                };
+                nonstandard
+                    .iter()
+                    .find(|view| {
+                        nonstandard_name(view) == name
+                            && args
+                                .document
+                                .as_deref()
+                                .is_none_or(|document| document_matches(&view.source.uri, document))
+                    })
+                    .map_or(error, |view| {
+                        format!("`{name}` cannot be drawn: {}", nonstandard_reason(view))
+                    })
+            })?;
             let projection = if summary.kind == generator_api::DiagramViewKind::BrowserView {
                 browser_projection(&model, &summary.handle, args.depth)
             } else {
@@ -190,26 +238,64 @@ fn browser_projection(
     Ok(projection)
 }
 
-fn qualified_name(view: &DiagramViewSummary) -> String {
+/// The name `--view` selects an authored view by: its qualified name, or its name where the
+/// reference has none. `None` for a default view, which `--default` selects instead.
+fn qualified_name(view: &DiagramViewSummary) -> Option<String> {
     match &view.reference {
-        DiagramSemanticReference::Qualified { qualified_name, .. } => qualified_name.clone(),
-        _ => view.name.clone(),
+        DiagramSemanticReference::Qualified { qualified_name, .. } => Some(qualified_name.clone()),
+        DiagramSemanticReference::DefaultView { .. } => None,
+        _ => Some(view.name.clone()),
     }
 }
 
-fn list_views(views: &[DiagramViewSummary], format: DiagramFormat) -> Result<String, String> {
-    let names: Vec<String> = views.iter().map(qualified_name).collect();
+/// The qualified name of an authored view the catalog cannot draw.
+fn nonstandard_name(view: &NonstandardViewSummary) -> &str {
+    match &view.reference {
+        DiagramSemanticReference::Qualified { qualified_name, .. } => qualified_name,
+        _ => &view.name,
+    }
+}
+
+fn nonstandard_reason(view: &NonstandardViewSummary) -> String {
+    if view.definitions.is_empty() {
+        return "no view definition types it, so no view kind draws it".to_owned();
+    }
+    format!(
+        "it is typed by {}, which is not a standard view definition and specializes none, so \
+         no view kind draws it",
+        view.definitions.join(", ")
+    )
+}
+
+fn list_views(
+    views: &[DiagramViewSummary],
+    nonstandard: &[NonstandardViewSummary],
+    format: DiagramFormat,
+) -> Result<String, String> {
+    let names: Vec<Option<String>> = views.iter().map(qualified_name).collect();
     match format {
         DiagramFormat::Json => {
             let listing: Vec<ViewListing> = views
                 .iter()
                 .zip(&names)
                 .map(|(view, qualified_name)| ViewListing {
-                    qualified_name,
+                    qualified_name: qualified_name.as_deref(),
                     kind: diagram_product::kind_id(view.kind),
                     name: &view.name,
                     document: &view.source.uri,
+                    default: qualified_name.is_none(),
+                    reason: None,
+                    typed_by: None,
                 })
+                .chain(nonstandard.iter().map(|view| ViewListing {
+                    qualified_name: Some(nonstandard_name(view)),
+                    kind: "not-drawable",
+                    name: &view.name,
+                    document: &view.source.uri,
+                    default: false,
+                    reason: Some(nonstandard_reason(view)),
+                    typed_by: Some(&view.definitions),
+                }))
                 .collect();
             let mut json = serde_json::to_string_pretty(&listing)
                 .map_err(|error| format!("could not serialize the view list: {error}"))?;
@@ -219,21 +305,58 @@ fn list_views(views: &[DiagramViewSummary], format: DiagramFormat) -> Result<Str
         DiagramFormat::Svg => Ok(views
             .iter()
             .zip(&names)
-            .map(|(view, qualified_name)| {
-                format!(
+            .map(|(view, qualified_name)| match qualified_name {
+                Some(qualified_name) => format!(
                     "{:<22} {qualified_name}\n",
                     diagram_product::kind_id(view.kind)
-                )
+                ),
+                None => format!(
+                    "{:<22} (default) {}\n",
+                    diagram_product::kind_id(view.kind),
+                    view.source.uri
+                ),
             })
+            .chain(nonstandard.iter().map(|view| {
+                format!(
+                    "{:<22} {} ({})\n",
+                    "not-drawable",
+                    nonstandard_name(view),
+                    nonstandard_reason(view)
+                )
+            }))
             .collect()),
     }
 }
 
-/// What `--view`, `--kind` and `--document` ask for.
+/// What `--view` or `--default`, `--kind` and `--document` ask for.
 struct Selection<'a> {
-    qualified_name: &'a str,
+    target: Target<'a>,
     kind: Option<&'a str>,
     document: Option<&'a str>,
+}
+
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    /// `--view`: an authored view, by qualified name.
+    Named(&'a str),
+    /// `--default`: a default view.
+    Default,
+}
+
+impl Target<'_> {
+    fn describe(self) -> String {
+        match self {
+            Target::Named(name) => name.to_owned(),
+            Target::Default => "the default view".to_owned(),
+        }
+    }
+
+    fn selects(self, view: &DiagramViewSummary) -> bool {
+        match self {
+            Target::Named(name) => qualified_name(view).as_deref() == Some(name),
+            Target::Default => qualified_name(view).is_none(),
+        }
+    }
 }
 
 /// Whether `document` (as given on the command line) names the view's document `uri`: the listed
@@ -248,15 +371,21 @@ fn select_view<'a>(
     views: &'a [DiagramViewSummary],
     selection: &Selection,
 ) -> Result<&'a DiagramViewSummary, String> {
-    let requested = selection.qualified_name;
+    let requested = selection.target.describe();
     let named: Vec<&DiagramViewSummary> = views
         .iter()
-        .filter(|view| qualified_name(view) == requested)
+        .filter(|view| selection.target.selects(view))
         .collect();
     if named.is_empty() {
-        let available: Vec<String> = views.iter().map(qualified_name).collect();
+        if let Target::Default = selection.target {
+            return Err(
+                "the model has no default view: no document has a named top-level member"
+                    .to_owned(),
+            );
+        }
+        let available: Vec<String> = views.iter().filter_map(qualified_name).collect();
         return Err(if available.is_empty() {
-            format!("`{requested}` is not a diagram view: the model has no diagram views")
+            format!("`{requested}` is not a diagram view: the model has no authored diagram views")
         } else {
             format!(
                 "`{requested}` is not a diagram view; available views: {}",
@@ -289,6 +418,20 @@ fn select_view<'a>(
             .collect::<Vec<_>>()
             .join("; ")
     };
+    if let Target::Default = selection.target {
+        return match matches.as_slice() {
+            [view] => Ok(view),
+            [] => Err(format!(
+                "no default view matches the given --kind/--document; the default views are: {}",
+                describe(&named)
+            )),
+            several => Err(format!(
+                "{} documents have a default view ({}); select one with --document",
+                several.len(),
+                describe(several)
+            )),
+        };
+    }
     match matches.as_slice() {
         [view] => Ok(view),
         [] => Err(format!(

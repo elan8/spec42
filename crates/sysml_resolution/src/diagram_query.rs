@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE, INCLUDE_USE_CASE_EDGE};
+
 use crate::{
     ElementDetails, ElementKind, ElementSearch, ElementSource, FeatureDirection,
     PublishedResolution, QueryAnswer, QueryOutcome, RelationshipOutcome, RelationshipProvenance,
@@ -463,9 +465,92 @@ pub struct DiagramStateTransition {
     pub source_location: SourceLocation,
 }
 
+/// A view the model does not author: the General View the semantic authority offers for a
+/// document, so that a model without `view` usages can still be drawn.
+///
+/// It exposes each named top-level member of the document, without recursion, exactly as an
+/// authored `view` with one `expose <name>;` per member and no filter would. A recursive expose
+/// would open every nested element at once; exposing the members alone draws them closed, to be
+/// opened through disclosure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramDefaultView {
+    pub kind: DiagramViewKind,
+    /// The document the view is offered for, spanning its exposed members from the first to the
+    /// last: the source the view is derived from.
+    pub source: SourceLocation,
+    /// The exposed top-level members, in source order.
+    pub exposed: Box<[SymbolId]>,
+}
+
+/// The authored `view` usage equivalent to a default view, in parts for an edit to spell out:
+/// `view <name> : <definition> { expose <member>; ... }`, declared in the document's root
+/// namespace. There each `expose` names the document's own top-level member, which the root
+/// namespace finds before any member of another document. The definition and members are
+/// handles; an edit spells them with `import_path` and `import_reference_spelling`, which this
+/// query has checked can spell each one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramViewDeclaration {
+    /// A name no root namespace member of the workspace or its libraries has.
+    pub name: DiagramViewName,
+    /// The standard view definition that types the view.
+    pub definition: SymbolId,
+    /// The exposed members, in the default view's order.
+    pub exposes: Box<[SymbolId]>,
+}
+
+/// The name of an added view: `overview`, or `overview2`, `overview3`, ... when that is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiagramViewName {
+    ordinal: u32,
+}
+
+impl DiagramViewName {
+    pub fn spelling(self) -> String {
+        match self.ordinal {
+            1 => "overview".to_owned(),
+            ordinal => format!("overview{ordinal}"),
+        }
+    }
+}
+
+/// An authored view usage that no standard view definition types, so no view kind draws it:
+/// typed by a view definition such as `view def TreeView;` that specializes none of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramNonstandardView {
+    pub semantic_id: SymbolId,
+    /// The view definitions that type it, none of which is or specializes a standard one.
+    pub definitions: Box<[SymbolId]>,
+    pub source: SourceLocation,
+}
+
+/// The view a projection draws: an authored view usage or a default view of a document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagramProjectedView {
+    Authored(DiagramViewCatalogEntry),
+    Default(DiagramDefaultView),
+}
+
+impl DiagramProjectedView {
+    pub fn kind(&self) -> DiagramViewKind {
+        match self {
+            Self::Authored(entry) => entry.kind,
+            Self::Default(view) => view.kind,
+        }
+    }
+
+    /// The document the view belongs to: the authored view's, or the document a default view is
+    /// offered for.
+    pub fn document(&self) -> crate::DocumentId {
+        match self {
+            Self::Authored(entry) => entry.source.document,
+            Self::Default(view) => view.source.document,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagramViewProjection {
-    pub view: DiagramViewCatalogEntry,
+    pub view: DiagramProjectedView,
     pub rendering: Option<DiagramRendering>,
     pub element_table: Option<DiagramElementTable>,
     pub textual_fragments: Option<Box<[DiagramTextualFragment]>>,
@@ -606,7 +691,10 @@ impl PublishedResolution {
         self.symbol_name(view).or_else(|| self.qualified_name(view))
     }
 
-    pub fn diagram_view_catalog(&self) -> QueryOutcome<Box<[DiagramViewCatalogEntry]>> {
+    /// Every authored view usage with the standard view kinds it is catalogued as: for each of
+    /// its types, the most specific standard view definitions that type conforms to. `None` if
+    /// the standard library defines a standard view definition more than once.
+    fn classified_view_usages(&self) -> Option<Vec<(SymbolEntry, BTreeSet<DiagramViewKind>)>> {
         let mut definitions = BTreeMap::new();
         for kind in DiagramViewKind::ALL {
             let entries = resolved_values(self.search_elements(ElementSearch {
@@ -618,16 +706,14 @@ impl PublishedResolution {
                 .filter(|entry| entry.name.as_deref() == Some(definition_name(kind)))
                 .collect::<Vec<_>>();
             if matches.len() > 1 {
-                return self
-                    .model
-                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+                return None;
             }
             if let Some(entry) = matches.first() {
                 definitions.insert(entry.identity, kind);
             }
         }
 
-        let mut catalog = Vec::new();
+        let mut usages = Vec::new();
         for entry in resolved_values(self.search_elements(ElementSearch {
             kind: ElementKind::ViewUsage,
             source: ElementSource::Workspace,
@@ -660,6 +746,45 @@ impl PublishedResolution {
                         .collect::<Vec<_>>()
                 })
                 .collect::<BTreeSet<_>>();
+            usages.push((entry, kinds));
+        }
+        Some(usages)
+    }
+
+    /// The authored view usages no standard view definition types, with the view definitions
+    /// that do. The catalog cannot draw them -- it does not know their view kind -- so they are
+    /// reported, never silently dropped.
+    pub fn diagram_nonstandard_views(&self) -> QueryOutcome<Box<[DiagramNonstandardView]>> {
+        let Some(usages) = self.classified_view_usages() else {
+            return self
+                .model
+                .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+        };
+        let mut views = usages
+            .into_iter()
+            .filter(|(_, kinds)| kinds.is_empty())
+            .map(|(entry, _)| DiagramNonstandardView {
+                semantic_id: entry.identity,
+                definitions: resolved_values(self.direct_types(entry.identity))
+                    .iter()
+                    .map(|ty| ty.symbol)
+                    .collect(),
+                source: entry.location,
+            })
+            .collect::<Vec<_>>();
+        views.sort_by_key(|view| view.semantic_id);
+        self.model
+            .query_outcome(QueryAnswer::Resolved(views.into_boxed_slice()))
+    }
+
+    pub fn diagram_view_catalog(&self) -> QueryOutcome<Box<[DiagramViewCatalogEntry]>> {
+        let Some(usages) = self.classified_view_usages() else {
+            return self
+                .model
+                .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+        };
+        let mut catalog = Vec::new();
+        for (entry, kinds) in usages {
             for kind in kinds {
                 catalog.push(DiagramViewCatalogEntry {
                     kind,
@@ -680,6 +805,151 @@ impl PublishedResolution {
         catalog.sort_by_key(|a| a.semantic_id);
         self.model
             .query_outcome(QueryAnswer::Resolved(catalog.into_boxed_slice()))
+    }
+
+    /// The default views of the workspace documents: one General View for each document that has
+    /// a named top-level member, in document order. They are offered alongside the authored
+    /// catalog, never in place of it; see [`DiagramDefaultView`].
+    pub fn diagram_default_views(&self) -> QueryOutcome<Box<[DiagramDefaultView]>> {
+        self.model.query_outcome(QueryAnswer::Resolved(
+            self.default_views().into_boxed_slice(),
+        ))
+    }
+
+    /// The default views, which every publication can list; see `diagram_default_views`.
+    fn default_views(&self) -> Vec<DiagramDefaultView> {
+        let mut by_document = BTreeMap::<crate::DocumentId, Vec<SymbolEntry>>::new();
+        for entry in self
+            .diagram_entries_for(ElementSource::Workspace)
+            .into_values()
+        {
+            // An `expose` of an alias's name exposes the aliased element, and a comment or
+            // documentation is not a model element a view draws, so neither is exposed itself.
+            if entry.owner.is_none()
+                && entry.name.is_some()
+                && entry.kind != ElementKind::Alias
+                && !entry.kind.conforms_to(ElementKind::AnnotatingElement)
+            {
+                by_document
+                    .entry(entry.location.document)
+                    .or_default()
+                    .push(entry);
+            }
+        }
+        by_document
+            .into_values()
+            .map(|mut members| {
+                members.sort_by_key(|member| member.declaration_range.start);
+                let first = members.first().expect("a document group has a member");
+                let last = members.last().expect("a document group has a member");
+                DiagramDefaultView {
+                    kind: DiagramViewKind::General,
+                    source: SourceLocation {
+                        range: crate::TextRange {
+                            start: first.declaration_range.start,
+                            end: last.declaration_range.end,
+                        },
+                        ..first.location
+                    },
+                    exposed: members.iter().map(|member| member.identity).collect(),
+                }
+            })
+            .collect()
+    }
+
+    /// The `view` usage that declares the default view of `document` as `kind` in the model.
+    /// `Unresolved` if the document has no such default view; `Unsupported` if the standard
+    /// library lacks the view definition or an exposed member cannot be spelled.
+    pub fn diagram_default_view_declaration(
+        &self,
+        document: crate::DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewDeclaration> {
+        let views = match self.diagram_default_views().answer {
+            QueryAnswer::Resolved(views) => views,
+            QueryAnswer::Ambiguous(_) => {
+                return self
+                    .model
+                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+            }
+            QueryAnswer::Unsupported => return self.model.query_outcome(QueryAnswer::Unsupported),
+            QueryAnswer::Unresolved => return self.model.query_outcome(QueryAnswer::Unresolved),
+            QueryAnswer::Recovery => return self.model.query_outcome(QueryAnswer::Recovery),
+            QueryAnswer::Incomplete => return self.model.query_outcome(QueryAnswer::Incomplete),
+        };
+        let Some(view) = views
+            .iter()
+            .find(|view| view.source.document == document && view.kind == kind)
+        else {
+            return self.model.query_outcome(QueryAnswer::Unresolved);
+        };
+        let library_definitions = self.search_elements(ElementSearch {
+            kind: ElementKind::ViewDefinition,
+            source: ElementSource::StandardLibrary,
+        });
+        let definitions = resolved_values(library_definitions)
+            .iter()
+            .filter(|entry| entry.name.as_deref() == Some(definition_name(kind)))
+            .map(|entry| entry.identity)
+            .collect::<Vec<_>>();
+        let definition = match definitions.as_slice() {
+            [definition] => *definition,
+            [] => return self.model.query_outcome(QueryAnswer::Unsupported),
+            _ => {
+                return self
+                    .model
+                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+            }
+        };
+        // The edit spells each handle; refuse here what it could not spell.
+        if self.import_path(definition).is_none()
+            || view
+                .exposed
+                .iter()
+                .any(|member| self.import_reference_spelling(*member).is_none())
+        {
+            return self.model.query_outcome(QueryAnswer::Unsupported);
+        }
+        // An unused root name, so the view neither collides with nor shadows another member.
+        let taken = self
+            .diagram_entries()
+            .into_values()
+            .filter(|entry| entry.owner.is_none())
+            .filter_map(|entry| entry.name)
+            .collect::<BTreeSet<_>>();
+        let name = (1..)
+            .map(|ordinal| DiagramViewName { ordinal })
+            .find(|name| !taken.contains(name.spelling().as_str()))
+            .expect("an unbounded sequence of names has an unused one");
+        self.model
+            .query_outcome(QueryAnswer::Resolved(DiagramViewDeclaration {
+                name,
+                definition,
+                exposes: view.exposed.clone(),
+            }))
+    }
+
+    /// The projection of the default view of `document` as `kind`: `Unresolved` if the document
+    /// has no such default view.
+    pub fn diagram_default_view(
+        &self,
+        document: crate::DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewProjection> {
+        let views = self.default_views();
+        let Some(view) = views
+            .into_iter()
+            .find(|view| view.source.document == document && view.kind == kind)
+        else {
+            return self.model.query_outcome(QueryAnswer::Unresolved);
+        };
+        let exposed = view.exposed.clone();
+        self.project_view(
+            DiagramProjectedView::Default(view),
+            &exposed,
+            BTreeSet::new(),
+            &|_| false,
+        )
     }
 
     /// The projection of `view` as its first catalogued kind. A view typed by more than one
@@ -738,7 +1008,66 @@ impl PublishedResolution {
         else {
             return self.model.query_outcome(QueryAnswer::Unresolved);
         };
+        let exposed = match self.view_exposed_elements(view).answer {
+            QueryAnswer::Resolved(exposed) => exposed,
+            QueryAnswer::Ambiguous(_) => {
+                return self
+                    .model
+                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
+            }
+            QueryAnswer::Unsupported => return self.model.query_outcome(QueryAnswer::Unsupported),
+            QueryAnswer::Unresolved => return self.model.query_outcome(QueryAnswer::Unresolved),
+            QueryAnswer::Recovery => return self.model.query_outcome(QueryAnswer::Recovery),
+            QueryAnswer::Incomplete => return self.model.query_outcome(QueryAnswer::Incomplete),
+        };
+        let reasons = exposed
+            .obstacles
+            .iter()
+            .map(|obstacle| match obstacle {
+                ViewExposureObstacle::ExposureUnresolved { exposure } => {
+                    DiagramIncompleteReason::ExposureUnresolved {
+                        exposure: *exposure,
+                    }
+                }
+                ViewExposureObstacle::ExposureAmbiguous { exposure, .. } => {
+                    DiagramIncompleteReason::ExposureAmbiguous {
+                        exposure: *exposure,
+                    }
+                }
+                ViewExposureObstacle::ExposureUnsupported { exposure } => {
+                    DiagramIncompleteReason::ExposureUnsupported {
+                        exposure: *exposure,
+                    }
+                }
+                ViewExposureObstacle::FilterUnresolved { .. } => {
+                    DiagramIncompleteReason::ViewFilterUnresolved
+                }
+                ViewExposureObstacle::FilterAmbiguous { .. } => {
+                    DiagramIncompleteReason::ViewFilterAmbiguous
+                }
+                ViewExposureObstacle::FilterUnsupported { .. } => {
+                    DiagramIncompleteReason::ViewFilterUnsupported
+                }
+            })
+            .collect();
+        self.project_view(
+            DiagramProjectedView::Authored(view_entry),
+            &exposed.elements,
+            reasons,
+            expanded,
+        )
+    }
 
+    /// The projection of `view` with `exposed` as its exposed elements. Authored and default views
+    /// share it, so a default view draws exactly what an authored view with the same exposure
+    /// draws. `reasons` carries the incompleteness the exposure already found.
+    fn project_view(
+        &self,
+        view_entry: DiagramProjectedView,
+        exposed: &[SymbolId],
+        mut reasons: BTreeSet<DiagramIncompleteReason>,
+        expanded: &dyn Fn(&str) -> bool,
+    ) -> QueryOutcome<DiagramViewProjection> {
         let all = self.diagram_entries();
         let workspace = self
             .diagram_entries_for(ElementSource::Workspace)
@@ -748,14 +1077,25 @@ impl PublishedResolution {
         // recovery and unsupported syntax are attributed to their documents and reach a view only
         // through the documents it draws from (below), so an unrelated broken file does not mark
         // every view incomplete.
-        let mut reasons = self
+        if self
             .model
             .completeness()
             .obstacles()
-            .filter(|obstacle| matches!(obstacle, crate::PublicationObstacle::NonConverged))
-            .map(|_| DiagramIncompleteReason::NonConverged)
-            .collect::<BTreeSet<_>>();
-        let mut rendering = self.diagram_rendering(view, view_entry.kind);
+            .any(|obstacle| matches!(obstacle, crate::PublicationObstacle::NonConverged))
+        {
+            reasons.insert(DiagramIncompleteReason::NonConverged);
+        }
+        // An authored view draws as its `render` selection says; a default view has none.
+        let authored_view = match &view_entry {
+            DiagramProjectedView::Authored(entry) => Some(entry.semantic_id),
+            DiagramProjectedView::Default(_) => None,
+        };
+        let mut rendering = match &view_entry {
+            DiagramProjectedView::Authored(entry) => {
+                self.diagram_rendering(entry.semantic_id, entry.kind)
+            }
+            DiagramProjectedView::Default(_) => None,
+        };
         let textual = matches!(
             rendering,
             Some(DiagramRendering::Supported {
@@ -775,19 +1115,7 @@ impl PublishedResolution {
             }
             None | Some(DiagramRendering::Supported { .. } | DiagramRendering::Matrix { .. }) => {}
         }
-        let exposed = match self.view_exposed_elements(view).answer {
-            QueryAnswer::Resolved(exposed) => exposed,
-            QueryAnswer::Ambiguous(_) => {
-                return self
-                    .model
-                    .query_outcome(QueryAnswer::Ambiguous(Box::new([])));
-            }
-            QueryAnswer::Unsupported => return self.model.query_outcome(QueryAnswer::Unsupported),
-            QueryAnswer::Unresolved => return self.model.query_outcome(QueryAnswer::Unresolved),
-            QueryAnswer::Recovery => return self.model.query_outcome(QueryAnswer::Recovery),
-            QueryAnswer::Incomplete => return self.model.query_outcome(QueryAnswer::Incomplete),
-        };
-        let exposed_set = exposed.elements.iter().copied().collect::<BTreeSet<_>>();
+        let exposed_set = exposed.iter().copied().collect::<BTreeSet<_>>();
         // A recursive expose also exposes everything nested in its target. Those elements are
         // drawn inside their exposed owner, so only an element with no exposed ancestor is a root.
         let roots = exposed_set
@@ -804,8 +1132,9 @@ impl PublishedResolution {
                 true
             })
             .collect::<BTreeSet<_>>();
-        let mut interconnection_presentation = view_entry.kind == DiagramViewKind::Interconnection;
-        if view_entry.kind == DiagramViewKind::General {
+        let mut interconnection_presentation =
+            view_entry.kind() == DiagramViewKind::Interconnection;
+        if view_entry.kind() == DiagramViewKind::General {
             if let Some(DiagramRendering::Supported {
                 kind: DiagramRenderingKind::InterconnectionDiagram,
                 target,
@@ -828,7 +1157,6 @@ impl PublishedResolution {
                 }
             }
         }
-        reasons.extend(exposed.obstacles.iter().map(diagram_exposure_reason));
 
         let mut direct_children = BTreeMap::<SymbolId, Vec<SymbolId>>::new();
         for entry in all.values() {
@@ -847,14 +1175,16 @@ impl PublishedResolution {
             Some(DiagramRendering::Supported {
                 kind: DiagramRenderingKind::ElementTable,
                 target,
-            }) => Some(self.diagram_element_table(
-                view,
-                target,
-                &exposed_set,
-                &all,
-                &direct_children,
-                &mut reasons,
-            )),
+            }) => authored_view.map(|view| {
+                self.diagram_element_table(
+                    view,
+                    target,
+                    &exposed_set,
+                    &all,
+                    &direct_children,
+                    &mut reasons,
+                )
+            }),
             _ => None,
         };
         let mut occurrences = BTreeMap::<
@@ -863,7 +1193,7 @@ impl PublishedResolution {
         >::new();
         // Each connector with the resolved feature path of each of its ends.
         let mut connected_ports: Vec<(SymbolId, Vec<SymbolId>)> = Vec::new();
-        if view_entry.kind == DiagramViewKind::Interconnection {
+        if view_entry.kind() == DiagramViewKind::Interconnection {
             // Reuse the canonical connector paths, including intermediate port hops.
             // Do not expand generic library collections such as Port::subports as if
             // they were contextual physical ports.
@@ -909,7 +1239,7 @@ impl PublishedResolution {
         while let Some(owner_occurrence) = queue.pop_front() {
             // SysML 9.2.20.2.5: a Grid View arranges the exposed elements and their
             // relationships; their members are not rows or columns of their own.
-            if view_entry.kind == DiagramViewKind::Grid {
+            if view_entry.kind() == DiagramViewKind::Grid {
                 continue;
             }
             let owner = occurrences
@@ -936,7 +1266,7 @@ impl PublishedResolution {
             // feature is a node of the view where a succession or transition of this owner
             // begins or ends at it.
             let library_ends = if matches!(
-                view_entry.kind,
+                view_entry.kind(),
                 DiagramViewKind::ActionFlow | DiagramViewKind::StateTransition
             ) {
                 self.library_succession_ends(&children, &workspace)
@@ -949,7 +1279,7 @@ impl PublishedResolution {
                 .collect::<BTreeSet<_>>();
             // A browser loads the members of its exposed roots and of the branches the client
             // has opened; of any other row it only records that members are there to load.
-            let load_members = view_entry.kind != DiagramViewKind::Browser
+            let load_members = view_entry.kind() != DiagramViewKind::Browser
                 || owner_occurrence.semantic_path.len() == 1
                 || expanded(owner_occurrence.stable_key());
             // The namespaces that declare the elements below this occurrence's root. A feature
@@ -958,7 +1288,7 @@ impl PublishedResolution {
             // enumeration has the enumeration's values as features). Expanding those repeats
             // every ordering of the features, factorial in their number. A browser shows that
             // membership, one opened branch at a time, so it keeps it.
-            let path_declarers = if view_entry.kind == DiagramViewKind::Browser {
+            let path_declarers = if view_entry.kind() == DiagramViewKind::Browser {
                 BTreeSet::new()
             } else {
                 owner_occurrence.semantic_path[1..]
@@ -973,7 +1303,7 @@ impl PublishedResolution {
                 // is connected in this occurrence only: an end path that ends at this occurrence
                 // (`sensor.data`), or a bare end of a connector this occurrence owns. The same
                 // port inherited by another part stays hidden there.
-                let inherited_port = view_entry.kind == DiagramViewKind::Interconnection
+                let inherited_port = view_entry.kind() == DiagramViewKind::Interconnection
                     && child.kind == ElementKind::PortUsage
                     && {
                         let mut path = owner_occurrence.semantic_path.to_vec();
@@ -1008,7 +1338,7 @@ impl PublishedResolution {
                 // Lowering structure is not part of the browsed model: the ends a `flow` declares
                 // for its endpoints, the anonymous features under them, and value expressions,
                 // which the attribute that owns them already presents.
-                if view_entry.kind == DiagramViewKind::Browser
+                if view_entry.kind() == DiagramViewKind::Browser
                     && (child.kind == ElementKind::FlowEnd
                         || child.kind.conforms_to(ElementKind::Expression))
                 {
@@ -1021,7 +1351,7 @@ impl PublishedResolution {
                 if is_declaration_structure(child.kind) {
                     continue;
                 }
-                if !self.diagram_candidate_selected(view, child.identity, &mut reasons) {
+                if !self.diagram_view_selects(&view_entry, child.identity, &mut reasons) {
                     continue;
                 }
                 has_members = true;
@@ -1032,7 +1362,7 @@ impl PublishedResolution {
                     continue;
                 };
                 let occurrence = owner_occurrence.child(child.identity, token.as_str());
-                if view_entry.kind == DiagramViewKind::Browser {
+                if view_entry.kind() == DiagramViewKind::Browser {
                     browser_membership.insert(
                         occurrence.clone(),
                         if child.owner == Some(owner) {
@@ -1054,7 +1384,7 @@ impl PublishedResolution {
                     queue.push_back(occurrence);
                 }
             }
-            if view_entry.kind == DiagramViewKind::Browser {
+            if view_entry.kind() == DiagramViewKind::Browser {
                 browser_members.insert(
                     owner_occurrence.clone(),
                     match (has_members, load_members) {
@@ -1075,7 +1405,7 @@ impl PublishedResolution {
         // are already represented. Do not expose unrelated endpoints or expand its owner. A
         // Grid View's relationship matrix shows the same relationships as cells.
         if matches!(
-            view_entry.kind,
+            view_entry.kind(),
             DiagramViewKind::General | DiagramViewKind::Grid
         ) {
             let represented = occurrences
@@ -1092,7 +1422,7 @@ impl PublishedResolution {
                     continue;
                 };
                 if already_present.contains(&entry.identity)
-                    || !self.diagram_candidate_selected(view, entry.identity, &mut reasons)
+                    || !self.diagram_view_selects(&view_entry, entry.identity, &mut reasons)
                 {
                     continue;
                 }
@@ -1117,7 +1447,7 @@ impl PublishedResolution {
                 );
             }
         }
-        if view_entry.kind == DiagramViewKind::Interconnection {
+        if view_entry.kind() == DiagramViewKind::Interconnection {
             // Connections between separately exposed modules are commonly owned by
             // their enclosing assembly. Select their canonical endpoint paths, not
             // merely their terminal port declarations: two sensors may inherit the
@@ -1165,7 +1495,7 @@ impl PublishedResolution {
                 .map(|connector| connector.identity)
                 .collect::<Vec<_>>();
             for identity in incident {
-                if !self.diagram_candidate_selected(view, identity, &mut reasons) {
+                if !self.diagram_view_selects(&view_entry, identity, &mut reasons) {
                     continue;
                 }
                 if let Some(token) = self.symbol_token(identity) {
@@ -1177,10 +1507,10 @@ impl PublishedResolution {
             }
         }
         let traceability = if matches!(
-            view_entry.kind,
+            view_entry.kind(),
             DiagramViewKind::General | DiagramViewKind::Grid
         ) {
-            self.diagram_traceability(view, &mut occurrences, &mut reasons)
+            self.diagram_traceability(&view_entry, &mut occurrences, &mut reasons)
         } else {
             Vec::new()
         };
@@ -1251,7 +1581,7 @@ impl PublishedResolution {
                             | crate::EffectiveName::NonConverged => None,
                         })
                         .or_else(|| entry.name.clone()),
-                    required_constraint_text: if view_entry.kind == DiagramViewKind::General {
+                    required_constraint_text: if view_entry.kind() == DiagramViewKind::General {
                         self.model
                             .declaration_of(entry.identity)
                             .and_then(|id| self.model.storage.declaration_facts(id))
@@ -1269,7 +1599,7 @@ impl PublishedResolution {
                     state_subaction: self.model.state_subaction_kind(entry.identity),
                     succession_guard: self.model.succession_guard(entry.identity),
                     feature_direction,
-                    browser_row: (view_entry.kind == DiagramViewKind::Browser).then(|| {
+                    browser_row: (view_entry.kind() == DiagramViewKind::Browser).then(|| {
                         DiagramBrowserRow {
                             membership: browser_membership
                                 .get(occurrence_id)
@@ -1286,14 +1616,14 @@ impl PublishedResolution {
             .collect::<Vec<_>>();
         // A browser presents the model as it is written: siblings in declaration order, not
         // semantic-ID order. Owners are referenced by occurrence identity, so the order is free.
-        if view_entry.kind == DiagramViewKind::Browser {
+        if view_entry.kind() == DiagramViewKind::Browser {
             elements.sort_by_key(|element| (element.source.document, element.source.range));
         }
         // SysML 8.2.3.11: an Interconnection View shows parts and ports as nodes and connection
         // usages as edges. Attributes, expressions, actions, states, and the rest are not peer
         // boxes here. Keep the connector usages (they are edge origins, filtered out of the node
         // metadata downstream) and every container on a kept element's occurrence path.
-        if view_entry.kind == DiagramViewKind::Interconnection {
+        if view_entry.kind() == DiagramViewKind::Interconnection {
             let kept: BTreeSet<SymbolId> = elements
                 .iter()
                 .filter(|element| {
@@ -1314,6 +1644,12 @@ impl PublishedResolution {
             >::new();
             for (child_occurrence, (child, projected_owner)) in &occurrences {
                 if projected_owner.as_ref() != Some(&owner.occurrence_id) {
+                    continue;
+                }
+                if view_entry.kind() == DiagramViewKind::General
+                    && is_use_case(owner.kind)
+                    && self.case_parameter_edge(*child).is_some()
+                {
                     continue;
                 }
                 let Some(kind) = element_kinds
@@ -1365,7 +1701,7 @@ impl PublishedResolution {
                         );
                         continue;
                     };
-                    let required = relationship_is_required(view_entry.kind, kind)
+                    let required = relationship_is_required(view_entry.kind(), kind)
                         || (interconnection_presentation
                             && kind == DiagramRelationshipKind::ConnectorEnd);
                     let target = match &relationship.target {
@@ -1468,14 +1804,37 @@ impl PublishedResolution {
                 .iter()
                 .enumerate()
                 .filter_map(|(origin, element)| {
-                    element.owner.as_ref().map(|owner| DiagramEdge {
+                    let owner = element.owner.as_ref()?;
+                    let in_use_case = view_entry.kind() == DiagramViewKind::General
+                        && all
+                            .get(&owner.semantic_id())
+                            .is_some_and(|entry| is_use_case(entry.kind));
+                    let parameter = in_use_case
+                        .then(|| self.case_parameter_edge(element.semantic_id))
+                        .flatten();
+                    let (source, target) = if parameter.is_some() {
+                        (&element.occurrence_id, owner)
+                    } else {
+                        (owner, &element.occurrence_id)
+                    };
+                    Some(DiagramEdge {
                         origin: origin as u32,
-                        source: owner.clone(),
-                        source_semantic_id: owner.semantic_id(),
-                        target: element.occurrence_id.clone(),
-                        target_semantic_id: element.semantic_id,
-                        kind: if matches!(
-                            view_entry.kind,
+                        source: source.clone(),
+                        source_semantic_id: source.semantic_id(),
+                        target: target.clone(),
+                        target_semantic_id: target.semantic_id(),
+                        kind: if let Some(parameter) = parameter {
+                            DiagramEdgeKind::Relationship(parameter.into())
+                        } else if in_use_case
+                            && self
+                                .model
+                                .declaration_of(element.semantic_id)
+                                .and_then(|id| self.model.storage.declaration_facts(id))
+                                .is_some_and(|facts| facts.is_included_use_case)
+                        {
+                            DiagramEdgeKind::Relationship(INCLUDE_USE_CASE_EDGE.into())
+                        } else if matches!(
+                            view_entry.kind(),
                             DiagramViewKind::General | DiagramViewKind::Interconnection
                         ) && self.model.declaration_of(element.semantic_id).and_then(
                             |id| self.model.types.usage_is_reference(&self.model.storage, id),
@@ -1527,8 +1886,24 @@ impl PublishedResolution {
                 .iter()
                 .filter(|relationship| relationship.source == element.occurrence_id)
                 .collect::<Vec<_>>();
+            if view_entry.kind() == DiagramViewKind::General && is_use_case(element.kind) {
+                for relationship in &outgoing {
+                    if relationship.kind != DiagramRelationshipKind::IncludeUseCase {
+                        continue;
+                    }
+                    if let Some(target) = resolved_target(&relationship.target) {
+                        edges.push(edge_from_relationships(
+                            origin as u32,
+                            &element.occurrence_id,
+                            target,
+                            DiagramEdgeKind::Relationship(INCLUDE_USE_CASE_EDGE.into()),
+                            std::slice::from_ref(relationship),
+                        ));
+                    }
+                }
+            }
             if matches!(
-                view_entry.kind,
+                view_entry.kind(),
                 DiagramViewKind::General | DiagramViewKind::Grid
             ) && !(interconnection_presentation && is_binding_connector(element.kind))
             {
@@ -1755,7 +2130,7 @@ impl PublishedResolution {
             // A `then` shorthand declares a succession from the source the lowering settled
             // for it (SysML 7.17.4) to the feature it names, or to the node written after it.
             if matches!(
-                view_entry.kind,
+                view_entry.kind(),
                 DiagramViewKind::ActionFlow | DiagramViewKind::Sequence
             ) {
                 let source = self
@@ -1800,7 +2175,7 @@ impl PublishedResolution {
             // the typed facts remain on `relationships` for inspectors -- and an end that is
             // unresolved, ambiguous, or outside the view yields no edge rather than a guessed line.
             if matches!(
-                view_entry.kind,
+                view_entry.kind(),
                 DiagramViewKind::General | DiagramViewKind::Grid
             ) {
                 for relationship in &outgoing {
@@ -1850,7 +2225,7 @@ impl PublishedResolution {
         });
         // The view's own declaration and every projected element name the documents this view
         // draws from; their recovery or unsupported constructs may have dropped content from it.
-        let documents = std::iter::once(view_entry.source.document)
+        let documents = std::iter::once(view_entry.document())
             .chain(elements.iter().map(|element| element.source.document))
             .collect::<BTreeSet<_>>();
         for document in documents {
@@ -1875,7 +2250,7 @@ impl PublishedResolution {
         }
         let scene = diagram_scene(
             self,
-            view_entry.kind,
+            view_entry.kind(),
             &projected_roots,
             &elements,
             &relationships,
@@ -1883,7 +2258,7 @@ impl PublishedResolution {
             &all,
             &mut reasons,
         );
-        if view_entry.kind == DiagramViewKind::Geometry
+        if view_entry.kind() == DiagramViewKind::Geometry
             && !elements.is_empty()
             && element_table.is_none()
             && !textual
@@ -1929,7 +2304,8 @@ impl PublishedResolution {
                             {
                                 continue;
                             }
-                            if self.diagram_candidate_selected(view, child.identity, &mut reasons) {
+                            if self.diagram_view_selects(&view_entry, child.identity, &mut reasons)
+                            {
                                 queue.push_back(child.identity);
                             } else {
                                 excluded.insert(range);
@@ -1965,7 +2341,7 @@ impl PublishedResolution {
 
     fn diagram_traceability(
         &self,
-        view: SymbolId,
+        view: &DiagramProjectedView,
         occurrences: &mut BTreeMap<
             DiagramOccurrenceIdentity,
             (SymbolId, Option<DiagramOccurrenceIdentity>),
@@ -1999,7 +2375,7 @@ impl PublishedResolution {
                     use DiagramEndpointOccurrence as Endpoint;
                     if matches!(source, Endpoint::OutsideProjection)
                         || matches!(target, Endpoint::OutsideProjection)
-                        || !self.diagram_candidate_selected(view, identity, reasons)
+                        || !self.diagram_view_selects(view, identity, reasons)
                     {
                         continue;
                     }
@@ -2595,6 +2971,22 @@ impl PublishedResolution {
         families.into_boxed_slice()
     }
 
+    /// Whether `view` selects `candidate`. A default view has no filter, so it selects every
+    /// candidate, as an authored view without filter conditions does.
+    fn diagram_view_selects(
+        &self,
+        view: &DiagramProjectedView,
+        candidate: SymbolId,
+        reasons: &mut BTreeSet<DiagramIncompleteReason>,
+    ) -> bool {
+        match view {
+            DiagramProjectedView::Authored(entry) => {
+                self.diagram_candidate_selected(entry.semantic_id, candidate, reasons)
+            }
+            DiagramProjectedView::Default(_) => true,
+        }
+    }
+
     fn diagram_candidate_selected(
         &self,
         view: SymbolId,
@@ -2693,6 +3085,15 @@ impl PublishedResolution {
         ends
     }
 
+    fn case_parameter_edge(&self, symbol: SymbolId) -> Option<&'static str> {
+        let declaration = self.model.declaration_of(symbol)?;
+        match self.model.effective_membership_role(declaration)? {
+            crate::MembershipRole::Actor => Some(CASE_ACTOR_EDGE),
+            crate::MembershipRole::Subject => Some(CASE_SUBJECT_EDGE),
+            _ => None,
+        }
+    }
+
     fn diagram_entries_for(&self, source: ElementSource) -> BTreeMap<SymbolId, SymbolEntry> {
         let mut entries = BTreeMap::new();
         for &kind in ElementKind::ALL {
@@ -2781,6 +3182,13 @@ fn is_declaration_structure(kind: ElementKind) -> bool {
     !kind.conforms_to(ElementKind::Usage)
         && (kind.conforms_to(ElementKind::Multiplicity)
             || kind.conforms_to(ElementKind::Expression))
+}
+
+fn is_use_case(kind: ElementKind) -> bool {
+    matches!(
+        kind,
+        ElementKind::UseCaseDefinition | ElementKind::UseCaseUsage
+    )
 }
 
 fn relationship_is_required(view: DiagramViewKind, kind: DiagramRelationshipKind) -> bool {

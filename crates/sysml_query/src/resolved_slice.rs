@@ -19,19 +19,20 @@ pub use sysml_resolution::{
     DefinitionUsageDerivedPrerequisite, DerivationEndpoint, DerivationRelationship,
     DerivedElementOwner, Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticLocation,
     DiagnosticOrigin, DiagnosticSeverity, DiagramBrowserMembers, DiagramBrowserRow,
-    DiagramCompartment, DiagramCompartmentKind, DiagramCompartmentProvenance, DiagramEdge,
-    DiagramEdgeKind, DiagramElement, DiagramElementTable, DiagramElementTyping,
+    DiagramCompartment, DiagramCompartmentKind, DiagramCompartmentProvenance, DiagramDefaultView,
+    DiagramEdge, DiagramEdgeKind, DiagramElement, DiagramElementTable, DiagramElementTyping,
     DiagramEndpointOccurrence, DiagramIncompleteReason, DiagramMatrixRelationship,
-    DiagramMatrixRows, DiagramMatrixSelection, DiagramMembership, DiagramOccurrenceIdentity,
-    DiagramRelationship, DiagramRelationshipEndpoint, DiagramRelationshipKind,
-    DiagramRelationshipTarget, DiagramRendering, DiagramRenderingKind, DiagramScene,
-    DiagramSemanticReference, DiagramSequenceCycleStep, DiagramSequenceEndpoint,
-    DiagramSequenceMessage, DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
+    DiagramMatrixRows, DiagramMatrixSelection, DiagramMembership, DiagramNonstandardView,
+    DiagramOccurrenceIdentity, DiagramProjectedView, DiagramRelationship,
+    DiagramRelationshipEndpoint, DiagramRelationshipKind, DiagramRelationshipTarget,
+    DiagramRendering, DiagramRenderingKind, DiagramScene, DiagramSemanticReference,
+    DiagramSequenceCycleStep, DiagramSequenceEndpoint, DiagramSequenceMessage,
+    DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
     DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
-    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewKind,
-    DiagramViewProjection, DocumentId, DocumentToken, Documentation, EffectiveType,
-    EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
+    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry,
+    DiagramViewDeclaration, DiagramViewKind, DiagramViewProjection, DocumentId, DocumentToken,
+    Documentation, EffectiveType, EffectiveTypeEntry, EffectiveTypeOrigin, EffectiveTyping,
     ElementDerivedDocumentationCollection, ElementDetails, ElementDetailsAt, ElementEvaluation,
     ElementInspection, ElementInspectionAt, ElementKind, ElementModifier, ElementRelationship,
     ElementSearch, ElementSource, EvaluatedScalar, EvaluationFailure, EvaluationState,
@@ -344,6 +345,34 @@ impl DiagramQueries<'_> {
         self.model.diagram_view_catalog()
     }
 
+    /// The authored views no standard view definition types, which the catalog cannot draw.
+    pub fn nonstandard_views(&self) -> QueryOutcome<Box<[DiagramNonstandardView]>> {
+        self.model.diagram_nonstandard_views()
+    }
+
+    /// The default views of the workspace documents; see `PublishedResolution::diagram_default_views`.
+    pub fn default_views(&self) -> QueryOutcome<Box<[DiagramDefaultView]>> {
+        self.model.diagram_default_views()
+    }
+
+    /// The `view` usage that declares the default view of `document` as `kind` in the model.
+    pub fn default_view_declaration(
+        &self,
+        document: DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewDeclaration> {
+        self.model.diagram_default_view_declaration(document, kind)
+    }
+
+    /// The default view of `document` as `kind`.
+    pub fn default_view(
+        &self,
+        document: DocumentId,
+        kind: DiagramViewKind,
+    ) -> QueryOutcome<DiagramViewProjection> {
+        self.model.diagram_default_view(document, kind)
+    }
+
     /// The view as its first catalogued kind; see `view_of_kind`.
     pub fn view(&self, identity: SymbolId) -> QueryOutcome<DiagramViewProjection> {
         self.model.diagram_view(identity)
@@ -442,6 +471,14 @@ impl EvaluationQueries<'_> {
     /// What this publication settled for one element's authored expression.
     pub fn evaluate(&self, symbol: SymbolId) -> QueryOutcome<ElementEvaluation> {
         self.model.evaluate(symbol)
+    }
+
+    /// The inherited and owned expression results settled for this specific context.
+    pub fn contextual_evaluations(
+        &self,
+        context: SymbolId,
+    ) -> QueryOutcome<Box<[ProjectedContextualEvaluation]>> {
+        self.model.contextual_evaluations(context)
     }
 }
 
@@ -1103,6 +1140,15 @@ impl DebugQueries<'_> {
 
     pub fn write_diagnostics_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {
         self.model.debug().write_diagnostics_sexpr(output)
+    }
+
+    pub fn write_diagnostics_with_messages_sexpr(
+        &self,
+        output: &mut dyn fmt::Write,
+    ) -> fmt::Result {
+        self.model
+            .debug()
+            .write_diagnostics_with_messages_sexpr(output)
     }
 
     pub fn write_navigation_sexpr(&self, output: &mut dyn fmt::Write) -> fmt::Result {

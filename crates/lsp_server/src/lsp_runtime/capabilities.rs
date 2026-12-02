@@ -1,3 +1,4 @@
+use super::features::ADD_DEFAULT_VIEW_KIND;
 use crate::host::config::Spec42Config;
 use tower_lsp::lsp_types::*;
 
@@ -37,12 +38,13 @@ pub(crate) fn server_capabilities(
             code_action_kinds: Some(vec![
                 CodeActionKind::QUICKFIX,
                 CodeActionKind::new("source.fixAll.spec42.imports"),
+                CodeActionKind::new(ADD_DEFAULT_VIEW_KIND),
             ]),
             resolve_provider: None,
             work_done_progress_options: WorkDoneProgressOptions::default(),
         })),
         code_lens_provider: None,
-        inlay_hint_provider: None,
+        inlay_hint_provider: Some(OneOf::Left(true)),
         linked_editing_range_provider: None,
         document_formatting_provider: Some(OneOf::Left(true)),
         // TODO(follow-up): Reintroduce monikers and call hierarchy only after their stable

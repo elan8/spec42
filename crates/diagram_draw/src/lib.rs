@@ -8,9 +8,9 @@
 pub mod action_flow;
 pub mod behavior_common;
 mod catalog;
-mod containers;
 pub mod disclosure;
 pub mod draw_input;
+pub mod edge_kind;
 mod edges;
 mod graph_normalization;
 mod hit_target;
@@ -179,9 +179,9 @@ fn render_svg_document(
         .to_string()
 }
 
-/// Port of General View's branch of `renderVisualization`: package containers, edges, nodes (that
-/// draw order -- containers under edges under nodes -- matches the `redrawGeneral` call sequence
-/// in `renderer.ts`).
+/// Port of General View's branch of `renderVisualization`: containers, edges, nodes (that draw
+/// order -- containers under edges under nodes -- matches the `redrawGeneral` call sequence in
+/// `renderer.ts`).
 pub fn render_general_view_svg(
     graph: &GeneralViewGraph,
     theme: &Theme,
@@ -195,11 +195,6 @@ pub fn render_general_view_svg(
         .collect();
 
     let mut root = Element::new("g").attr("class", "viz-root");
-    if let Some(containers_layer) =
-        containers::draw_general_package_containers(&graph.meta, &graph.nodes, theme)
-    {
-        root = root.child(containers_layer);
-    }
     if graph
         .nodes
         .iter()
@@ -477,12 +472,9 @@ pub fn render_interconnection_view_svg(
         .collect();
 
     let mut root = Element::new("g").attr("class", "viz-root");
-    if let Some(containers_layer) = ibd_containers::draw_interconnection_containers(
-        &graph.meta,
-        &graph.nodes,
-        theme,
-        layout_containers,
-    ) {
+    if let Some(containers_layer) =
+        ibd_containers::draw_interconnection_containers(&graph.nodes, theme, layout_containers)
+    {
         root = root.child(containers_layer);
     }
 

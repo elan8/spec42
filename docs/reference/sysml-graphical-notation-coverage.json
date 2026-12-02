@@ -2900,7 +2900,7 @@
       "clause": "c8.2.3.5",
       "clauseTitle": "8.2.3.5 Namespaces and Packages Graphical Notation",
       "images": [],
-      "status": "unsupported",
+      "status": "partial",
       "syntax": "package-node = package-with-name-inside | package-with-name-in-tab | imported-package-with-name-inside | imported-package-with-name-in-tab",
       "occurrences": 1
     },

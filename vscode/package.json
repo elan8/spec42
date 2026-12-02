@@ -216,6 +216,13 @@
         "enablement": "spec42.diagram.canGoToDefinition"
       },
       {
+        "command": "spec42.diagram.addViewToModel",
+        "title": "Add View to Model",
+        "icon": "$(add)",
+        "category": "Spec42",
+        "enablement": "spec42.diagram.canAddView"
+      },
+      {
         "command": "spec42.diagram.export",
         "title": "Export View...",
         "icon": "$(export)",
@@ -360,6 +367,11 @@
           "group": "navigation"
         },
         {
+          "command": "spec42.diagram.addViewToModel",
+          "when": "view == spec42DiagramView && spec42.diagram.canAddView",
+          "group": "navigation@0"
+        },
+        {
           "command": "spec42.diagram.home",
           "when": "view == spec42DiagramView",
           "group": "navigation@1"
@@ -442,6 +454,10 @@
         {
           "command": "spec42.diagram.export",
           "when": "spec42.diagram.hasFrame"
+        },
+        {
+          "command": "spec42.diagram.addViewToModel",
+          "when": "spec42.diagram.canAddView"
         }
       ]
     },
@@ -660,6 +676,16 @@
           "type": "boolean",
           "default": false,
           "description": "Log semantic-token AST ranges and merge overrides to the SysML output channel. Requires a language server restart. Leave this off during normal use."
+        },
+        "spec42.inlayHints.evaluatedValues": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show computed feature values and inherited roll-up results inline."
+        },
+        "spec42.inlayHints.implicitTypes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show types inherited through redefinition or subsetting inline."
         },
         "spec42.workspace.maxFilesPerPattern": {
           "type": "number",

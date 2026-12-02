@@ -23,8 +23,8 @@ pub mod workspace;
 pub mod workspace_symbols;
 
 pub use code_actions::{
-    explicit_redefinition_quick_fix, fix_all_missing_imports, reference_quick_fixes,
-    resolve_completion_import,
+    add_default_view, explicit_redefinition_quick_fix, fix_all_missing_imports,
+    reference_quick_fixes, resolve_completion_import,
 };
 pub use completion::{
     complete, completion_edit_shape, detect_completion_context, CompletionContext,

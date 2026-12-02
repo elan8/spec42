@@ -66,7 +66,6 @@ fn normalize_visualization_payload(data: &Value) -> Value {
                 object.insert("ports".into(), json!([]));
                 object.insert("connectors".into(), json!([]));
                 object.insert("containerGroups".into(), json!([]));
-                object.insert("packageContainerGroups".into(), json!([]));
                 Value::Object(object)
             }
         }
@@ -237,50 +236,6 @@ fn build_behavior_node(node: &Value, defaults: (&str, &str, &str)) -> Value {
     })
 }
 
-fn build_general_package_container_groups(nodes: &[Value]) -> Vec<Value> {
-    let mut order: Vec<String> = Vec::new();
-    let mut by_package: HashMap<String, Vec<String>> = HashMap::new();
-    for node in nodes {
-        let attrs = field(node, "attributes");
-        let qn = {
-            let from_attr = as_string(field(attrs, "qualifiedName"), "");
-            if from_attr.is_empty() {
-                as_string(field(node, "id"), "")
-            } else {
-                from_attr
-            }
-        };
-        let Some(sep) = qn.find("::") else {
-            continue;
-        };
-        if sep == 0 {
-            continue;
-        }
-        let pkg = qn[..sep].to_string();
-        by_package
-            .entry(pkg.clone())
-            .or_insert_with(|| {
-                order.push(pkg.clone());
-                Vec::new()
-            })
-            .push(as_string(field(node, "id"), ""));
-    }
-    if order.len() < 2 {
-        return Vec::new();
-    }
-    order
-        .into_iter()
-        .map(|name| {
-            let member_ids = by_package.remove(&name).unwrap_or_default();
-            json!({
-                "id": format!("package:{name}"),
-                "name": name,
-                "memberIds": member_ids,
-            })
-        })
-        .collect()
-}
-
 fn prepare_graph(graph_input: &Value, visualization: &Value) -> Value {
     let raw_nodes = as_array(field(graph_input, "nodes"));
     let source_nodes: Vec<&Value> = raw_nodes
@@ -385,17 +340,12 @@ fn prepare_graph(graph_input: &Value, visualization: &Value) -> Value {
             })
         })
         .collect();
-    let package_container_groups = build_general_package_container_groups(&nodes);
-    let mut prepared = json!({
+    json!({
         "title": as_string(field(visualization, "selectedViewName"), "SysML View"),
         "view": as_string(field(visualization, "view"), "general-view"),
         "nodes": nodes,
         "edges": edges,
-    });
-    if !package_container_groups.is_empty() {
-        prepared["meta"] = json!({ "packageContainerGroups": package_container_groups });
-    }
-    prepared
+    })
 }
 
 fn normalize_diagram_key(value: &str) -> String {
@@ -3403,6 +3353,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             &navigation,
         )));
     }
+    let case_parameters: HashMap<_, _> = projection_edges
+        .iter()
+        .filter_map(|edge| {
+            use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT};
+            let role = field(edge, "kind").as_str()?;
+            matches!(role, CASE_ACTOR | CASE_SUBJECT)
+                .then_some((field(edge, "source").as_u64()?, role))
+        })
+        .collect();
     let mut nodes: Vec<Value> = projection_nodes
         .iter()
         .enumerate()
@@ -3471,6 +3430,13 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             })
         })
         .collect();
+    // An edge naming no node is a malformed product: it marks nothing rather than aborting the
+    // render, as other node lookups here do.
+    for (index, role) in case_parameters {
+        if let Some(node) = nodes.get_mut(index as usize) {
+            node["attributes"]["caseParameter"] = json!(role);
+        }
+    }
     for (owner_index, raw) in projection_nodes.iter().enumerate() {
         let compartments: Vec<Value> = as_array(field(raw, "compartments"))
             .iter()
@@ -3505,6 +3471,28 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         nodes[owner_index]["attributes"] = Value::Object(attributes);
     }
     let tree = rendering_kind == Some("tree-diagram");
+    // A tree draws decomposition only. A relationship edge it leaves out would have hidden the
+    // node of the relationship itself (a satisfy or connection usage); without the edge that node
+    // would reappear as a loose box, so it goes too, with every edge that touches it.
+    let tree_relationship_nodes: HashSet<String> = if tree {
+        projection_edges
+            .iter()
+            .filter(|edge| {
+                !matches!(
+                    field(edge, "kind").as_str(),
+                    Some("containment" | "noncomposite-membership")
+                )
+            })
+            .filter_map(|edge| {
+                let origin = field(edge, "origin").as_u64()?;
+                let endpoint = |name| field(edge, name).as_u64();
+                (Some(origin) != endpoint("source") && Some(origin) != endpoint("target"))
+                    .then(|| format!("n:{origin}"))
+            })
+            .collect()
+    } else {
+        HashSet::new()
+    };
     let edges: Vec<Value> = projection_edges
         .iter()
         .enumerate()
@@ -3562,8 +3550,14 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
     if let Some(sequence_diagram) = sequence_diagram {
         meta["sequenceDiagram"] = sequence_diagram;
     }
+    let mut edges = edges;
     if tree {
         meta["treeDiagram"] = json!(true);
+        nodes.retain(|node| !tree_relationship_nodes.contains(&as_string(field(node, "id"), "")));
+        edges.retain(|edge| {
+            !tree_relationship_nodes.contains(&as_string(field(edge, "source"), ""))
+                && !tree_relationship_nodes.contains(&as_string(field(edge, "target"), ""))
+        });
         for node in &mut nodes {
             node["attributes"]["typedCompartments"] = json!([]);
         }
@@ -3649,21 +3643,6 @@ mod tests {
         assert_eq!(directions, ["in", "out"]);
         let local = nodes.iter().find(|node| node["label"] == "local").unwrap();
         assert_eq!(local["attributes"]["direction"], "out");
-    }
-
-    #[test]
-    fn package_container_groups_keep_encounter_order() {
-        let groups = build_general_package_container_groups(&[
-            json!({ "id": "B::one", "attributes": {} }),
-            json!({ "id": "A::two", "attributes": {} }),
-        ]);
-        assert_eq!(
-            groups
-                .iter()
-                .map(|group| as_string(field(group, "name"), ""))
-                .collect::<Vec<_>>(),
-            vec!["B".to_string(), "A".to_string()]
-        );
     }
 
     #[test]

@@ -9,11 +9,11 @@ pub use artifacts::{Artifact, ArtifactError, ArtifactLimits, ArtifactSet};
 pub use diagnostics::{GeneratorDiagnostic, GeneratorDiagnosticLevel};
 pub use model::{
     DerivationEndpointSummary, DerivationRelationshipSummary, ElementDetail, ElementSummary,
-    GeneratorModelView, ModelQueryError, MultiplicitySummary, QueryLimits, RelationshipSummary,
-    RelationshipTargetSummary, RequirementUsageTypingSummary, RequirementVerificationSummary,
-    SatisfyEndpointSummary, SatisfyPolaritySummary, SatisfyRelationshipSummary, SourceRange,
-    TypingProvenanceSummary, VerificationOutcomeSummary, VerificationRequirementSummary,
-    GENERATOR_SEMANTIC_API_VERSION,
+    GeneratorModelView, ModelQueryError, MultiplicitySummary, NonstandardViewSummary, QueryLimits,
+    RelationshipSummary, RelationshipTargetSummary, RequirementUsageTypingSummary,
+    RequirementVerificationSummary, SatisfyEndpointSummary, SatisfyPolaritySummary,
+    SatisfyRelationshipSummary, SourceRange, TypingProvenanceSummary, VerificationOutcomeSummary,
+    VerificationRequirementSummary, GENERATOR_SEMANTIC_API_VERSION,
 };
 pub type GeneratorPublicationCompleteness = sysml_query::resolved_slice::PublicationCompleteness;
 pub use path::{

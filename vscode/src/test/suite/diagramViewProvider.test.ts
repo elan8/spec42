@@ -12,7 +12,7 @@ const reference = (name: string) => ({ kind: "qualified-name" as const, document
 function ready(name = "first", version = "1"): DiagramPresentationResult {
   return {
     state: "ready", semanticStateVersion: version, modelDigest: "model", selectedHandle: name,
-    selection: { kind: "general-view", reference: reference(name) }, durationUs: 10, expanded: [],
+    selection: { kind: "general-view", reference: reference(name) }, durationUs: 10, expanded: [], nonstandardViews: [],
     views: ["first", "second"].map((name) => ({ handle: name, kind: "general-view", reference: reference(name), name, namespace: "P", source: { uri, range: { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 10 } } })),
     productJson: JSON.stringify({
       schemaVersion: DIAGRAM_PRODUCT_SCHEMA_VERSION, modelDigest: "model",
@@ -178,22 +178,46 @@ describe("diagram view title actions", () => {
   let harness: Harness;
   beforeEach(() => { harness = new Harness(); });
   afterEach(() => harness.dispose());
-  const actions = () => (harness.provider as unknown as { actionContext?: { hasFrame: boolean; canGoToDefinition: boolean } }).actionContext;
+  const actions = () => (harness.provider as unknown as { actionContext?: { hasFrame: boolean; canGoToDefinition: boolean; canAddView: boolean } }).actionContext;
 
   it("enables export once a frame exists and definition navigation only while it is current", async () => {
     harness.handler = async () => ({ state: "updating", semanticStateVersion: "1" });
     harness.refresh();
     await until(() => actions() !== undefined);
-    assert.deepStrictEqual(actions(), { hasFrame: false, canGoToDefinition: false });
+    assert.deepStrictEqual(actions(), { hasFrame: false, canGoToDefinition: false, canAddView: false });
     harness.handler = async () => ready();
     harness.wake();
     await until(() => harness.renders() === 1);
-    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: true });
+    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: true, canAddView: false });
     // A retained frame stays exportable while the next publication is being built.
     harness.handler = async () => ({ state: "updating", semanticStateVersion: "2" });
     harness.wake();
     await until(() => actions()?.canGoToDefinition === false);
-    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: false });
+    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: false, canAddView: false });
+  });
+
+  it("offers Add View to Model only while a default view is selected", async () => {
+    const defaultView = (): DiagramPresentationResult => {
+      const result = ready() as Extract<DiagramPresentationResult, { state: "ready" }>;
+      const reference = { kind: "default-view" as const, document: uri };
+      const product = JSON.parse(result.productJson);
+      product.references = [{ kind: "default-view", document: 0 }];
+      product.selectedView.name = "General View";
+      return {
+        ...result, selectedHandle: "default",
+        selection: { kind: "general-view", reference },
+        views: [...result.views, { handle: "default", kind: "general-view", reference, name: "General View", namespace: null, source: result.views[0].source }],
+        productJson: JSON.stringify(product),
+      };
+    };
+    harness.handler = async () => defaultView();
+    harness.refresh();
+    await until(() => harness.renders() === 1);
+    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: false, canAddView: true });
+    harness.handler = async () => ready("second", "2");
+    harness.wake();
+    await until(() => harness.renders() === 2);
+    assert.deepStrictEqual(actions(), { hasFrame: true, canGoToDefinition: true, canAddView: false });
   });
 
   it("fits the view and exports the format chosen in the quick pick", async () => {
@@ -238,5 +262,11 @@ describe("diagram view title actions", () => {
     assert.equal(command("spec42.diagram.home").icon, "$(home)");
     assert.equal(command("spec42.diagram.goToDefinition").enablement, "spec42.diagram.canGoToDefinition");
     assert.equal(command("spec42.diagram.export").enablement, "spec42.diagram.hasFrame");
+    // Add View to Model shows only while a default view is selected.
+    assert.equal(command("spec42.diagram.addViewToModel").enablement, "spec42.diagram.canAddView");
+    assert.deepStrictEqual(
+      manifest.contributes.menus["view/title"].find((entry) => entry.command === "spec42.diagram.addViewToModel"),
+      { command: "spec42.diagram.addViewToModel", when: "view == spec42DiagramView && spec42.diagram.canAddView", group: "navigation@0" },
+    );
   });
 });

@@ -315,7 +315,7 @@ package Text {
     "status": "supported",
     "target": 3
   },
-  "textualNotation": "part def Assembly {\n    part nested;\n\n}",
+  "textualNotation": "part def Assembly {\n    part nested;\n}",
   "completeness": {
     "status": "complete",
     "reasons": []
