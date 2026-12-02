@@ -44,6 +44,8 @@ spec42 explain-diagnostic --code unresolved_type_reference --path model
 
 Common next checks are to correct a type or package path, include the defining file in the workspace, or configure the library that owns an external type. The editor can also offer a relevant quick fix when one is available.
 
+Unresolved type references are warnings. The current workspace may be missing a defining file or library, and Spec42 can still analyse the parts of the model that resolve. Ambiguous references are errors because several candidates are visible and resolution cannot choose one. Reference messages include the target as written. Value type mismatch messages identify the receiving feature and include the value and expected types when available.
+
 ## Quantity diagnostics
 
 `incompatible_quantity_dimensions` highlights an addition, subtraction, or comparison of quantities whose resolved operands have different physical dimensions. The message includes both dimensions. Spec42 uses the declared types and resolved units to derive dimensions through multiplication, division, unary minus, and integer powers. An unresolved operand can leave its expression's dimension unknown.

@@ -3257,6 +3257,15 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             &navigation,
         )));
     }
+    let case_parameters: HashMap<_, _> = projection_edges
+        .iter()
+        .filter_map(|edge| {
+            use crate::edge_kind::{CASE_ACTOR, CASE_SUBJECT};
+            let role = field(edge, "kind").as_str()?;
+            matches!(role, CASE_ACTOR | CASE_SUBJECT)
+                .then_some((field(edge, "source").as_u64()?, role))
+        })
+        .collect();
     let mut nodes: Vec<Value> = projection_nodes
         .iter()
         .enumerate()
@@ -3325,6 +3334,13 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             })
         })
         .collect();
+    // An edge naming no node is a malformed product: it marks nothing rather than aborting the
+    // render, as other node lookups here do.
+    for (index, role) in case_parameters {
+        if let Some(node) = nodes.get_mut(index as usize) {
+            node["attributes"]["caseParameter"] = json!(role);
+        }
+    }
     for (owner_index, raw) in projection_nodes.iter().enumerate() {
         let compartments: Vec<Value> = as_array(field(raw, "compartments"))
             .iter()

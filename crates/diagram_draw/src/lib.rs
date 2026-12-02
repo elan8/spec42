@@ -10,6 +10,7 @@ pub mod behavior_common;
 mod catalog;
 pub mod disclosure;
 pub mod draw_input;
+pub mod edge_kind;
 mod edges;
 mod graph_normalization;
 mod hit_target;

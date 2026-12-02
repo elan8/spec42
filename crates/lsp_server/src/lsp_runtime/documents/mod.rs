@@ -107,7 +107,10 @@ pub(super) fn ensure_analysis_notifications(
                                 .await;
                                 diagnostic_fanout = diagnostics_started.elapsed();
                                 if handle.snapshot().session.is_input_current(&inputs) {
-                                    refresh_semantic_tokens(&client, &runtime_config).await;
+                                    tokio::join!(
+                                        refresh_semantic_tokens(&client, &runtime_config),
+                                        refresh_inlay_hints(&client, &runtime_config),
+                                    );
                                 }
                             }
                             if runtime_config
@@ -216,6 +219,18 @@ async fn refresh_semantic_tokens(
         // Clients are external peers; an unanswered refresh must not stall later delivery.
         let _ =
             tokio::time::timeout(Duration::from_secs(2), client.semantic_tokens_refresh()).await;
+    }
+}
+
+pub(super) async fn refresh_inlay_hints(
+    client: &Client,
+    runtime_config: &std::sync::OnceLock<RuntimeConfig>,
+) {
+    if runtime_config
+        .get()
+        .is_some_and(|config| config.inlay_hint_refresh_supported)
+    {
+        let _ = tokio::time::timeout(Duration::from_secs(2), client.inlay_hint_refresh()).await;
     }
 }
 

@@ -42,7 +42,7 @@ pub(crate) fn server_capabilities(
             work_done_progress_options: WorkDoneProgressOptions::default(),
         })),
         code_lens_provider: None,
-        inlay_hint_provider: None,
+        inlay_hint_provider: Some(OneOf::Left(true)),
         linked_editing_range_provider: None,
         document_formatting_provider: Some(OneOf::Left(true)),
         // TODO(follow-up): Reintroduce monikers and call hierarchy only after their stable

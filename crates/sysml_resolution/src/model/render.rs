@@ -979,6 +979,7 @@ pub(crate) fn specialization_scope(scope: types::ScopeBits) -> &'static str {
 pub(crate) fn write_diagnostics(
     model: &ResolvedSemanticModel,
     output: &mut dyn fmt::Write,
+    include_messages: bool,
 ) -> fmt::Result {
     // The publication groups diagnostics by document in this same canonical order, so one cursor
     // walks them. A document with none still prints its empty group: "this document reported
@@ -994,7 +995,7 @@ pub(crate) fn write_diagnostics(
             if diagnostic.location.document != document.identity {
                 break;
             }
-            write_diagnostic(diagnostic, output)?;
+            write_diagnostic(diagnostic, output, include_messages)?;
             next += 1;
         }
         writeln!(output, "    )\n  )")?;
@@ -1002,9 +1003,10 @@ pub(crate) fn write_diagnostics(
     write!(output, ")")
 }
 
-pub(crate) fn write_diagnostic(
+fn write_diagnostic(
     diagnostic: &Diagnostic,
     output: &mut dyn fmt::Write,
+    include_messages: bool,
 ) -> fmt::Result {
     let range = diagnostic.location.range;
     writeln!(output, "      (diagnostic")?;
@@ -1017,6 +1019,11 @@ pub(crate) fn write_diagnostic(
     write_quoted(output, diagnostic.code.as_str())?;
     writeln!(output, ")")?;
     writeln!(output, "        (source {:?})", diagnostic.origin.as_str())?;
+    if include_messages {
+        write!(output, "        (message ")?;
+        write_quoted(output, diagnostic.message())?;
+        writeln!(output, ")")?;
+    }
     writeln!(
         output,
         "        (range (start {} {}) (end {} {}))",

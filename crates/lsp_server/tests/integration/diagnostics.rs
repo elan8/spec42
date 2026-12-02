@@ -271,6 +271,7 @@ fn published_unresolved_type_offers_an_import_for_the_published_version() {
         .find(|diagnostic| diagnostic["code"] == "unresolved_type_reference")
         .cloned()
         .unwrap_or_else(|| panic!("unresolved type diagnostic, got {published}"));
+    assert_eq!(diagnostic["message"], "Type 'Motor' does not resolve.");
 
     let response = session.request(
         "textDocument/codeAction",

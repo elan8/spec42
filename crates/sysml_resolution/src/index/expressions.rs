@@ -1064,9 +1064,16 @@ impl<D> SemanticModel<D> {
             .iter()
             .filter_map(|unit| self.published_unit(unit))
             .collect::<Vec<_>>();
+        let fact = self.evaluation_fact(declaration);
+        let authored_value_range = self.feature_value_record(declaration).and_then(|value| {
+            let document = self.storage.declaration(declaration)?.document;
+            document_range(&self.storage, document, &value.span).ok()
+        });
         Some(ElementEvaluation {
             element: self.symbol_id(declaration)?,
-            state: self.evaluation_for(declaration),
+            state: fact.map_or(EvaluationState::NotApplicable, |fact| fact.state.clone()),
+            resolved_unit: fact.and_then(|fact| self.symbol_id(fact.unit?)),
+            authored_value_range,
             units: units.into_boxed_slice(),
             expected_measurement: self.published_measurement(declaration),
         })
