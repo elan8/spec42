@@ -37,7 +37,7 @@ range, display text or a row index.
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
-| `AddUsage { owner, kind }` | `InsertMember { owner, member: Usage(kind) }` | a `part`, `port` or `attribute` usage named by the value, last in the owner; refused (`not-ownable`) where the owner's kind cannot own it; a `;` owner gains a body |
+| `AddUsage { owner, kind, typed_by }` | `InsertMember { owner, member: Usage { kind, typed_by } }` | a `part`, `port` or `attribute` usage named by the value, last in the owner, typed by the chosen definition; refused as `not-ownable` where the owner's kind cannot own it and `wrong-type` where the definition cannot type it; a `;` owner gains a body |
 | `AddExpose { view, element }` | `InsertMember { owner: view, member: Expose }` | `expose X;` in the view's body, `X` spelled from the nearest namespace owning both; refused as `filtered` when the view's filters exclude the element, `already-exposed`, or (host) `absent` for a default view |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace; refused (`wrong-end`) unless `R` is a requirement and `X` a feature |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
@@ -47,6 +47,18 @@ plans, in the same layers.
 
 `plan(target, None)` answers whether the target can be edited at all. `plan(target, Some(value))`
 also checks the value where the model owns the rule, such as a new name.
+
+### Spelling references
+
+A plan that writes a reference (a type, a `satisfy` end, an exposed element) spells it the way a
+reference written in the insertion owner's body resolves to it: relative to the innermost namespace
+enclosing the owner that also owns the target, unless a member of a namespace in between has the
+same first name and would capture the reference, else in full. The model owns this, since it is
+name resolution.
+
+`UsageKind::typed_by` is the one rule for which definitions type a usage of a kind; the candidate
+list (`usage_types`, served as `spec42/modelEditTypes`) and the planner's check both use it. A
+specialized definition with its own usage keyword (a `view def` is a `part def`) is not offered.
 
 ### Refusals
 

@@ -37,7 +37,14 @@ pub(super) enum ViewEditTarget {
     /// The element a diagram node shows, renamed. `node` is the node's presentation key.
     RenameNode { node: String },
     /// A new usage as the last member of the element a diagram node shows.
-    AddUsage { node: String, usage: NodeUsage },
+    AddUsage {
+        node: String,
+        usage: NodeUsage,
+        /// The qualified name of the definition the usage is typed by, from
+        /// `spec42/modelEditTypes`; omit for an untyped usage.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        typed_by: Option<String>,
+    },
     /// The element a diagram node shows, deleted.
     DeleteNode { node: String },
     /// The name of the element on a table row.
@@ -64,6 +71,31 @@ pub(super) enum NodeUsage {
     Part,
     Port,
     Attribute,
+}
+
+impl NodeUsage {
+    fn kind(self) -> UsageKind {
+        match self {
+            Self::Part => UsageKind::Part,
+            Self::Port => UsageKind::Port,
+            Self::Attribute => UsageKind::Attribute,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ModelEditTypesParams {
+    #[serde(flatten)]
+    view: ViewAddress,
+    usage: NodeUsage,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ModelEditTypes {
+    /// Qualified names, in the form view products carry, ordered by them.
+    types: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -213,6 +245,22 @@ impl Backend {
         }
     }
 
+    pub(super) async fn spec42_model_edit_types(
+        &self,
+        params: ModelEditTypesParams,
+    ) -> Result<ModelEditTypes> {
+        let (_, context) = self.view_context(&params.view).await?;
+        let publication = &context.publication;
+        Ok(ModelEditTypes {
+            types: publication
+                .edits()
+                .usage_types(params.usage.kind())
+                .iter()
+                .filter_map(|symbol| publication.qualified_name(*symbol).map(str::to_owned))
+                .collect(),
+        })
+    }
+
     pub(super) async fn spec42_model_edit_affordances(
         &self,
         params: ViewAddress,
@@ -238,6 +286,7 @@ impl Backend {
                         ViewEditTarget::AddUsage {
                             node: node.clone(),
                             usage,
+                            typed_by: None,
                         }
                     }),
                 )
@@ -340,6 +389,24 @@ struct ViewContext {
 }
 
 impl ViewContext {
+    /// The element a qualified name, in the form view products carry, names.
+    fn resolve(&self, qualified_name: &str) -> Result<SymbolId> {
+        use sysml_query::resolved_slice::{QualifiedElementReference, QualifiedReferenceOutcome};
+        match self.publication.inspection().resolve_qualified_reference(
+            &QualifiedElementReference {
+                document: None,
+                qualified_name: qualified_name.into(),
+                expected_kind: None,
+            },
+        ) {
+            QualifiedReferenceOutcome::Resolved(target) => Ok(target.identity),
+            _ => Err(refusal(
+                "unresolved",
+                format!("`{qualified_name}` is not one element of the model."),
+            )),
+        }
+    }
+
     /// The semantic target a view address names.
     fn edit_target(&self, target: ViewEditTarget) -> Result<EditTarget> {
         let node = |key: &str| {
@@ -353,34 +420,24 @@ impl ViewContext {
             ViewEditTarget::MatrixCell { row, column } => return self.matrix_target(*row, *column),
             ViewEditTarget::RenameNode { node: key } => return Ok(EditTarget::Name(node(key)?)),
             ViewEditTarget::ExposeElement { qualified_name } => {
-                use sysml_query::resolved_slice::{
-                    QualifiedElementReference, QualifiedReferenceOutcome,
-                };
-                let QualifiedReferenceOutcome::Resolved(target) = self
-                    .publication
-                    .inspection()
-                    .resolve_qualified_reference(&QualifiedElementReference {
-                        document: None,
-                        qualified_name: qualified_name.as_str().into(),
-                        expected_kind: None,
-                    })
-                else {
-                    return Err(refusal("unresolved", "The element is not in the model."));
-                };
                 return Ok(EditTarget::AddExpose {
                     view: self.view.ok_or_else(undeclared_view)?,
-                    element: target.identity,
+                    element: self.resolve(qualified_name)?,
                 });
             }
             ViewEditTarget::DeleteNode { node: key } => return Ok(EditTarget::Delete(node(key)?)),
-            ViewEditTarget::AddUsage { node: key, usage } => {
+            ViewEditTarget::AddUsage {
+                node: key,
+                usage,
+                typed_by,
+            } => {
                 return Ok(EditTarget::AddUsage {
                     owner: node(key)?,
-                    kind: match usage {
-                        NodeUsage::Part => UsageKind::Part,
-                        NodeUsage::Port => UsageKind::Port,
-                        NodeUsage::Attribute => UsageKind::Attribute,
-                    },
+                    kind: usage.kind(),
+                    typed_by: typed_by
+                        .as_deref()
+                        .map(|name| self.resolve(name))
+                        .transpose()?,
                 })
             }
             _ => {}
