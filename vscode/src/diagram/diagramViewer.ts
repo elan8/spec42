@@ -47,7 +47,7 @@ type ModelEditTarget =
   | { kind: "matrixCell"; row: number; column: number }
   | { kind: "renameNode"; node: string }
   | { kind: "deleteNode"; node: string }
-  | { kind: "addUsage"; node: string; usage: NodeUsage }
+  | { kind: "addUsage"; node: string; usage: NodeUsage; typedBy?: string }
   | { kind: "exposeElement"; qualifiedName: string };
 type NodeUsage = "part" | "port" | "attribute";
 /** The named element an applied edit declared, as `spec42/modelEdit` reports it. */
@@ -852,6 +852,11 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           : { title: `Add ${action} to ${name}`, prompt: `Name of the new ${action}` });
         if (entered === undefined) return;
         value = entered;
+        if (target.kind === "addUsage") {
+          const typedBy = await this.pickUsageType(edit, target.usage);
+          if (typedBy === null) return;
+          if (typedBy !== undefined) edit.target = { ...target, typedBy };
+        }
       }
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle) {
         throw new Error("The view changed. Try again from the refreshed view.");
@@ -861,6 +866,27 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
+  }
+
+  /**
+   * Choose the definition a new usage is typed by, from those the server offers for its kind.
+   * `undefined` adds it untyped; `null` cancels.
+   */
+  private async pickUsageType(edit: TableEditTarget, usage: NodeUsage): Promise<string | undefined | null> {
+    const { artifact, viewHandle } = edit;
+    const { types } = await this.handles.client.sendRequest<{ types: string[] }>("spec42/modelEditTypes", {
+      projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, usage,
+    });
+    const untyped = { label: "No type", description: `Add an untyped ${usage}` };
+    const choice = await vscode.window.showQuickPick(
+      [untyped, ...types.map((name) => {
+        const separator = name.lastIndexOf("::");
+        return { label: separator < 0 ? name : name.slice(separator + 2), description: name };
+      })],
+      { title: `Type of the new ${usage}`, placeHolder: "Search definitions", matchOnDescription: true },
+    );
+    if (!choice) return null;
+    return choice === untyped ? undefined : choice.description;
   }
 
   /** Add or remove the relationship a matrix cell stands for, as the server plans it. */

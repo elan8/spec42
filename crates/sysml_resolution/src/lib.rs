@@ -969,6 +969,11 @@ impl PublishedResolution {
         self.model.prepare_rename(document, position, new_name)
     }
 
+    /// The named definitions a new usage of `kind` may be typed by; see [`EditTarget::AddUsage`].
+    pub fn usage_types(&self, kind: UsageKind) -> Box<[SymbolId]> {
+        self.model.usage_types(kind)
+    }
+
     /// Plan a model edit requested from a view; see [`EditTarget`].
     pub fn plan_edit(
         &self,

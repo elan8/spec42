@@ -113,7 +113,12 @@ pub fn model_edit(
             let replacements = value
                 .map(|name| {
                     let statement = match &member {
-                        NewMember::Usage(kind) => format!("{} {name};", usage_keyword(*kind)),
+                        NewMember::Usage { kind, typed_by } => match typed_by {
+                            Some(definition) => {
+                                format!("{} {name} : {definition};", usage_keyword(*kind))
+                            }
+                            None => format!("{} {name};", usage_keyword(*kind)),
+                        },
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
                         }
@@ -146,7 +151,11 @@ pub fn model_edit(
             {
                 // The new member starts at the first non-blank character of the inserted line
                 // that declares it.
-                if let Some(name_at) = text.find(&format!(" {name};")) {
+                let declared = [format!(" {name};"), format!(" {name} :")];
+                if let Some(name_at) = declared
+                    .iter()
+                    .find_map(|spelled| text.find(spelled.as_str()))
+                {
                     let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
                     let line = &text[line_start..];
                     let content = line_start + (line.len() - line.trim_start().len());

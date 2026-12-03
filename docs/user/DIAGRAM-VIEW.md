@@ -131,7 +131,9 @@ The menu shows only the edits the language server accepts for that element:
 
 - **Rename...** renames the element and every reference to it, like **Rename Symbol**.
 - **Add Part...**, **Add Port...** and **Add Attribute...** add a usage with the name you enter
-  as the last member of the element. An element written as `part def Engine;` gets a body.
+  as the last member of the element. Then choose its type from the definitions that fit, in the
+  workspace and libraries, or **No type**: `part front : Wheel;`. The type is written the way it
+  resolves from that place, with its full qualified name where a shorter one would be ambiguous. An element written as `part def Engine;` gets a body.
   A port can be added only to an element that can own one, such as a part or port definition.
 - **Delete...** removes the element's declaration after you confirm. It is refused while
   another element still refers to it.

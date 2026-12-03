@@ -1122,6 +1122,7 @@ pub async fn run(config: Arc<Spec42Config>, server_name: &str) {
         "spec42/modelEditAffordances",
         Backend::spec42_model_edit_affordances,
     )
+    .custom_method("spec42/modelEditTypes", Backend::spec42_model_edit_types)
     .custom_method("spec42/layout", Backend::spec42_layout)
     .custom_method("spec42/draw", Backend::spec42_draw)
     .custom_method(

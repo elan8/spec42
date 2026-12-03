@@ -754,6 +754,11 @@ impl EditQueries<'_> {
         self.model.prepare_rename(document, position, new_name)
     }
 
+    /// The named definitions a new usage of `kind` may be typed by, by qualified name.
+    pub fn usage_types(&self, kind: UsageKind) -> Box<[SymbolId]> {
+        self.model.usage_types(kind)
+    }
+
     /// Plan a model edit a view requested. Without `value`, whether the target can be edited.
     pub fn plan(&self, target: EditTarget, value: Option<&str>) -> Result<EditPlan, EditRefusal> {
         self.model.plan_edit(target, value)

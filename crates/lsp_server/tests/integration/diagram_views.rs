@@ -982,6 +982,108 @@ fn edits_report_what_they_created_and_views_can_expose_it() {
     assert!(edit.is_some());
 }
 
+#[test]
+fn diagram_usages_are_typed_by_a_chosen_definition() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Wheel;\n",
+        "    attribute def Mass;\n",
+        "    part def Car {\n",
+        "        part body;\n",
+        "    }\n",
+        "    part def Trailer {\n",
+        "        attribute Wheel;\n",
+        "    }\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .expect("structure view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .clone()
+    };
+    let types = |session: &mut TestSession, usage: &str| {
+        session.request(
+            "spec42/modelEditTypes",
+            json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "usage": usage }),
+        )["result"]["types"]
+            .clone()
+    };
+    assert_eq!(
+        types(&mut session, "part"),
+        json!(["Vehicle::Car", "Vehicle::Trailer", "Vehicle::Wheel"])
+    );
+    assert!(types(&mut session, "attribute")
+        .as_array()
+        .unwrap()
+        .contains(&json!("Vehicle::Mass")));
+
+    let add = |node: &str, usage: &str, name: &str, typed_by: &str| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "addUsage", "node": key(node), "usage": usage, "typedBy": typed_by },
+            "value": name,
+        })
+    };
+    let inserted = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit("spec42/modelEdit", params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0]["newText"].clone()
+    };
+    assert_eq!(
+        inserted(&mut session, add("Car", "part", "front", "Vehicle::Wheel")),
+        "        part front : Wheel;\n"
+    );
+    // Inside Trailer, `Wheel` names Trailer's own attribute, so the type is spelled in full.
+    assert_eq!(
+        inserted(
+            &mut session,
+            add("Trailer", "part", "axle", "Vehicle::Wheel")
+        ),
+        "        part axle : Vehicle::Wheel;\n"
+    );
+    assert_eq!(
+        inserted(
+            &mut session,
+            add("Car", "attribute", "mass", "Vehicle::Mass")
+        ),
+        "        attribute mass : Mass;\n"
+    );
+    let (response, edit) = session.request_with_workspace_edit(
+        "spec42/modelEdit",
+        add("Car", "attribute", "m", "Vehicle::Wheel"),
+    );
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "wrong-type");
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");
