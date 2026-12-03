@@ -520,6 +520,7 @@ function closeTableEditorFor(view: string): void {
 /** The table edit actions, each shown only when the server accepts at least one such edit. */
 const tableEditActions = {
   name: "edit-name", shortName: "edit-short-name", documentation: "edit-documentation", featureValue: "edit-value",
+  addRow: "edit-add-row", delete: "edit-delete",
 } as const;
 
 function showTableEditActions(kinds: readonly string[]): void {
@@ -577,7 +578,7 @@ window.addEventListener("message", (event: MessageEvent) => {
     must<HTMLElement>("table-edit-title").textContent = edit.name;
     tableEditText.value = edit.text;
     tableEditText.rows = edit.kind === "documentation" ? 8 : 1;
-    tableEditText.setAttribute("aria-label", edit.kind === "name" ? "Name" : edit.kind === "shortName" ? "Identifier"
+    tableEditText.setAttribute("aria-label", edit.kind === "name" || edit.kind === "addRow" ? "Name" : edit.kind === "shortName" ? "Identifier"
       : edit.kind === "documentation" ? "Documentation" : "Value");
     tableEditError.textContent = "";
     tableEditSave.disabled = tableEditCancel.disabled = false;

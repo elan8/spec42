@@ -34,9 +34,11 @@ range, display text or a row index.
 | `Name(element)` | `Rename { occurrences }` | the editor's rename: same name check, same collisions, every reference |
 | `ShortName(element)` | `ShortName { declaration, name, authored, references }` | changes, inserts or removes `<id>`; references that spell the old short name follow it |
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
+| `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
+| `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
-Added and deleted usages, and relationship edits (`satisfy`, `connect`,
+Relationship edits (`satisfy`, `connect`,
 specialization) are added as further targets and plans, in the same layers.
 
 `plan(target, None)` answers whether the target can be edited at all. `plan(target, Some(value))`
@@ -54,6 +56,7 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `not-authored` | the value is inherited or implied, not written on this element |
 | `ambiguous` | more than one authored site could carry the change, such as two `doc` blocks |
 | `absent` | the element has no authored site of this kind, such as no `doc` |
+| `referenced` | references outside the element would be left dangling by a delete |
 | `invalid-name`, `collision` | as for rename; a short name is checked like a name |
 
 The materializer adds `referenced` (removing a short name that references still spell),
@@ -75,14 +78,17 @@ touched document differs from that source.
   whole text, so a value can never close the declaration or add a member.
 - Every edited document is reparsed and must parse cleanly.
 
-Insertions and deletions, when they come, take indentation from the surrounding members and use
-the formatter's indentation rule, as quick fixes do.
+- An insertion goes last in the owner's braced body, found in the syntax outline. It takes the
+  indentation of the body's members, through the same `source_edit` helper as the
+  create-definition quick fix.
+- A deletion removes the declaration's whole lines when nothing else is written on them, else the
+  declaration and the blanks after it.
 
 ### View addressing and staleness
 
 A request names the view handle and model digest of the product the modeller sees, and a view
-address: `{ "kind": "name" | "documentation", "row" }` or
-`{ "kind": "featureValue", "row", "column" }`. `generator_api` resolves it against the projection
+address: `{ "kind": "name" | "shortName" | "documentation" | "delete", "row" }`,
+`{ "kind": "featureValue", "row", "column" }` or `{ "kind": "addRow" }`. `generator_api` resolves it against the projection
 of that publication. A table row carries the element it shows and, per custom cell, the one feature
 the cell shows (`cell_features`). A digest that is not current gives `ContentModified`, and the
 client refreshes the view. The workspace edit carries each document's editor version, so the editor

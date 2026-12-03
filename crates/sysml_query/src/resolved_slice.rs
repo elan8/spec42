@@ -43,7 +43,7 @@ pub use sysml_resolution::{
     InheritedFeature, LibraryElementInclusion, LibrarySpecializationAnchorBranch, MembershipFacts,
     MembershipId, MembershipKind, MembershipRelationship, MembershipRole, MetadataAnnotationForm,
     MetadataAnnotationValue, MultiplicityBound, MultiplicityFacts,
-    NamespaceDerivedElementCollection, NamespaceImportDerivedElement, NavigationTarget,
+    NamespaceDerivedElementCollection, NamespaceImportDerivedElement, NavigationTarget, NewMember,
     OccurrenceRole, PortionKind, ProjectedContextualEvaluation, ProjectedElement,
     ProjectedExposure, ProjectedMultiplicity, ProjectionEnvelope, ProjectionPhase,
     ProjectionTruncation, PublicationCompleteness, PublicationIdentity, PublicationModelDigest,

@@ -11,6 +11,9 @@ use crate::SymbolId;
 pub struct ViewExposedElements {
     pub view: SymbolId,
     pub elements: Box<[SymbolId]>,
+    /// The namespaces whose members a wildcard (`::*` or `::**`) exposure exposes, ordered by
+    /// canonical symbol identity. An element added to one of them is a candidate of the view.
+    pub namespaces: Box<[SymbolId]>,
     pub obstacles: Box<[ViewExposureObstacle]>,
 }
 

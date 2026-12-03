@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sysml_query::resolved_slice::{DiagramTableRow, EditTarget};
+use sysml_query::resolved_slice::{DiagramTableRow, EditTarget, SymbolId};
 use tower_lsp::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp::lsp_types::{
     DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier, TextDocumentEdit, TextEdit,
@@ -36,6 +36,10 @@ pub(super) enum ViewEditTarget {
     ShortName { row: usize },
     /// The documentation of the element on a table row.
     Documentation { row: usize },
+    /// A new row: a requirement in the namespace the view exposes.
+    AddRow,
+    /// The element on a table row, deleted.
+    Delete { row: usize },
     /// The value of the feature a table cell shows.
     FeatureValue { row: usize, column: usize },
 }
@@ -79,8 +83,8 @@ impl Backend {
         &self,
         params: ModelEditParams,
     ) -> Result<ModelEditResult> {
-        let (state, rows) = self.view_rows(&params.view).await?;
-        let target = edit_target(&rows, params.target)?;
+        let (state, view, rows) = self.view_rows(&params.view).await?;
+        let target = edit_target(view, &rows, params.target)?;
         let snapshot = ServerStateSnapshot::new(&state, false);
         let edit =
             language_service::model_editing::model_edit(&snapshot, target, params.value.as_deref())
@@ -168,7 +172,7 @@ impl Backend {
         &self,
         params: ViewAddress,
     ) -> Result<ModelEditAffordances> {
-        let (state, rows) = self.view_rows(&params).await?;
+        let (state, view, rows) = self.view_rows(&params).await?;
         let snapshot = ServerStateSnapshot::new(&state, false);
         let targets = rows
             .iter()
@@ -178,6 +182,7 @@ impl Backend {
                     ViewEditTarget::Name { row },
                     ViewEditTarget::ShortName { row },
                     ViewEditTarget::Documentation { row },
+                    ViewEditTarget::Delete { row },
                 ]
                 .into_iter()
                 .chain(
@@ -187,8 +192,9 @@ impl Backend {
                         .map(move |&column| ViewEditTarget::FeatureValue { row, column }),
                 )
             })
+            .chain([ViewEditTarget::AddRow])
             .filter(|target| {
-                edit_target(&rows, *target).is_ok_and(|target| {
+                edit_target(view, &rows, *target).is_ok_and(|target| {
                     language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
                 })
             })
@@ -201,7 +207,7 @@ impl Backend {
     async fn view_rows(
         &self,
         view: &ViewAddress,
-    ) -> Result<(Arc<ServerState>, Box<[DiagramTableRow]>)> {
+    ) -> Result<(Arc<ServerState>, SymbolId, Box<[DiagramTableRow]>)> {
         let owner = self
             .projects
             .query_handle_for_uri(&view.project_uri, None)
@@ -217,21 +223,29 @@ impl Backend {
         }
         let service = Arc::clone(&self.generator_service);
         let handle = view.view_handle.clone();
-        let rows = tokio::task::spawn_blocking(move || {
-            service
+        let (view, rows) = tokio::task::spawn_blocking(move || {
+            let model = service
                 .model_for(publication)
-                .map_err(Error::invalid_params)?
-                .diagram_table_rows(&handle)
-                .map_err(|error| Error::invalid_params(error.to_string()))
+                .map_err(Error::invalid_params)?;
+            let error =
+                |error: generator_api::ModelQueryError| Error::invalid_params(error.to_string());
+            Ok::<_, Error>((
+                model.diagram_view_identity(&handle).map_err(error)?,
+                model.diagram_table_rows(&handle).map_err(error)?,
+            ))
         })
         .await
         .map_err(|_| Error::internal_error())??;
-        Ok((state, rows))
+        Ok((state, view, rows))
     }
 }
 
 /// The semantic target a view address names.
-fn edit_target(rows: &[DiagramTableRow], target: ViewEditTarget) -> Result<EditTarget> {
+fn edit_target(
+    view: SymbolId,
+    rows: &[DiagramTableRow],
+    target: ViewEditTarget,
+) -> Result<EditTarget> {
     let row = |index: usize| {
         rows.get(index)
             .ok_or_else(|| refusal("unresolved", "The selected table row is unavailable."))
@@ -239,6 +253,8 @@ fn edit_target(rows: &[DiagramTableRow], target: ViewEditTarget) -> Result<EditT
     Ok(match target {
         ViewEditTarget::Name { row: index } => EditTarget::Name(row(index)?.element),
         ViewEditTarget::ShortName { row: index } => EditTarget::ShortName(row(index)?.element),
+        ViewEditTarget::AddRow => EditTarget::AddRequirement { view },
+        ViewEditTarget::Delete { row: index } => EditTarget::Delete(row(index)?.element),
         ViewEditTarget::Documentation { row: index } => {
             EditTarget::Documentation(row(index)?.element)
         }

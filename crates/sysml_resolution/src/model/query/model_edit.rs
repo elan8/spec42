@@ -20,6 +20,11 @@ pub enum EditTarget {
     ShortName(SymbolId),
     /// The element's single authored `doc` comment.
     Documentation(SymbolId),
+    /// A new requirement usage, named by the value, in the namespace `view` exposes by wildcard,
+    /// so that it becomes a row of the view's table.
+    AddRequirement { view: SymbolId },
+    /// The element's whole declaration.
+    Delete(SymbolId),
     /// The value `feature` is given where `owner` declares it. A value written on a definition
     /// and inherited by `owner` is not `owner`'s to edit.
     FeatureValue { owner: SymbolId, feature: SymbolId },
@@ -44,6 +49,8 @@ pub enum EditRefusal {
     Collision(Box<[NavigationTarget]>),
     /// The element has no authored site of this kind to change.
     Absent,
+    /// Elements outside the target still refer to it, at these locations.
+    Referenced(Box<[SourceLocation]>),
 }
 
 impl EditRefusal {
@@ -58,6 +65,7 @@ impl EditRefusal {
             Self::InvalidName => "invalid-name",
             Self::Collision(_) => "collision",
             Self::Absent => "absent",
+            Self::Referenced(_) => "referenced",
         }
     }
 
@@ -76,6 +84,9 @@ impl EditRefusal {
             (Self::Ambiguous, EditTarget::Documentation(_)) => {
                 "The element has more than one documentation block. Edit the intended block in the source."
             }
+            (Self::Ambiguous, EditTarget::AddRequirement { .. }) => {
+                "The view exposes the members of more than one namespace. Add the element in the source."
+            }
             (Self::Ambiguous, _) => {
                 "More than one declaration could carry this change. Edit it in the source."
             }
@@ -88,6 +99,16 @@ impl EditRefusal {
                 "The feature has no value written on this element."
             }
             (Self::Absent, EditTarget::Name(_)) => "The element has no declared name.",
+            (Self::Absent, EditTarget::AddRequirement { .. }) => {
+                "The view exposes no package's members (`expose Package::*`), so a new element would not appear in it."
+            }
+            (Self::Absent, EditTarget::Delete(_)) => "The element has no declaration to delete.",
+            (Self::Referenced(_), EditTarget::ShortName(_)) => {
+                "References use this short name. Change them before removing it."
+            }
+            (Self::Referenced(_), _) => {
+                "Other elements refer to this element or its members. Remove those references first."
+            }
             (Self::Absent, EditTarget::ShortName(_)) => {
                 "The element has no declared name to place a short name before."
             }
@@ -104,6 +125,13 @@ pub enum EditPlan {
     DocumentationBody { body: SourceLocation },
     /// One authored value expression.
     Expression { expression: SourceLocation },
+    /// A new member at the end of the body of `owner`'s declaration.
+    InsertMember {
+        owner: SourceLocation,
+        member: NewMember,
+    },
+    /// A whole declaration, removed.
+    DeleteDeclaration { declaration: SourceLocation },
     /// The `<id>` of a declaration, written before its name: replaced when `authored`, else
     /// inserted. References are every occurrence of the element, by name or by short name.
     ShortName {
@@ -112,6 +140,12 @@ pub enum EditPlan {
         authored: bool,
         references: Box<[SourceLocation]>,
     },
+}
+
+/// What kind of member an insertion declares; its spelling belongs to the materializer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NewMember {
+    RequirementUsage,
 }
 
 impl<D> SemanticModel<D> {
@@ -167,6 +201,61 @@ impl<D> SemanticModel<D> {
                     name,
                     authored,
                     references,
+                })
+            }
+            EditTarget::AddRequirement { view } => {
+                let crate::QueryAnswer::Resolved(exposed) = self.view_exposed_elements(view).answer
+                else {
+                    return Err(EditRefusal::Unresolved);
+                };
+                let owner = match exposed.namespaces.as_ref() {
+                    [] => return Err(EditRefusal::Absent),
+                    [owner] => self.editable_declaration(*owner)?,
+                    _ => return Err(EditRefusal::Ambiguous),
+                };
+                if let Some(name) = value {
+                    self.check_name_in(Some(owner), name, None)?;
+                }
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::RequirementUsage,
+                })
+            }
+            EditTarget::Delete(element) => {
+                let declaration = self.editable_declaration(element)?;
+                let extent = self
+                    .declaration_extent(declaration)
+                    .ok_or(EditRefusal::Absent)?;
+                let mut pending = vec![declaration];
+                let mut outside = Vec::new();
+                while let Some(id) = pending.pop() {
+                    pending.extend_from_slice(self.child_declarations(id));
+                    let Some(symbol) = self.symbol_id(id) else {
+                        continue;
+                    };
+                    match self.references(symbol, false).answer {
+                        crate::QueryAnswer::Resolved(references) => outside.extend(
+                            references
+                                .iter()
+                                .filter(|reference| {
+                                    reference.document != extent.document
+                                        || reference.range.start < extent.range.start
+                                        || reference.range.end > extent.range.end
+                                })
+                                .copied(),
+                        ),
+                        _ => return Err(EditRefusal::Incomplete),
+                    }
+                }
+                if !outside.is_empty() {
+                    outside.sort_by_key(|location| (location.document, location.range.start));
+                    outside.dedup();
+                    return Err(EditRefusal::Referenced(outside.into_boxed_slice()));
+                }
+                Ok(EditPlan::DeleteDeclaration {
+                    declaration: extent,
                 })
             }
             EditTarget::Documentation(element) => {
@@ -241,21 +330,31 @@ impl<D> SemanticModel<D> {
     /// Whether `id` may be called `name`: a valid identifier no other member of its namespace
     /// is already called, by name or by short name.
     fn check_new_name(&self, id: DeclarationId, name: &str) -> Result<(), EditRefusal> {
-        if !crate::diagnose::valid_identifier(name) {
-            return Err(EditRefusal::InvalidName);
-        }
         let declaration = self
             .storage
             .declaration(id)
             .ok_or(EditRefusal::Incomplete)?;
+        self.check_name_in(declaration.owner, name, Some(id))
+    }
+
+    /// Whether a member of `owner` other than `except` may be called `name`.
+    fn check_name_in(
+        &self,
+        owner: Option<DeclarationId>,
+        name: &str,
+        except: Option<DeclarationId>,
+    ) -> Result<(), EditRefusal> {
+        if !crate::diagnose::valid_identifier(name) {
+            return Err(EditRefusal::InvalidName);
+        }
         let Some(symbol) = self.storage.symbols.find(name) else {
             return Ok(());
         };
         let mut collisions = self
             .direct_names
-            .candidates(declaration.owner, symbol)
+            .candidates(owner, symbol)
             .iter()
-            .filter(|candidate| **candidate != id)
+            .filter(|candidate| Some(**candidate) != except)
             .filter_map(|candidate| self.declaration_target(*candidate))
             .collect::<Vec<_>>();
         collisions.sort_by(|left, right| self.target_order(left, right));

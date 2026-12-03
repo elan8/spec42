@@ -1094,6 +1094,11 @@ impl GeneratorModelView {
         self.diagram_view_expanding(handle, &[])
     }
 
+    /// The view catalog view `handle` names in this generator's publication.
+    pub fn diagram_view_identity(&self, handle: &str) -> Result<SymbolId, ModelQueryError> {
+        self.resolve_handle(handle)
+    }
+
     /// The element table rows of catalog view `handle`, as this generator's publication projected
     /// them: what a row index or a row and column of the rendered table addresses.
     pub fn diagram_table_rows(

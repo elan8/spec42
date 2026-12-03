@@ -498,6 +498,113 @@ fn table_identifier_edit_changes_inserts_and_removes_short_names() {
     }
 }
 
+#[test]
+fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Model {\n",
+        "    package Requirements {\n",
+        "        // Kept.\n",
+        "        requirement speed;\n",
+        "        requirement range { doc /* Kept with its element. */ }\n",
+        "    }\n",
+        "    part vehicle;\n",
+        "    satisfy Requirements::speed by vehicle;\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose Requirements::*; render Views::asElementTable;\n",
+        "    }\n",
+        "    view named : StandardViewDefinitions::GeneralView {\n",
+        "        expose Requirements::speed; render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let views = catalog["result"]["views"].as_array().unwrap();
+    let handle = |name: &str| {
+        views
+            .iter()
+            .find(|view| view["name"] == name)
+            .unwrap_or_else(|| panic!("view {name} in {views:?}"))["handle"]
+            .clone()
+    };
+    let (table, named) = (handle("table"), handle("named"));
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": table, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let rows = product["elementTable"]["rows"].as_array().unwrap();
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
+    let params = |handle: &serde_json::Value, target: serde_json::Value| json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "target": target });
+    let affordances = |session: &mut TestSession, handle: &serde_json::Value| {
+        session.request(
+            "spec42/modelEditAffordances",
+            json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+        )["result"]["targets"]
+            .clone()
+    };
+    let offered = affordances(&mut session, &table);
+    let offered = offered.as_array().unwrap();
+    assert!(offered.contains(&json!({ "kind": "addRow" })));
+    assert!(offered.contains(&json!({ "kind": "delete", "row": row("range") })));
+    assert!(!offered.contains(&json!({ "kind": "delete", "row": row("speed") })));
+    assert!(!affordances(&mut session, &named)
+        .as_array()
+        .unwrap()
+        .contains(&json!({ "kind": "addRow" })));
+
+    let single_edit = |session: &mut TestSession, params: serde_json::Value| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0].clone()
+    };
+    let mut add = params(&table, json!({ "kind": "addRow" }));
+    add["value"] = json!("mass");
+    assert_eq!(
+        single_edit(&mut session, add.clone()),
+        json!({
+            "range": { "start": { "line": 5, "character": 0 }, "end": { "line": 5, "character": 0 } },
+            "newText": "        requirement mass;\n"
+        })
+    );
+    for (value, code) in [("speed", "collision"), ("two words", "invalid-name")] {
+        add["value"] = json!(value);
+        let (response, edit) = session.request_with_workspace_edit(method, add.clone());
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+
+    let mut delete = params(&table, json!({ "kind": "delete", "row": row("range") }));
+    delete["value"] = json!("");
+    assert_eq!(
+        single_edit(&mut session, delete),
+        json!({
+            "range": { "start": { "line": 4, "character": 0 }, "end": { "line": 5, "character": 0 } },
+            "newText": ""
+        })
+    );
+    let mut referenced = params(&table, json!({ "kind": "delete", "row": row("speed") }));
+    referenced["value"] = json!("");
+    let (response, edit) = session.request_with_workspace_edit(method, referenced);
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "referenced");
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

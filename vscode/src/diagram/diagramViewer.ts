@@ -41,7 +41,10 @@ type ModelEditTarget =
   | { kind: "name"; row: number }
   | { kind: "shortName"; row: number }
   | { kind: "documentation"; row: number }
-  | { kind: "featureValue"; row: number; column: number };
+  | { kind: "featureValue"; row: number; column: number }
+  | { kind: "addRow" }
+  | { kind: "delete"; row: number };
+const MODEL_EDIT_KINDS: readonly ModelEditTarget["kind"][] = ["name", "shortName", "documentation", "featureValue", "addRow", "delete"];
 type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
 
 /** A payload the webview can draw without any further round trip. */
@@ -371,7 +374,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (kind === "copyJson") { void this.copyJson(); return; }
     if (kind === "editTable") {
       const target = (message as { kind?: unknown }).kind;
-      if (target === "name" || target === "shortName" || target === "documentation" || target === "featureValue") void this.openTableEditor(target);
+      if (MODEL_EDIT_KINDS.includes(target as ModelEditTarget["kind"])) void this.openTableEditor(target as ModelEditTarget["kind"]);
       return;
     }
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
@@ -753,6 +756,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const table = artifact?.product.elementTable;
     if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
     const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).map((target) => {
+      if (target.kind === "addRow") return { label: "New requirement", description: undefined, target };
       const row = table.rows[target.row];
       const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
       const column = target.kind === "featureValue" ? table.columns[target.column] : undefined;
@@ -767,6 +771,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const choice = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, {
       placeHolder: kind === "name" ? "Choose an element to rename"
         : kind === "shortName" ? "Choose an element whose identifier to edit"
+        : kind === "delete" ? "Choose an element to delete"
         : kind === "documentation" ? "Choose an element whose documentation to edit"
         : "Choose a value to edit",
     });
@@ -777,6 +782,18 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
     const id = ++this.tableEditId;
     const edit = { id, artifact, viewHandle, target: choice.target };
+    if (choice.target.kind === "delete") {
+      const confirmed = await vscode.window.showWarningMessage(
+        `Delete ${choice.label} from the model?`, { modal: true, detail: "The declaration is removed from the SysML text. Undo in the editor restores it." }, "Delete");
+      if (confirmed !== "Delete") return;
+      try {
+        const result = await this.requestTableEdit(edit, "");
+        if (result.state !== "applied") throw new Error("The element was not deleted.");
+      } catch (error) {
+        void vscode.window.showWarningMessage(this.tableEditError(error));
+      }
+      return;
+    }
     try {
       const result = await this.requestTableEdit(edit);
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
@@ -904,6 +921,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   <button id="edit-short-name" type="button" hidden>Edit identifier</button>
   <button id="edit-documentation" type="button" hidden>Edit documentation</button>
   <button id="edit-value" type="button" hidden>Edit value</button>
+  <button id="edit-add-row" type="button" hidden>Add requirement</button>
+  <button id="edit-delete" type="button" hidden>Delete</button>
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>
 </header>
 <aside id="limitations" class="limitations" aria-label="Projection limitations" hidden></aside>

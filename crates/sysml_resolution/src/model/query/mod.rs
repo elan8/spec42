@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod ends;
 mod import_plan;
 mod model_edit;
-pub use model_edit::{EditPlan, EditRefusal, EditTarget};
+pub use model_edit::{EditPlan, EditRefusal, EditTarget, NewMember};
 mod redefinition;
 mod repair;
 pub use import_plan::{
@@ -4425,6 +4425,7 @@ impl<D> SemanticModel<D> {
         }
 
         let mut candidates = std::collections::BTreeSet::new();
+        let mut namespaces = std::collections::BTreeSet::new();
         let mut obstacles = std::collections::BTreeSet::new();
         for exposure in self
             .child_declarations(view)
@@ -4475,6 +4476,7 @@ impl<D> SemanticModel<D> {
                     });
                 }
                 Some(ResolutionStatus::Resolved(target)) if reference.flags.wildcard => {
+                    namespaces.extend(self.symbol_id(target));
                     self.collect_exposed_namespace_members(
                         target,
                         reference.flags.recursive,
@@ -4484,6 +4486,7 @@ impl<D> SemanticModel<D> {
                 Some(ResolutionStatus::Resolved(target)) => {
                     candidates.insert(target);
                     if reference.flags.recursive {
+                        namespaces.extend(self.symbol_id(target));
                         self.collect_exposed_namespace_members(target, true, &mut candidates);
                     }
                 }
@@ -4563,6 +4566,10 @@ impl<D> SemanticModel<D> {
         self.resolved_outcome(ViewExposedElements {
             view: symbol,
             elements: elements.into_boxed_slice(),
+            namespaces: namespaces
+                .into_iter()
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
             obstacles: obstacles.into_iter().collect::<Vec<_>>().into_boxed_slice(),
         })
     }

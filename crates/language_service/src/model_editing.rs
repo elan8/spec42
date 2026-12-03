@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use sysml_query::resolved_slice::{
-    EditPlan, EditTarget, PublishedModel, SourceLocation, TextPosition, TextRange,
+    EditPlan, EditTarget, NewMember, PublishedModel, SourceLocation, TextPosition, TextRange,
 };
 use url::Url;
 
@@ -82,6 +82,58 @@ pub fn model_edit(
                         .collect()
                 })
                 .unwrap_or_default();
+            (declaration, current, replacements)
+        }
+        EditPlan::InsertMember { owner, member } => {
+            let parsed = sources.parsed(owner.document)?;
+            let text = sources.text(owner.document)?;
+            let body = declaration_at(&parsed.outline(), owner.range.start)
+                .and_then(|node| node.body_range)
+                .ok_or_else(|| {
+                    ModelEditError::new(
+                        "absent",
+                        "The namespace has no braced body to add a member to.",
+                    )
+                })?;
+            let replacements = value
+                .map(|name| {
+                    let keyword = match member {
+                        NewMember::RequirementUsage => "requirement",
+                    };
+                    let (at, statement) = crate::source_edit::last_member_insertion(
+                        text,
+                        &body,
+                        &format!("{keyword} {name};"),
+                    )
+                    .ok_or_else(ModelEditError::stale)?;
+                    Ok::<_, ModelEditError>((
+                        SourceLocation {
+                            range: TextRange::new(at, at),
+                            ..owner
+                        },
+                        statement,
+                    ))
+                })
+                .transpose()?
+                .into_iter()
+                .collect();
+            (owner, String::new(), replacements)
+        }
+        EditPlan::DeleteDeclaration { declaration } => {
+            let current = sources.slice(declaration)?.to_owned();
+            let text = sources.text(declaration.document)?;
+            let replacements = value
+                .map(|_| {
+                    (
+                        SourceLocation {
+                            range: deletion_range(text, declaration.range),
+                            ..declaration
+                        },
+                        String::new(),
+                    )
+                })
+                .into_iter()
+                .collect();
             (declaration, current, replacements)
         }
         EditPlan::ShortName {
@@ -293,6 +345,47 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             );
         }
         Ok(edits)
+    }
+}
+
+/// The outline node of the declaration that starts at `start`.
+fn declaration_at(
+    nodes: &[sysml_query::syntax::SyntaxOutlineNode],
+    start: TextPosition,
+) -> Option<sysml_query::syntax::SyntaxOutlineNode> {
+    nodes.iter().find_map(|node| {
+        if (node.range.start_line, node.range.start_character) == (start.line, start.character) {
+            Some(node.clone())
+        } else {
+            declaration_at(&node.children, start)
+        }
+    })
+}
+
+/// What deleting the declaration at `range` removes: its whole lines when nothing else is written
+/// on them, else the declaration and the blanks after it.
+fn deletion_range(text: &str, range: TextRange) -> TextRange {
+    let first = crate::source_edit::line(text, range.start.line);
+    let last = crate::source_edit::line(text, range.end.line);
+    let before = crate::text::position_to_byte_offset(first, 0, range.start.character)
+        .map(|offset| first[..offset].trim().is_empty());
+    let after = crate::text::position_to_byte_offset(last, 0, range.end.character)
+        .map(|offset| last[offset..].trim().is_empty());
+    if before == Some(true) && after == Some(true) {
+        let end = if (range.end.line as usize + 1) < text.split('\n').count() {
+            TextPosition::new(range.end.line + 1, 0)
+        } else {
+            TextPosition::new(range.end.line, crate::text::utf16_len(last))
+        };
+        TextRange::new(TextPosition::new(range.start.line, 0), end)
+    } else {
+        let trailing = crate::text::position_to_byte_offset(last, 0, range.end.character)
+            .map(|offset| last[offset..].len() - last[offset..].trim_start().len())
+            .unwrap_or(0);
+        TextRange::new(
+            range.start,
+            TextPosition::new(range.end.line, range.end.character + trailing as u32),
+        )
     }
 }
 

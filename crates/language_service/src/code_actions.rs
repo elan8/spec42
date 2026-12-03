@@ -319,7 +319,7 @@ impl<'w> PublishedDocument<'w> {
     }
 
     fn line(&self, line: u32) -> &str {
-        self.text.lines().nth(line as usize).unwrap_or_default()
+        crate::source_edit::line(self.text, line)
     }
 
     fn position(&self, line: u32, characters: u32) -> TextPosition {
@@ -327,8 +327,7 @@ impl<'w> PublishedDocument<'w> {
     }
 
     fn indent(&self, line: u32) -> &str {
-        let line = self.line(line);
-        &line[..line.len() - line.trim_start().len()]
+        crate::source_edit::indent(self.text, line)
     }
 
     fn newline(&self) -> &'static str {
@@ -346,10 +345,7 @@ impl<'w> PublishedDocument<'w> {
     /// The indentation of a member of `body`: that of its first non-blank line, or one level
     /// deeper than the line that opens it.
     fn member_indent(&self, body: &SyntaxRange) -> String {
-        (body.start_line + 1..body.end_line)
-            .find(|line| !self.line(*line).trim().is_empty())
-            .map(|line| self.indent(line).to_string())
-            .unwrap_or_else(|| format!("{}    ", self.indent(body.start_line)))
+        crate::source_edit::member_indent(self.text, body)
     }
 
     /// Insert `statement` as a new member after the anchor, on its own line when the anchor ends
@@ -459,21 +455,9 @@ impl<'w> PublishedDocument<'w> {
         let edit = match namespace {
             Some(namespace) => {
                 let body = package(parsed, &namespace)?.body_range?;
-                let close = body.end_character.checked_sub(1)?;
-                let offset =
-                    crate::text::position_to_byte_offset(self.line(body.end_line), 0, close)?;
-                let mut before_close = self.line(body.end_line)[..offset].chars();
-                if body.end_line > body.start_line && before_close.all(char::is_whitespace) {
-                    self.insert(
-                        TextPosition::new(body.end_line, 0),
-                        format!("{}{declaration}\n", self.member_indent(&body)),
-                    )
-                } else {
-                    self.insert(
-                        self.position(body.end_line, close),
-                        format!("{declaration} "),
-                    )
-                }
+                let (at, text) =
+                    crate::source_edit::last_member_insertion(self.text, &body, &declaration)?;
+                self.insert(at, text)
             }
             None => {
                 let line_count = self.text.lines().count() as u32;
