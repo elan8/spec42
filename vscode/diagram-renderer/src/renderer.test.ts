@@ -43,6 +43,36 @@ describe("shared renderer", () => {
     controller.destroy();
   });
 
+  it("drags a general view's node in diagram units and does not open it on release", async () => {
+    const target = host();
+    document.body.append(target);
+    const onNodeMove = vi.fn();
+    const onNodeClick = vi.fn();
+    const controller = await renderVisualization(target, {title:"View",view:"general-view",nodes:[{id:"n:0",label:"Root",kind:"part"}],edges:[]}, {
+      theme: LIGHT_THEME, productIdentity: {modelDigest:"m",viewHandle:"h"}, product: {},
+      requestDraw: async () => SAMPLE_SVG, viewport: {x:0, y:0, k:2}, onNodeMove, onNodeClick,
+    });
+    const node = target.querySelector<SVGGElement>("[data-node-id='n:0']")!;
+    const press = (type: string, x: number, y: number, on: EventTarget = window) =>
+      on.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y, button: 0}));
+    press("mousedown", 10, 10, node);
+    press("mousemove", 50, 30);
+    expect(node.getAttribute("transform")).toBe("translate(20,10)");
+    press("mouseup", 50, 30);
+    node.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    // Screen pixels at zoom 2 are half as many diagram units.
+    expect(onNodeMove).toHaveBeenCalledWith("n:0", 20, 10);
+    expect(onNodeClick).not.toHaveBeenCalled();
+    // A press without movement is still a click.
+    press("mousedown", 10, 10, node);
+    press("mouseup", 10, 10);
+    node.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    expect(onNodeMove).toHaveBeenCalledTimes(1);
+    expect(onNodeClick).toHaveBeenCalledTimes(1);
+    controller.destroy();
+    target.remove();
+  });
+
   it("preserves each native view frame when mounting, fitting and exporting SVG", async () => {
     for (const [fixture, view] of [
       ["general-view", "general-view"],
