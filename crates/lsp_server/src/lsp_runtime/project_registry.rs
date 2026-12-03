@@ -349,6 +349,23 @@ impl ProjectRegistry {
             .collect()
     }
 
+    /// The root a document's tool-owned files (`.spec42/`) live under, and whether it is a
+    /// manifest project rather than the editor-root fallback. `None` for a loose document, which
+    /// has no root that stays the same however it is opened.
+    pub(crate) fn tool_root(&self, uri: &Url) -> Option<(PathBuf, bool)> {
+        let roots = self
+            .inner
+            .read()
+            .expect("project registry poisoned")
+            .workspace_roots
+            .clone();
+        let boundary = project_boundary_for_uri(uri, &roots)?;
+        Some((
+            boundary.project_root().to_path_buf(),
+            boundary.project_manifest().is_some(),
+        ))
+    }
+
     pub(crate) fn has_workspace_roots(&self) -> bool {
         !self
             .inner

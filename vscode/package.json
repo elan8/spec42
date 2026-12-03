@@ -258,6 +258,12 @@
         "category": "Spec42"
       },
       {
+        "command": "spec42.diagram.resetLayout",
+        "title": "Reset Layout",
+        "category": "Spec42",
+        "enablement": "spec42.diagram.hasManualLayout"
+      },
+      {
         "command": "spec42.diagram.export",
         "title": "Export View...",
         "icon": "$(export)",
@@ -420,6 +426,11 @@
           "command": "spec42.diagram.export",
           "when": "view == spec42DiagramView",
           "group": "navigation@3"
+        },
+        {
+          "command": "spec42.diagram.resetLayout",
+          "when": "view == spec42DiagramView && spec42.diagram.hasManualLayout",
+          "group": "layout@1"
         }
       ],
       "webview/context": [

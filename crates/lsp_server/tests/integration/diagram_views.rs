@@ -1251,6 +1251,108 @@ fn a_drawn_connection_is_deleted_through_the_usage_that_declares_it() {
     );
 }
 
+#[test]
+fn view_layouts_are_filed_under_the_project_root_and_moved_nodes_are_drawn_there() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    std::fs::create_dir_all(root.path().join("structure")).unwrap();
+    let path = root.path().join("structure/Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine;\n",
+        "    }\n",
+        "    part def Spare;\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    std::fs::write(&path, text).unwrap();
+    std::fs::write(
+        root.path().join(".project.json"),
+        r#"{"name":"vehicle","version":"0.1.0","usage":[]}"#,
+    )
+    .unwrap();
+    let uri = url::Url::from_file_path(&path).unwrap().to_string();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.request("initialize", json!({
+        "processId": null, "rootUri": url::Url::from_directory_path(root.path()).unwrap(),
+        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
+    }));
+    session.notify("initialized", json!({}));
+    session.did_open(&uri, text, 1);
+    session.wait_for_publications(&[&uri]);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .unwrap_or_else(|| panic!("structure view in {catalog}"))["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let layout = session.request(
+        "spec42/viewLayout",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let layout = &layout["result"];
+    let expected = url::Url::from_file_path(
+        root.path()
+            .canonicalize()
+            .unwrap()
+            .join(".spec42/layout/structure/Vehicle.sysml.json"),
+    )
+    .unwrap();
+    assert_eq!(layout["file"], json!(expected), "{layout}");
+    assert_eq!(layout["hasManifest"], true);
+    assert_eq!(layout["viewKey"], "Vehicle::structure");
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(layout["keys"][key("Car")], "Vehicle::Car");
+    assert_eq!(layout["keys"][key("Spare")], "Vehicle::Spare");
+
+    let draw = |session: &mut TestSession, positions: serde_json::Value| {
+        session.request(
+            "spec42/draw",
+            json!({
+                "modelDigest": digest, "viewHandle": handle, "presentationRevision": 1,
+                "product": product, "positions": positions,
+            }),
+        )["result"]["frames"]
+            .clone()
+    };
+    let before = draw(&mut session, json!({}));
+    let spare = key("Spare");
+    let after = draw(
+        &mut session,
+        json!({ spare.clone(): { "x": 700.0, "y": 40.0 } }),
+    );
+    assert_eq!(
+        (after[&spare]["x"].clone(), after[&spare]["y"].clone()),
+        (json!(700.0), json!(40.0)),
+        "{after}"
+    );
+    assert_eq!(after[key("Car")], before[key("Car")]);
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

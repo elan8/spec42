@@ -43,6 +43,11 @@ export type ViewportTransform = {x: number; y: number; k: number};
 export interface RenderOptions {
   viewport?: ViewportTransform;
   onNodeClick?: (node: PreparedNode) => void;
+  /**
+   * A node of a general view was dragged by (`dx`, `dy`) diagram units and dropped. Without it,
+   * nodes cannot be dragged.
+   */
+  onNodeMove?: (nodeId: string, dx: number, dy: number) => void;
   /** Browser view: load the members of the row with this key (they are not in the product). */
   loadBranch?: (key: string) => void;
   disclosure?: DisclosureActions;

@@ -151,6 +151,18 @@ element can be missing from it after the refresh. Spec42 then tells you why: the
 expose it, its filters exclude it, or the view is a default view. **Expose in View** adds an
 `expose` for the element to the view's declaration, and **Show in Source** opens the new element.
 
+## Arranging a diagram
+
+Drag elements of a General View to arrange it. A moved element takes the elements drawn inside it
+along, and the lines to it are drawn again. Everything you did not move keeps its automatic place,
+so elements added to the model later still find a place. **Reset Layout** in the view's toolbar
+menu returns the view to automatic layout.
+
+The layout is saved in `.spec42/layout/` at the root of the project, in a file named after the
+model file that declares the view, so it can be committed and reviewed with the model. Without a
+`.project.json`, the workspace folder is the root and Spec42 asks once before saving there. For a
+file opened outside any folder, the layout lasts until the window is closed.
+
 ## Editing from an element table
 
 An element table can change the model it shows. Every edit is a normal text change in VS Code:

@@ -52,6 +52,24 @@ type ModelEditTarget =
   | { kind: "connectFrom"; node: string }
   | { kind: "connect"; from: string; to: string };
 type NodeUsage = "part" | "port" | "attribute";
+/** Where a reader put a node, relative to the node it is drawn inside. */
+type LayoutPosition = { x: number; y: number };
+/** The saved layout of the view on screen: `spec42/viewLayout`'s answer and its positions. */
+type ViewLayout = {
+  viewHandle: string;
+  modelDigest: string;
+  /** `undefined` for a document outside every project root: positions last for the session. */
+  file?: vscode.Uri;
+  hasManifest: boolean;
+  viewKey: string;
+  /** Layout key by presentation key. */
+  keys: Record<string, string>;
+  /** Position by layout key. */
+  positions: Record<string, LayoutPosition>;
+};
+/** The format version of a `.spec42/layout` file. */
+const LAYOUT_FILE_VERSION = 1;
+
 /** The named element an applied edit declared, as `spec42/modelEdit` reports it. */
 type CreatedElement = { qualifiedName: string; location: { uri: string; range: { start: { line: number; character: number } } } };
 type ModelEditResult =
@@ -110,6 +128,9 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private anchorUri: string | undefined;
   private lastArtifact: RenderedArtifact | undefined;
   private tableEditId = 0;
+  private layout: ViewLayout | undefined;
+  /** Positions of views in loose documents, which have no layout file, by view key. */
+  private readonly sessionLayouts = new Map<string, Record<string, LayoutPosition>>();
   /** An element an edit created, until the refreshed view shows whether it appears. */
   private pendingCreated: { created: CreatedElement; viewHandle: string; modelDigest: string } | undefined;
   private tableEdit: (TableEditTarget & { document: vscode.TextDocument; version: number }) | undefined;
@@ -396,6 +417,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
     if (kind === "toggleMatrixCell") { void this.toggleMatrixCell(message); return; }
+    if (kind === "moveNode") { void this.moveNode(message); return; }
     if (kind === "cancelTableEdit") {
       if (this.tableEdit?.id === (message as { id?: unknown }).id) this.tableEdit = undefined;
       return;
@@ -517,7 +539,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     try {
       const result = await this.handles.client.sendRequest(
         "spec42/draw",
-        { modelDigest, viewHandle, presentationRevision, product, width, height, colorScheme, disclosure },
+        { modelDigest, viewHandle, presentationRevision, product, width, height, colorScheme, disclosure,
+          positions: this.drawPositions(modelDigest, viewHandle) },
         cancellation.token,
       );
       if (cancellation.token.isCancellationRequested) return;
@@ -526,6 +549,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
         viewHandle: string;
         presentationRevision: number;
         svg: string;
+        frames?: Record<string, unknown>;
       };
       this.logPerformance("drawComplete", {
         modelDigest: drawn.modelDigest, viewHandle: drawn.viewHandle,
@@ -538,6 +562,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
         viewHandle: drawn.viewHandle,
         presentationRevision: drawn.presentationRevision,
         svg: drawn.svg,
+        frames: drawn.frames,
       });
     } catch (error) {
       if (cancellation.token.isCancellationRequested) return;
@@ -647,6 +672,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.lastArtifact = { product, productJson: result.productJson, durationUs: result.durationUs, projectUri: anchorUri };
           this.presentationState = "ready";
           this.logPerformance("generated", { modelDigest: result.modelDigest, viewHandle: result.selectedHandle, generationMs: performance.now() - started, serverGenerationMs: result.durationUs / 1000, semanticStateVersion: result.semanticStateVersion });
+          await this.loadLayout(this.lastArtifact, result.selectedHandle);
+          if (!current()) return;
           this.postRender();
           void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
           void this.explainCreated();
@@ -751,6 +778,98 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     } catch (error) {
       await vscode.window.showErrorMessage(`Could not save the view: ${describeError(error)}`);
     }
+  }
+
+  /** Read where the view's layout is filed and the positions saved in it. */
+  private async loadLayout(artifact: RenderedArtifact, viewHandle: string): Promise<void> {
+    this.layout = undefined;
+    try {
+      const answer = await this.handles.client.sendRequest<{
+        file: string | null; hasManifest: boolean; viewKey: string; keys: Record<string, string>;
+      }>("spec42/viewLayout", { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle });
+      const file = answer.file ? vscode.Uri.parse(answer.file) : undefined;
+      const positions = file ? (await readLayoutFile(file)).views[answer.viewKey]?.nodes ?? {}
+        : this.sessionLayouts.get(answer.viewKey) ?? {};
+      this.layout = { viewHandle, modelDigest: artifact.product.modelDigest, file, hasManifest: answer.hasManifest,
+        viewKey: answer.viewKey, keys: answer.keys, positions };
+      void vscode.commands.executeCommand("setContext", "spec42.diagram.hasManualLayout", Object.keys(positions).length > 0);
+    } catch {
+      // A view whose layout cannot be located is drawn as laid out.
+    }
+  }
+
+  /** The saved positions of the view being drawn, by presentation key. */
+  private drawPositions(modelDigest: string, viewHandle: string): Record<string, LayoutPosition> | undefined {
+    const layout = this.layout;
+    if (!layout || layout.viewHandle !== viewHandle || layout.modelDigest !== modelDigest) return undefined;
+    const positions: Record<string, LayoutPosition> = {};
+    for (const [node, key] of Object.entries(layout.keys)) {
+      const position = layout.positions[key];
+      if (position) positions[node] = position;
+    }
+    return positions;
+  }
+
+  /** Keep a node where the reader dropped it, save that, and draw the view again. */
+  private async moveNode(message: unknown): Promise<void> {
+    const { node, x, y } = message as { node?: unknown; x?: unknown; y?: unknown };
+    const layout = this.layout;
+    if (!layout || layout.viewHandle !== this.selectedHandle || typeof node !== "string" ||
+        typeof x !== "number" || typeof y !== "number") return;
+    const key = layout.keys[node];
+    if (!key) {
+      void vscode.window.showWarningMessage("This element's place cannot be saved: it has no name that identifies it in the view.");
+      return;
+    }
+    layout.positions = { ...layout.positions, [key]: { x: Math.round(x), y: Math.round(y) } };
+    await this.saveLayout(layout);
+    this.postRender();
+  }
+
+  /** Forget the moved positions of the view on screen, so it is laid out automatically again. */
+  async resetLayout(): Promise<void> {
+    const layout = this.layout;
+    if (!layout || layout.viewHandle !== this.selectedHandle) return;
+    layout.positions = {};
+    await this.saveLayout(layout);
+    this.postRender();
+  }
+
+  private async saveLayout(layout: ViewLayout): Promise<void> {
+    void vscode.commands.executeCommand("setContext", "spec42.diagram.hasManualLayout", Object.keys(layout.positions).length > 0);
+    if (!layout.file) {
+      this.sessionLayouts.set(layout.viewKey, layout.positions);
+      return;
+    }
+    if (!layout.hasManifest && !(await this.confirmLayoutFolder(layout.file))) {
+      this.sessionLayouts.set(layout.viewKey, layout.positions);
+      return;
+    }
+    try {
+      await writeLayoutView(layout.file, layout.viewKey, layout.positions);
+    } catch (error) {
+      void vscode.window.showWarningMessage(`Could not save the view layout: ${describeError(error)}`);
+    }
+  }
+
+  /**
+   * In a folder without a `.project.json`, ask once per folder whether layouts may be saved
+   * there: the folder is only the root because it was opened as one.
+   */
+  private async confirmLayoutFolder(file: vscode.Uri): Promise<boolean> {
+    const folder = vscode.Uri.joinPath(file, "..").toString().split("/.spec42/")[0];
+    const remembered = this.context.workspaceState.get<boolean>(`spec42.layoutFolder:${folder}`);
+    if (remembered !== undefined) return remembered;
+    const save = "Save Here";
+    const choice = await vscode.window.showInformationMessage(
+      `Save diagram layout in ${vscode.workspace.asRelativePath(vscode.Uri.parse(folder))}/.spec42/? ` +
+      "This folder has no .project.json, so the layout is found again only when the same folder is opened. " +
+      "Adding a .project.json keeps it with the model wherever it is opened.",
+      save, "Not Now",
+    );
+    const allowed = choice === save;
+    if (choice) await this.context.workspaceState.update(`spec42.layoutFolder:${folder}`, allowed);
+    return allowed;
   }
 
   /** Ask the server which table entries it accepts editing, and show the matching actions. */
@@ -1148,6 +1267,39 @@ const NODE_EDIT_COMMANDS: Record<NodeEditAction, string> = {
   attribute: "spec42.diagram.addAttribute",
 };
 
+/** The positions saved in a layout file, by view key. A missing or unreadable file has none. */
+async function readLayoutFile(file: vscode.Uri): Promise<{ views: Record<string, { nodes: Record<string, LayoutPosition> }> }> {
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file))) as
+      { version?: unknown; views?: unknown };
+    if (parsed.version === LAYOUT_FILE_VERSION && parsed.views && typeof parsed.views === "object") {
+      return parsed as { views: Record<string, { nodes: Record<string, LayoutPosition> }> };
+    }
+  } catch {
+    // Absent or not a layout file: the views in it are laid out automatically.
+  }
+  return { views: {} };
+}
+
+/** Replace one view's positions in its layout file, keeping the others; sorted for stable diffs. */
+async function writeLayoutView(file: vscode.Uri, viewKey: string, positions: Record<string, LayoutPosition>): Promise<void> {
+  const { views } = await readLayoutFile(file);
+  if (Object.keys(positions).length > 0) views[viewKey] = { nodes: positions };
+  else delete views[viewKey];
+  if (Object.keys(views).length === 0) {
+    await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
+    return;
+  }
+  const sorted = <T>(record: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const content = {
+    version: LAYOUT_FILE_VERSION,
+    views: Object.fromEntries(Object.entries(sorted(views)).map(([key, view]) => [key, { nodes: sorted(view.nodes) }])),
+  };
+  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(file, ".."));
+  await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(`${JSON.stringify(content, null, 2)}\n`));
+}
+
 export function registerDiagramViewer(context: vscode.ExtensionContext, handles: LspClientHandles): void {
   const provider = new DiagramViewProvider(context, handles);
   context.subscriptions.push(
@@ -1161,6 +1313,7 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
     vscode.commands.registerCommand("spec42.diagram.export", () => provider.exportView()),
     vscode.commands.registerCommand("spec42.diagram.addViewToModel", () => provider.addViewToModel()),
+    vscode.commands.registerCommand("spec42.diagram.resetLayout", () => provider.resetLayout()),
     // A drawn relationship is deleted through the element that declares it.
     vscode.commands.registerCommand("spec42.diagram.deleteConnection", (context: unknown) => provider.nodeEdit("delete", context)),
     ...(["rename", "delete", "connect", "part", "port", "attribute"] as const).map((action) =>

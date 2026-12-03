@@ -14,6 +14,7 @@ mod presentation;
 mod project_registry;
 mod references_resolver;
 mod symbols;
+mod view_layout;
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -991,19 +992,22 @@ impl Backend {
             height,
             color_scheme,
             disclosure,
+            positions,
         } = params;
         let width = canvas_size(width, 960.0);
         let height = canvas_size(height, 640.0);
         let scheme = color_scheme.unwrap_or_else(|| "light".into());
         let disclosure = disclosure.unwrap_or_default();
-        let svg = tokio::task::spawn_blocking(move || {
+        let positions = positions.unwrap_or_default();
+        let drawing = tokio::task::spawn_blocking(move || {
             let theme = diagram_draw::theme::theme_for_scheme(&scheme);
-            diagram_draw::render_svg_from_payload_with_options(
+            diagram_draw::pipeline::render_svg_with_manual_layout(
                 &product,
                 theme,
                 width,
                 height,
                 Some(&disclosure),
+                &positions,
             )
         })
         .await
@@ -1017,7 +1021,8 @@ impl Backend {
             model_digest,
             view_handle,
             presentation_revision,
-            svg,
+            svg: drawing.svg,
+            frames: drawing.frames,
             engine: DrawEngine::Native,
         })
     }
@@ -1123,6 +1128,7 @@ pub async fn run(config: Arc<Spec42Config>, server_name: &str) {
         Backend::spec42_model_edit_affordances,
     )
     .custom_method("spec42/modelEditTypes", Backend::spec42_model_edit_types)
+    .custom_method("spec42/viewLayout", Backend::spec42_view_layout)
     .custom_method("spec42/layout", Backend::spec42_layout)
     .custom_method("spec42/draw", Backend::spec42_draw)
     .custom_method(

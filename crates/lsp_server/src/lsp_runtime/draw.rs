@@ -6,6 +6,9 @@
 //! — the webview stays on its last SVG (or an inert placeholder) until native drawing is
 //! available again.
 
+use std::collections::BTreeMap;
+
+use diagram_draw::manual_layout::{ManualPosition, NodeFrame};
 use diagram_draw::DisclosureState;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,6 +28,10 @@ pub(crate) struct DrawParams {
     pub(crate) color_scheme: Option<String>,
     #[serde(default)]
     pub(crate) disclosure: Option<DisclosureState>,
+    /// Where the reader put nodes, by presentation key, relative to each node's drawn parent.
+    /// A general view applies them after layout; other view kinds ignore them.
+    #[serde(default)]
+    pub(crate) positions: Option<BTreeMap<String, ManualPosition>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -40,6 +47,9 @@ pub(crate) struct DrawResult {
     pub(crate) view_handle: String,
     pub(crate) presentation_revision: u64,
     pub(crate) svg: String,
+    /// Each drawn node's frame by presentation key, for a view that takes manual positions.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) frames: BTreeMap<String, NodeFrame>,
     pub(crate) engine: DrawEngine,
 }
 

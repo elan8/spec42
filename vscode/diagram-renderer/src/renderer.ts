@@ -198,6 +198,51 @@ async function renderNativeSvgView(
     }
     mountedSvg = svgNode;
     destroyTooltips = installNativeSvgTooltips(target, theme);
+    if (options.onNodeMove && prepared.view === "general-view") installNodeDrag(svgNode, rootNode);
+  };
+
+  /** Whether the last pointer press dragged a node, so the click it ends opens nothing. */
+  let draggedNode = false;
+
+  /**
+   * Drag a general view's nodes: the node and the nodes drawn inside it follow the pointer, and
+   * dropping reports the move in diagram units. Captured before the zoom behaviour so a press on
+   * a node drags it instead of panning the view.
+   */
+  const installNodeDrag = (svgNode: SVGSVGElement, rootNode: SVGGElement): void => {
+    const inside = (id: string): string[] => {
+      const owned = prepared.nodes.filter((node) => {
+        const owner = (node as { attributes?: { owner?: unknown } }).attributes?.owner;
+        return typeof owner === "number" && `n:${owner}` === id;
+      }).map((node) => node.id);
+      return [id, ...owned.flatMap(inside)];
+    };
+    svgNode.addEventListener("mousedown", (event) => {
+      const origin = event.target instanceof Element ? event.target : null;
+      const group = origin?.closest<SVGGElement>("[data-node-id^='n:']");
+      if (event.button !== 0 || !group || origin?.closest(".sysml-disclosure, .general-node-toggle")) return;
+      event.stopPropagation();
+      draggedNode = false;
+      const id = group.getAttribute("data-node-id") ?? "";
+      const groups = inside(id).flatMap((node) =>
+        Array.from(rootNode.querySelectorAll<SVGGElement>(`[data-node-id="${node}"]`)));
+      const scale = d3.zoomTransform(svgNode).k || 1;
+      const start = { x: event.clientX, y: event.clientY };
+      let delta = { dx: 0, dy: 0 };
+      const move = (moved: MouseEvent): void => {
+        delta = { dx: (moved.clientX - start.x) / scale, dy: (moved.clientY - start.y) / scale };
+        if (!draggedNode && Math.hypot(moved.clientX - start.x, moved.clientY - start.y) < 4) return;
+        draggedNode = true;
+        for (const element of groups) element.setAttribute("transform", `translate(${delta.dx},${delta.dy})`);
+      };
+      const drop = (): void => {
+        window.removeEventListener("mousemove", move);
+        window.removeEventListener("mouseup", drop);
+        if (draggedNode) options.onNodeMove?.(id, delta.dx, delta.dy);
+      };
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", drop);
+    }, true);
   };
 
   const redraw = async (
@@ -282,6 +327,10 @@ async function renderNativeSvgView(
       return;
     }
     if (!(event instanceof MouseEvent)) return;
+    if (draggedNode) {
+      draggedNode = false;
+      return;
+    }
     const nodeGroup = origin.closest<SVGGElement>("[data-node-id]");
     if (!nodeGroup || origin.closest(".sysml-disclosure")) return;
     const node = nodeById(prepared, nodeGroup.getAttribute("data-node-id") ?? "");
