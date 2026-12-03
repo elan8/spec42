@@ -139,6 +139,11 @@ The menu shows only the edits the language server accepts for that element:
 Each edit is a normal text change in the editor, so undo reverts it, and the diagram refreshes
 once analysis of the changed text finishes.
 
+The status bar says where a new element was added. A view shows only what it exposes, so a new
+element can be missing from it after the refresh. Spec42 then tells you why: the view does not
+expose it, its filters exclude it, or the view is a default view. **Expose in View** adds an
+`expose` for the element to the view's declaration, and **Show in Source** opens the new element.
+
 ## Editing from an element table
 
 An element table can change the model it shows. Every edit is a normal text change in VS Code:

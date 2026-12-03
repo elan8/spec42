@@ -38,6 +38,7 @@ range, display text or a row index.
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
 | `AddUsage { owner, kind }` | `InsertMember { owner, member: Usage(kind) }` | a `part`, `port` or `attribute` usage named by the value, last in the owner; refused (`not-ownable`) where the owner's kind cannot own it; a `;` owner gains a body |
+| `AddExpose { view, element }` | `InsertMember { owner: view, member: Expose }` | `expose X;` in the view's body, `X` spelled from the nearest namespace owning both; refused as `filtered` when the view's filters exclude the element, `already-exposed`, or (host) `absent` for a default view |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
@@ -125,7 +126,18 @@ planner without a value. The client offers only those.
 
 - **prepare** (no `value`): `{ "state": "ready", "text", "documentUri" }`, or a refusal.
 - **apply** (with `value`): `{ "state": "applied" }` after the editor applied the workspace edit, or
-  a refusal.
+  a refusal. An insertion that declares a named element adds
+  `"created": { "qualifiedName", "location" }`, with the qualified name in the form view products
+  carry.
+
+### Feedback after an edit
+
+Whether a new element appears in a view depends on the view's exposures and filters, which only
+a publication containing the element can answer, so nothing predicts it. The client reports the
+`created` element's place at once. When the refreshed product draws no node and no table row with
+that qualified name, the client prepares `{ "kind": "exposeElement", "qualifiedName" }` and says
+why: the view does not expose it (and **Expose in View** applies that target), the filters exclude
+it, or a default view does not show it. **Show in Source** opens the `created` location.
 
 A refusal is an LSP error with `data: { code, message }`.
 

@@ -1159,6 +1159,12 @@ impl GeneratorModelView {
         &self,
         handle: &str,
     ) -> Result<sysml_query::resolved_slice::DiagramViewProjection, ModelQueryError> {
+        if let Some((document, kind)) = self.default_view(handle) {
+            return outcome(
+                self.model.diagrams().default_view(document, kind),
+                "default diagram view",
+            );
+        }
         let kind = self
             .diagram_handle_kinds
             .lock()
@@ -1174,9 +1180,28 @@ impl GeneratorModelView {
         )
     }
 
-    /// The view catalog view `handle` names in this generator's publication.
-    pub fn diagram_view_identity(&self, handle: &str) -> Result<SymbolId, ModelQueryError> {
-        self.resolve_handle(handle)
+    /// The view catalog view `handle` names in this generator's publication; `None` for a
+    /// default view, which the model does not declare.
+    pub fn diagram_view_identity(&self, handle: &str) -> Result<Option<SymbolId>, ModelQueryError> {
+        if self.default_view(handle).is_some() {
+            return Ok(None);
+        }
+        self.resolve_handle(handle).map(Some)
+    }
+
+    /// The document and kind of the default view `handle`, when it names one.
+    fn default_view(
+        &self,
+        handle: &str,
+    ) -> Option<(
+        sysml_query::resolved_slice::DocumentId,
+        sysml_query::resolved_slice::DiagramViewKind,
+    )> {
+        self.default_view_handles
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
     }
 
     /// The relationship matrix of catalog view `handle` in semantic terms: its rows and columns in
@@ -1275,13 +1300,7 @@ impl GeneratorModelView {
         handle: &str,
         expanded: &[String],
     ) -> Result<DiagramViewProjection, ModelQueryError> {
-        let default_view = self
-            .default_view_handles
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied();
-        if let Some((document, kind)) = default_view {
+        if let Some((document, kind)) = self.default_view(handle) {
             let projection = outcome(
                 self.model.diagrams().default_view(document, kind),
                 "default diagram view",

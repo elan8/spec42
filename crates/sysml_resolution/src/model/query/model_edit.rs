@@ -27,6 +27,8 @@ pub enum EditTarget {
     Delete(SymbolId),
     /// A new usage of `kind`, named by the value, as the last member of `owner`.
     AddUsage { owner: SymbolId, kind: UsageKind },
+    /// An `expose` of `element` in `view`, so that the view shows it.
+    AddExpose { view: SymbolId, element: SymbolId },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
     /// The value `feature` is given where `owner` declares it. A value written on a definition
@@ -57,6 +59,10 @@ pub enum EditRefusal {
     Referenced(Box<[SourceLocation]>),
     /// The owner cannot own a member of the requested kind.
     NotOwnable,
+    /// The view's filters exclude the element, so exposing it would not show it.
+    Filtered,
+    /// The view already exposes the element.
+    AlreadyExposed,
 }
 
 impl EditRefusal {
@@ -73,6 +79,8 @@ impl EditRefusal {
             Self::Absent => "absent",
             Self::Referenced(_) => "referenced",
             Self::NotOwnable => "not-ownable",
+            Self::Filtered => "filtered",
+            Self::AlreadyExposed => "already-exposed",
         }
     }
 
@@ -116,6 +124,11 @@ impl EditRefusal {
             (Self::Absent, EditTarget::AddSatisfy { .. }) => {
                 "The requirement and the element share no namespace to declare the relationship in."
             }
+            (Self::Filtered, _) => "The view's filters exclude the element, so exposing it would not show it.",
+            (Self::AlreadyExposed, _) => "The view already exposes the element.",
+            (Self::Absent, EditTarget::AddExpose { .. }) => {
+                "The view has no declaration in the model to add an exposure to."
+            }
             (Self::NotOwnable, _) => "The selected element cannot own a member of that kind.",
             (Self::Referenced(_), EditTarget::ShortName(_)) => {
                 "References use this short name. Change them before removing it."
@@ -143,6 +156,9 @@ pub enum EditPlan {
     InsertMember {
         owner: SourceLocation,
         member: NewMember,
+        /// The qualified name of the element the insertion declares, when it is named and a
+        /// value was given: how a view finds it after the edit.
+        created: Option<Box<str>>,
     },
     /// A whole declaration, removed.
     DeleteDeclaration { declaration: SourceLocation },
@@ -219,6 +235,8 @@ pub enum NewMember {
     Usage(UsageKind),
     /// The two ends, spelled as references from the owner.
     Satisfy { requirement: Box<str>, by: Box<str> },
+    /// The exposed element, spelled as a reference from the view.
+    Expose { element: Box<str> },
 }
 
 impl<D> SemanticModel<D> {
@@ -294,6 +312,7 @@ impl<D> SemanticModel<D> {
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
                     member: NewMember::Usage(UsageKind::Requirement),
+                    created: self.created_name(owner, value),
                 })
             }
             EditTarget::AddUsage { owner, kind } => {
@@ -314,6 +333,7 @@ impl<D> SemanticModel<D> {
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
                     member: NewMember::Usage(kind),
+                    created: self.created_name(owner, value),
                 })
             }
             EditTarget::AddSatisfy { requirement, by } => {
@@ -322,31 +342,60 @@ impl<D> SemanticModel<D> {
                         .map_err(|_| EditRefusal::Unresolved)
                 });
                 let [requirement, by] = [ends[0].clone()?, ends[1].clone()?];
-                let owners = |id: DeclarationId| {
-                    std::iter::successors(
-                        self.storage.declaration(id).and_then(|d| d.owner),
-                        |owner| self.storage.declaration(*owner).and_then(|d| d.owner),
-                    )
-                };
-                let owner = owners(requirement)
-                    .find(|owner| owners(by).any(|other| other == *owner))
+                let owner = self
+                    .nearest_common_owner(requirement, by)
                     .ok_or(EditRefusal::Absent)?;
                 let owner = self
                     .editable_declaration(self.symbol_id(owner).ok_or(EditRefusal::Unresolved)?)?;
-                let spelling = |end: DeclarationId| {
-                    let owner = self.normative_qualified_name(owner, 0)?;
-                    self.normative_qualified_name(end, 0)?
-                        .strip_prefix(&format!("{owner}::"))
-                        .map(Into::into)
-                };
                 Ok(EditPlan::InsertMember {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
                     member: NewMember::Satisfy {
-                        requirement: spelling(requirement).ok_or(EditRefusal::Ambiguous)?,
-                        by: spelling(by).ok_or(EditRefusal::Ambiguous)?,
+                        requirement: self
+                            .spelling_in(Some(owner), requirement)
+                            .ok_or(EditRefusal::Ambiguous)?,
+                        by: self
+                            .spelling_in(Some(owner), by)
+                            .ok_or(EditRefusal::Ambiguous)?,
                     },
+                    created: None,
+                })
+            }
+            EditTarget::AddExpose { view, element } => {
+                let view_declaration = self.editable_declaration(view)?;
+                let element_declaration = self
+                    .single_declaration::<()>(element)
+                    .map_err(|_| EditRefusal::Unresolved)?;
+                let crate::QueryAnswer::Resolved(exposed) = self.view_exposed_elements(view).answer
+                else {
+                    return Err(EditRefusal::Unresolved);
+                };
+                if exposed.elements.contains(&element) {
+                    return Err(EditRefusal::AlreadyExposed);
+                }
+                match self.view_selection(view, element).answer {
+                    crate::QueryAnswer::Resolved(selection) => match selection.outcome {
+                        crate::ViewSelectionOutcome::Included => {}
+                        crate::ViewSelectionOutcome::Excluded => return Err(EditRefusal::Filtered),
+                        crate::ViewSelectionOutcome::Indeterminate(_) => {
+                            return Err(EditRefusal::Incomplete)
+                        }
+                    },
+                    _ => return Err(EditRefusal::Incomplete),
+                }
+                // Names are visible in the view's body from every namespace enclosing it.
+                let from = self.nearest_common_owner(view_declaration, element_declaration);
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(view_declaration)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Expose {
+                        element: self
+                            .spelling_in(from, element_declaration)
+                            .ok_or(EditRefusal::Ambiguous)?,
+                    },
+                    created: None,
                 })
             }
             EditTarget::Delete(element) => {
@@ -449,6 +498,42 @@ impl<D> SemanticModel<D> {
             SourceRole::Workspace => Ok(declaration),
             SourceRole::StandardLibrary | SourceRole::Library | SourceRole::External => {
                 Err(EditRefusal::Library)
+            }
+        }
+    }
+
+    /// The qualified name a member called `name` of `owner` has, in the form views carry.
+    fn created_name(&self, owner: DeclarationId, name: Option<&str>) -> Option<Box<str>> {
+        let owner = self.symbol_qualified_name(self.symbol_id(owner)?)?;
+        name.map(|name| format!("{owner}::{name}").into_boxed_str())
+    }
+
+    /// The innermost namespace that owns both `left` and `right`, neither of them itself.
+    fn nearest_common_owner(
+        &self,
+        left: DeclarationId,
+        right: DeclarationId,
+    ) -> Option<DeclarationId> {
+        let owners = |id: DeclarationId| {
+            std::iter::successors(
+                self.storage.declaration(id).and_then(|d| d.owner),
+                |owner| self.storage.declaration(*owner).and_then(|d| d.owner),
+            )
+        };
+        owners(left).find(|owner| owners(right).any(|other| other == *owner))
+    }
+
+    /// How `end` is spelled as a reference written inside `owner`: its qualified name relative to
+    /// `owner`, or in full from the root namespace when there is no owner.
+    fn spelling_in(&self, owner: Option<DeclarationId>, end: DeclarationId) -> Option<Box<str>> {
+        let qualified = self.normative_qualified_name(end, 0)?;
+        match owner {
+            None => Some(qualified.into_boxed_str()),
+            Some(owner) => {
+                let owner = self.normative_qualified_name(owner, 0)?;
+                qualified
+                    .strip_prefix(&format!("{owner}::"))
+                    .map(Into::into)
             }
         }
     }

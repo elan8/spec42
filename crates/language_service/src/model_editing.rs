@@ -26,6 +26,18 @@ pub struct ModelEdit {
     pub document: Url,
     /// Empty when no value was given or the value is unchanged.
     pub edits: Vec<TextEditDto>,
+    /// The element an applied insertion declares, when it is named.
+    pub created: Option<CreatedElement>,
+}
+
+/// A named element an edit declares: what a view looks for after the edit, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreatedElement {
+    /// In the form view products carry (`Package::part`).
+    pub qualified_name: String,
+    pub document: Url,
+    /// Where the new member's text starts.
+    pub at: TextPosition,
 }
 
 /// Why a model edit was not produced, with a stable code and a message for the modeller.
@@ -69,6 +81,7 @@ pub fn model_edit(
         .plan(target, value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
     let sources = Sources { workspace, model };
+    let mut created = None;
     let (anchor, current, replacements) = match plan {
         EditPlan::Rename { occurrences } => {
             let declaration = *occurrences
@@ -85,7 +98,11 @@ pub fn model_edit(
                 .unwrap_or_default();
             (declaration, current, replacements)
         }
-        EditPlan::InsertMember { owner, member } => {
+        EditPlan::InsertMember {
+            owner,
+            member,
+            created: created_name,
+        } => {
             let parsed = sources.parsed(owner.document)?;
             let text = sources.text(owner.document)?;
             let declaration = parsed
@@ -100,6 +117,7 @@ pub fn model_edit(
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
                         }
+                        NewMember::Expose { element } => format!("expose {element};"),
                     };
                     let (range, text) = match declaration.body_range {
                         Some(body) => {
@@ -122,7 +140,22 @@ pub fn model_edit(
                 })
                 .transpose()?
                 .into_iter()
-                .collect();
+                .collect::<Vec<_>>();
+            if let (Some(qualified_name), Some((location, text)), Some(name)) =
+                (created_name, replacements.first(), value)
+            {
+                // The new member starts at the first non-blank character of the inserted line
+                // that declares it.
+                if let Some(name_at) = text.find(&format!(" {name};")) {
+                    let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
+                    let line = &text[line_start..];
+                    let content = line_start + (line.len() - line.trim_start().len());
+                    created = Some((
+                        qualified_name,
+                        advance(location.range.start, &text[..content]),
+                    ));
+                }
+            }
             (owner, String::new(), replacements)
         }
         EditPlan::DeleteDeclaration { declaration } => {
@@ -235,10 +268,18 @@ pub fn model_edit(
     };
     let document = sources.uri(anchor.document)?;
     let edits = sources.text_edits(replacements)?;
+    let created = created.filter(|_| !edits.is_empty()).map(
+        |(qualified_name, at): (Box<str>, TextPosition)| CreatedElement {
+            qualified_name: qualified_name.into(),
+            document: document.clone(),
+            at,
+        },
+    );
     Ok(ModelEdit {
         current,
         document,
         edits,
+        created,
     })
 }
 
@@ -351,6 +392,17 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             );
         }
         Ok(edits)
+    }
+}
+
+/// The position `text` ends at when written from `start`.
+fn advance(start: TextPosition, text: &str) -> TextPosition {
+    match text.rsplit_once('\n') {
+        Some((before, last)) => TextPosition::new(
+            start.line + before.matches('\n').count() as u32 + 1,
+            crate::text::utf16_len(last),
+        ),
+        None => TextPosition::new(start.line, start.character + crate::text::utf16_len(text)),
     }
 }
 

@@ -47,8 +47,14 @@ type ModelEditTarget =
   | { kind: "matrixCell"; row: number; column: number }
   | { kind: "renameNode"; node: string }
   | { kind: "deleteNode"; node: string }
-  | { kind: "addUsage"; node: string; usage: NodeUsage };
+  | { kind: "addUsage"; node: string; usage: NodeUsage }
+  | { kind: "exposeElement"; qualifiedName: string };
 type NodeUsage = "part" | "port" | "attribute";
+/** The named element an applied edit declared, as `spec42/modelEdit` reports it. */
+type CreatedElement = { qualifiedName: string; location: { uri: string; range: { start: { line: number; character: number } } } };
+type ModelEditResult =
+  | { state: "ready"; text: string; documentUri: string }
+  | { state: "applied"; created?: CreatedElement };
 /** A node context-menu action: what the menu entry asks the server to do. */
 export type NodeEditAction = "rename" | "delete" | NodeUsage;
 const MODEL_EDIT_KINDS: readonly ModelEditTarget["kind"][] = ["name", "shortName", "documentation", "featureValue", "addRow", "delete"];
@@ -102,6 +108,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private anchorUri: string | undefined;
   private lastArtifact: RenderedArtifact | undefined;
   private tableEditId = 0;
+  /** An element an edit created, until the refreshed view shows whether it appears. */
+  private pendingCreated: { created: CreatedElement; viewHandle: string; modelDigest: string } | undefined;
   private tableEdit: (TableEditTarget & { document: vscode.TextDocument; version: number }) | undefined;
   private readonly refreshes = new DiagramRefreshQueue();
   private activeRequest: vscode.CancellationTokenSource | undefined;
@@ -639,6 +647,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.logPerformance("generated", { modelDigest: result.modelDigest, viewHandle: result.selectedHandle, generationMs: performance.now() - started, serverGenerationMs: result.durationUs / 1000, semanticStateVersion: result.semanticStateVersion });
           this.postRender();
           void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
+          void this.explainCreated();
           return;
         }
         default: throw new Error("The server returned an unknown diagram presentation state.");
@@ -764,7 +773,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
     const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).flatMap((target) => {
       if (target.kind === "renameNode" || target.kind === "deleteNode" || target.kind === "addUsage" ||
-          target.kind === "matrixCell") return [];
+          target.kind === "matrixCell" || target.kind === "exposeElement") return [];
       if (target.kind === "addRow") return { label: "New requirement", description: undefined, target };
       const row = table.rows[target.row];
       const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
@@ -891,12 +900,68 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     void this.view?.webview.postMessage({ type: "tableEditResult", id: edit.id, error });
   }
 
-  private requestTableEdit(edit: TableEditTarget, value?: string) {
+  private async requestTableEdit(edit: TableEditTarget, value?: string): Promise<ModelEditResult> {
     const { artifact, viewHandle, target } = edit;
-    return this.handles.client.sendRequest<{ state: "ready"; text: string; documentUri: string } | { state: "applied" }>(
+    const result = await this.handles.client.sendRequest<ModelEditResult>(
       "spec42/modelEdit",
       { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, target, value },
     );
+    if (result.state === "applied" && result.created) {
+      const { qualifiedName, location } = result.created;
+      const file = vscode.workspace.asRelativePath(vscode.Uri.parse(location.uri));
+      vscode.window.setStatusBarMessage(`Added ${qualifiedName} at ${file}:${location.range.start.line + 1}`, 8000);
+      this.pendingCreated = { created: result.created, viewHandle, modelDigest: artifact.product.modelDigest };
+    }
+    return result;
+  }
+
+  /**
+   * Once the view has refreshed after an edit that created an element, say so when the view does
+   * not show it, why, and what can be done: expose it, or open it in the source.
+   */
+  private async explainCreated(): Promise<void> {
+    const pending = this.pendingCreated;
+    const artifact = this.lastArtifact;
+    if (!pending || !artifact || pending.viewHandle !== this.selectedHandle ||
+        artifact.product.modelDigest === pending.modelDigest) return;
+    this.pendingCreated = undefined;
+    const { product } = artifact;
+    const named = (reference: number) => {
+      const target = product.references[reference];
+      return target?.kind === "qualified-name" && target.qualifiedName === pending.created.qualifiedName;
+    };
+    if (product.projection.nodes.some((node) => named(node.reference)) ||
+        product.elementTable?.rows.some((row) => named(row.reference))) return;
+    const target: ModelEditTarget = { kind: "exposeElement", qualifiedName: pending.created.qualifiedName };
+    const edit = { id: ++this.tableEditId, artifact, viewHandle: pending.viewHandle, target };
+    let reason = "the view does not expose it";
+    let canExpose = false;
+    try {
+      canExpose = (await this.requestTableEdit(edit)).state === "ready";
+    } catch (error) {
+      const code = error instanceof ResponseError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
+      reason = code === "filtered" ? "the view's filters exclude it"
+        : code === "absent" ? "this default view does not show it; add the view to the model to choose what it exposes"
+        : code === "already-exposed" ? "the view exposes it but does not draw it"
+        : reason;
+    }
+    const expose = "Expose in View";
+    const source = "Show in Source";
+    const choice = await vscode.window.showInformationMessage(
+      `Added ${pending.created.qualifiedName}. It is not shown in this view because ${reason}.`,
+      ...(canExpose ? [expose, source] : [source]),
+    );
+    if (choice === expose) {
+      try {
+        await this.requestTableEdit(edit, "");
+      } catch (error) {
+        void vscode.window.showWarningMessage(this.tableEditError(error));
+      }
+    } else if (choice === source) {
+      const { uri, range } = pending.created.location;
+      const position = new vscode.Position(range.start.line, range.start.character);
+      await vscode.window.showTextDocument(vscode.Uri.parse(uri), { selection: new vscode.Range(position, position) });
+    }
   }
 
   private tableEditError(error: unknown): string {
