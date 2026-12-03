@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sysml_query::resolved_slice::{DiagramTableRow, EditTarget, SymbolId};
+use sysml_query::resolved_slice::{DiagramTableRow, EditTarget, SymbolId, UsageKind};
 use tower_lsp::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp::lsp_types::{
     DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier, TextDocumentEdit, TextEdit,
@@ -23,13 +23,19 @@ use crate::session::snapshot::ServerStateSnapshot;
 use crate::session::ServerState;
 
 /// What in a rendered view an edit addresses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
 pub(super) enum ViewEditTarget {
+    /// The element a diagram node shows, renamed. `node` is the node's presentation key.
+    RenameNode { node: String },
+    /// A new usage as the last member of the element a diagram node shows.
+    AddUsage { node: String, usage: NodeUsage },
+    /// The element a diagram node shows, deleted.
+    DeleteNode { node: String },
     /// The name of the element on a table row.
     Name { row: usize },
     /// The short name (identifier) of the element on a table row.
@@ -45,6 +51,15 @@ pub(super) enum ViewEditTarget {
     MatrixCell { row: usize, column: usize },
     /// The value of the feature a table cell shows.
     FeatureValue { row: usize, column: usize },
+}
+
+/// The usages a diagram node can be given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum NodeUsage {
+    Part,
+    Port,
+    Attribute,
 }
 
 #[derive(Deserialize)]
@@ -185,6 +200,21 @@ impl Backend {
                         .map(move |column| ViewEditTarget::MatrixCell { row, column })
                 })
             });
+            let nodes = context.nodes.iter().flat_map(|(node, _)| {
+                [
+                    ViewEditTarget::RenameNode { node: node.clone() },
+                    ViewEditTarget::DeleteNode { node: node.clone() },
+                ]
+                .into_iter()
+                .chain(
+                    [NodeUsage::Part, NodeUsage::Port, NodeUsage::Attribute].map(|usage| {
+                        ViewEditTarget::AddUsage {
+                            node: node.clone(),
+                            usage,
+                        }
+                    }),
+                )
+            });
             context
                 .rows
                 .as_deref()
@@ -209,8 +239,9 @@ impl Backend {
                 // A table adds rows even while it has none.
                 .chain(context.rows.is_some().then_some(ViewEditTarget::AddRow))
                 .chain(cells)
+                .chain(nodes)
                 .filter(|target| {
-                    context.edit_target(*target).is_ok_and(|target| {
+                    context.edit_target(target.clone()).is_ok_and(|target| {
                         language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
                     })
                 })
@@ -257,6 +288,7 @@ impl Backend {
             }
             Ok::<_, Error>(ViewContext {
                 view: model.diagram_view_identity(&handle).map_err(error)?,
+                nodes: model.diagram_nodes(&handle).map_err(error)?,
                 rows: optional(model.diagram_table_rows(&handle))?,
                 matrix: optional(model.diagram_matrix(&handle))?,
             })
@@ -270,6 +302,8 @@ impl Backend {
 /// What a rendered view addresses: its identity, its table rows and its relationship matrix.
 struct ViewContext {
     view: SymbolId,
+    /// Each diagram node's presentation key and the element it shows.
+    nodes: Vec<(String, SymbolId)>,
     /// `None` for a view that does not render as an element table.
     rows: Option<Box<[DiagramTableRow]>>,
     matrix: Option<generator_api::DiagramMatrix>,
@@ -278,8 +312,28 @@ struct ViewContext {
 impl ViewContext {
     /// The semantic target a view address names.
     fn edit_target(&self, target: ViewEditTarget) -> Result<EditTarget> {
-        if let ViewEditTarget::MatrixCell { row, column } = target {
-            return self.matrix_target(row, column);
+        let node = |key: &str| {
+            self.nodes
+                .iter()
+                .find(|(candidate, _)| candidate == key)
+                .map(|(_, element)| *element)
+                .ok_or_else(|| refusal("unresolved", "The selected diagram node is unavailable."))
+        };
+        match &target {
+            ViewEditTarget::MatrixCell { row, column } => return self.matrix_target(*row, *column),
+            ViewEditTarget::RenameNode { node: key } => return Ok(EditTarget::Name(node(key)?)),
+            ViewEditTarget::DeleteNode { node: key } => return Ok(EditTarget::Delete(node(key)?)),
+            ViewEditTarget::AddUsage { node: key, usage } => {
+                return Ok(EditTarget::AddUsage {
+                    owner: node(key)?,
+                    kind: match usage {
+                        NodeUsage::Part => UsageKind::Part,
+                        NodeUsage::Port => UsageKind::Port,
+                        NodeUsage::Attribute => UsageKind::Attribute,
+                    },
+                })
+            }
+            _ => {}
         }
         edit_target(self.view, self.rows.as_deref(), target)
     }
@@ -349,7 +403,10 @@ fn edit_target(
                 "The selected view is not an element table.",
             ))
         }
-        ViewEditTarget::MatrixCell { .. } => {
+        ViewEditTarget::MatrixCell { .. }
+        | ViewEditTarget::RenameNode { .. }
+        | ViewEditTarget::DeleteNode { .. }
+        | ViewEditTarget::AddUsage { .. } => {
             return Err(refusal(
                 "unresolved",
                 "The selected view is not a relationship matrix.",

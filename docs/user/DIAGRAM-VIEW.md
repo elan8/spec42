@@ -124,6 +124,21 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
+## Editing from a diagram
+
+Right-click an element in a General or Interconnection view to change the model from the diagram.
+The menu shows only the edits the language server accepts for that element:
+
+- **Rename...** renames the element and every reference to it, like **Rename Symbol**.
+- **Add Part...**, **Add Port...** and **Add Attribute...** add a usage with the name you enter
+  as the last member of the element. An element written as `part def Engine;` gets a body.
+  A port can be added only to an element that can own one, such as a part or port definition.
+- **Delete...** removes the element's declaration after you confirm. It is refused while
+  another element still refers to it.
+
+Each edit is a normal text change in the editor, so undo reverts it, and the diagram refreshes
+once analysis of the changed text finishes.
+
 ## Editing from an element table
 
 An element table can change the model it shows. Every edit is a normal text change in VS Code:

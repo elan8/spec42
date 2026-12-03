@@ -6,7 +6,8 @@ materialized as source edits against that publication's syntax tree, and applied
 an ordinary versioned workspace edit with its own undo and redo.
 
 This contract covers element tables and relationship matrices (#554) and the General and
-Interconnection views (#555). Behaviour views are out of scope.
+Interconnection views (#555): renaming, deleting and adding usages from a node's context menu so
+far; connections and persisted layout follow. Behaviour views are out of scope.
 
 ## Layers
 
@@ -36,6 +37,7 @@ range, display text or a row index.
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
+| `AddUsage { owner, kind }` | `InsertMember { owner, member: Usage(kind) }` | a `part`, `port` or `attribute` usage named by the value, last in the owner; refused (`not-ownable`) where the owner's kind cannot own it; a `;` owner gains a body |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace; refused (`wrong-end`) unless `R` is a requirement and `X` a feature |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
@@ -54,6 +56,7 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `incomplete` | the publication is partial (parse recovery, unsupported syntax, non-convergence) |
 | `unresolved` | the identity names nothing in this publication |
 | `library` | the element is declared in a library document |
+| `not-ownable` | the owner's kind cannot own a usage of the requested kind |
 | `not-authored` | the value is inherited or implied, not written on this element |
 | `ambiguous` | more than one authored site could carry the change, such as two `doc` blocks |
 | `absent` | the element has no authored site of this kind, such as no `doc` |
@@ -80,7 +83,9 @@ touched document differs from that source.
   whole text, so a value can never close the declaration or add a member.
 - Every edited document is reparsed and must parse cleanly.
 
-- An insertion goes last in the owner's braced body, found in the syntax outline. It takes the
+- An insertion goes last in the owner's braced body, found in the syntax outline
+  (`ParsedSource::declaration_starting_at`). An owner written in the `;` form gets a braced body
+  in place of its `;`, holding the new member. It takes the
   indentation of the body's members, through the same `source_edit` helper as the
   create-definition quick fix.
 - A deletion removes the declaration's whole lines when nothing else is written on them, else the
@@ -91,6 +96,9 @@ touched document differs from that source.
 A request names the view handle and model digest of the product the modeller sees, and a view
 address: `{ "kind": "name" | "shortName" | "documentation" | "delete", "row" }`,
 `{ "kind": "featureValue", "row", "column" }`, `{ "kind": "addRow" }`, or
+`{ "kind": "renameNode" | "deleteNode", "node" }` and
+`{ "kind": "addUsage", "node", "usage": "part" | "port" | "attribute" }` for a diagram node, where
+`node` is the node's presentation key (`generator_api::diagram_nodes` maps it to the element), or
 `{ "kind": "matrixCell", "row", "column" }` for a relationship matrix, whose rows and columns
 index the rendered grid's. `generator_api::diagram_matrix` gives a matrix's rows, columns and
 cells in semantic terms. The host maps a satisfaction matrix cell to `AddSatisfy` when the cell

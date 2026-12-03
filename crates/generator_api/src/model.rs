@@ -1138,6 +1138,42 @@ impl GeneratorModelView {
         self.diagram_view_expanding(handle, &[])
     }
 
+    /// The nodes of catalog view `handle`: each node's presentation key, as the rendered product
+    /// carries it, and the element it shows.
+    pub fn diagram_nodes(&self, handle: &str) -> Result<Vec<(String, SymbolId)>, ModelQueryError> {
+        Ok(self
+            .semantic_view(handle)?
+            .elements
+            .iter()
+            .map(|element| {
+                (
+                    diagram_presentation_key(&element.occurrence_id),
+                    element.semantic_id,
+                )
+            })
+            .collect())
+    }
+
+    /// The semantic projection of catalog view `handle`, as its diagram kind projects it.
+    fn semantic_view(
+        &self,
+        handle: &str,
+    ) -> Result<sysml_query::resolved_slice::DiagramViewProjection, ModelQueryError> {
+        let kind = self
+            .diagram_handle_kinds
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
+            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
+        outcome(
+            self.model
+                .diagrams()
+                .view_of_kind(self.resolve_handle(handle)?, kind),
+            "diagram view",
+        )
+    }
+
     /// The view catalog view `handle` names in this generator's publication.
     pub fn diagram_view_identity(&self, handle: &str) -> Result<SymbolId, ModelQueryError> {
         self.resolve_handle(handle)
@@ -1163,19 +1199,7 @@ impl GeneratorModelView {
         else {
             return Err(unsupported());
         };
-        let kind = self
-            .diagram_handle_kinds
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied()
-            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
-        let semantic = outcome(
-            self.model
-                .diagrams()
-                .view_of_kind(self.resolve_handle(handle)?, kind),
-            "diagram view",
-        )?;
+        let semantic = self.semantic_view(handle)?;
         let occurrences = semantic
             .elements
             .iter()
@@ -1235,19 +1259,7 @@ impl GeneratorModelView {
         &self,
         handle: &str,
     ) -> Result<Box<[sysml_query::resolved_slice::DiagramTableRow]>, ModelQueryError> {
-        let kind = self
-            .diagram_handle_kinds
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied()
-            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
-        let identity = self.resolve_handle(handle)?;
-        let projection = outcome(
-            self.model.diagrams().view_of_kind(identity, kind),
-            "diagram view",
-        )?;
-        projection
+        self.semantic_view(handle)?
             .element_table
             .map(|table| table.rows)
             .ok_or_else(|| {

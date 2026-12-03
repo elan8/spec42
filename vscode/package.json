@@ -223,6 +223,31 @@
         "enablement": "spec42.diagram.canAddView"
       },
       {
+        "command": "spec42.diagram.renameElement",
+        "title": "Rename...",
+        "category": "Spec42"
+      },
+      {
+        "command": "spec42.diagram.addPart",
+        "title": "Add Part...",
+        "category": "Spec42"
+      },
+      {
+        "command": "spec42.diagram.addPort",
+        "title": "Add Port...",
+        "category": "Spec42"
+      },
+      {
+        "command": "spec42.diagram.addAttribute",
+        "title": "Add Attribute...",
+        "category": "Spec42"
+      },
+      {
+        "command": "spec42.diagram.deleteElement",
+        "title": "Delete...",
+        "category": "Spec42"
+      },
+      {
         "command": "spec42.diagram.export",
         "title": "Export View...",
         "icon": "$(export)",
@@ -387,6 +412,33 @@
           "group": "navigation@3"
         }
       ],
+      "webview/context": [
+        {
+          "command": "spec42.diagram.renameElement",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42Rename",
+          "group": "1_modify@1"
+        },
+        {
+          "command": "spec42.diagram.addPart",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42AddPart",
+          "group": "2_add@1"
+        },
+        {
+          "command": "spec42.diagram.addPort",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42AddPort",
+          "group": "2_add@2"
+        },
+        {
+          "command": "spec42.diagram.addAttribute",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42AddAttribute",
+          "group": "2_add@3"
+        },
+        {
+          "command": "spec42.diagram.deleteElement",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42Delete",
+          "group": "3_delete@1"
+        }
+      ],
       "view/item/context": [
         {
           "command": "spec42.examples.openWorkspace",
@@ -395,6 +447,26 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "spec42.diagram.renameElement",
+          "when": "false"
+        },
+        {
+          "command": "spec42.diagram.addPart",
+          "when": "false"
+        },
+        {
+          "command": "spec42.diagram.addPort",
+          "when": "false"
+        },
+        {
+          "command": "spec42.diagram.addAttribute",
+          "when": "false"
+        },
+        {
+          "command": "spec42.diagram.deleteElement",
+          "when": "false"
+        },
         {
           "command": "sysml.formatDocument",
           "when": "resourceLangId == sysml || resourceLangId == kerml"

@@ -138,7 +138,7 @@ pub use model::query::{
     ImportRemainder, ImportRemainderReason, QualificationCandidate, ReferenceRepair,
     ReferenceRepairOutcome, RepairNamespace, RepairSlot,
 };
-pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember};
+pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember, UsageKind};
 pub use namespace_query::{NamespaceDerivedElementCollection, NamespaceImportDerivedElement};
 pub use projection::{
     AdmittedSourceCounts, ContextualEvaluationOutcome, LibraryElementInclusion,
