@@ -29,7 +29,15 @@ type DrawResponseMessage = {
   viewHandle: string;
   presentationRevision: number;
   svg: string;
+  /** Each drawn node's frame by presentation key, for a view whose nodes can be moved. */
+  frames?: Record<string, NodeFrame>;
 };
+
+/** A drawn node's box in diagram coordinates, and the presentation key of the node it is in. */
+type NodeFrame = { x: number; y: number; width: number; height: number; parent: string | null };
+
+/** The frames of the drawing on screen, which a dropped node's new place is measured from. */
+let drawnFrames: Record<string, NodeFrame> = {};
 
 type DrawErrorMessage = {
   type: "drawError";
@@ -96,7 +104,22 @@ function onDrawResponse(message: DrawResponseMessage | DrawErrorMessage): void {
     pending.settle(null);
     return;
   }
+  drawnFrames = message.frames ?? {};
   pending.settle(message.svg);
+}
+
+/** Report where a dragged node was dropped, relative to the node it is drawn inside. */
+function moveNode(nodeId: string, dx: number, dy: number): void {
+  const node = mounted?.product.projection.nodes[Number(nodeId.slice(2))];
+  const frame = node ? drawnFrames[node.presentationKey] : undefined;
+  if (!node || !frame) return;
+  const parent = frame.parent ? drawnFrames[frame.parent] : undefined;
+  vscode.postMessage({
+    type: "moveNode",
+    node: node.presentationKey,
+    x: Math.round(frame.x + dx - (parent?.x ?? 0)),
+    y: Math.round(frame.y + dy - (parent?.y ?? 0)),
+  });
 }
 
 const canvas = must<HTMLElement>("diagram");
@@ -204,6 +227,7 @@ async function mountPrepared(
     viewport,
     abortSignal: signal,
     onNodeClick: openSource,
+    onNodeMove: moveNode,
     loadBranch: (key) => vscode.postMessage({ type: "loadBranch", key }),
   });
   if (!isCurrentRender(generation, signal)) {

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -1158,6 +1158,74 @@ impl GeneratorModelView {
                 path: element.occurrence_id.semantic_path.clone(),
             })
             .collect())
+    }
+
+    /// The readable keys a saved layout of catalog view `handle` uses for its nodes, by
+    /// presentation key: the qualified name of the node's view root, then the name of each
+    /// element along its occurrence path, `/`-separated (`Plant::drive/engine/output`). Unlike a
+    /// presentation key, which hashes document identities, it is the same on every machine. A
+    /// node with an unnamed element on its path, or whose key another node shares, has none.
+    pub fn diagram_layout_keys(
+        &self,
+        handle: &str,
+    ) -> Result<BTreeMap<String, String>, ModelQueryError> {
+        let mut keys = BTreeMap::<String, Vec<String>>::new();
+        for element in self.semantic_view(handle)?.elements.iter() {
+            let path = &element.occurrence_id.semantic_path;
+            let key = path.split_first().and_then(|(root, rest)| {
+                let mut key = self.model.qualified_name(*root)?.to_owned();
+                for segment in rest {
+                    key.push('/');
+                    key.push_str(self.model.symbol_name(*segment)?);
+                }
+                Some(key)
+            });
+            if let Some(key) = key {
+                keys.entry(key)
+                    .or_default()
+                    .push(diagram_presentation_key(&element.occurrence_id));
+            }
+        }
+        Ok(keys
+            .into_iter()
+            .filter_map(|(key, nodes)| match nodes.as_slice() {
+                [node] => Some((node.clone(), key)),
+                _ => None,
+            })
+            .collect())
+    }
+
+    /// The document that declares catalog view `handle` and the key its saved layout is filed
+    /// under in that document's layout: the view's qualified name, or `default:` and the view
+    /// kind for a default view.
+    pub fn diagram_view_layout_source(
+        &self,
+        handle: &str,
+    ) -> Result<(String, String), ModelQueryError> {
+        if let Some((document, kind)) = self.default_view(handle) {
+            let document = self
+                .model
+                .document_identity(document)
+                .ok_or_else(|| ModelQueryError::Unresolved("the view's document".into()))?;
+            return Ok((
+                document.to_owned(),
+                format!("default:{:?}", diagram_kind(kind)),
+            ));
+        }
+        let view = self.resolve_handle(handle)?;
+        let entry = self
+            .by_identity
+            .get(&view)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view is absent".into()))?;
+        let document = self
+            .model
+            .document_identity(entry.entry.location.document)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view's document".into()))?;
+        let name = self
+            .model
+            .qualified_name(view)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view has no qualified name".into()))?;
+        Ok((document.to_owned(), name.to_owned()))
     }
 
     /// The semantic projection of catalog view `handle`, as its diagram kind projects it.

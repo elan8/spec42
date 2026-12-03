@@ -291,3 +291,46 @@ The Views picker groups by namespace and sorts names alphabetically, retaining c
 as selection identities. Viewport transforms are presentation state; node disclosure indexes
 are retained only at the same model digest. Onscreen canvas transparency is scoped to the panel;
 exports independently choose a white (default) or transparent canvas and retain semantic fills.
+
+## Saved manual layout
+
+A reader may move nodes of a general view. Layout still places every node; a moved node then
+takes its saved position, relative to the top-left corner of the node it is drawn inside (the
+canvas for a top-level node), and carries the nodes drawn inside it along. Containers grow to
+hold what moved into them, and only lines that touch a moved node are routed again
+(`diagram_draw::manual_layout`). Nodes no one moved keep their automatic place, so an element
+added to the model is placed as before. Other view kinds draw as laid out.
+
+`spec42/draw` takes `positions`, by presentation key, and returns each drawn node's frame (box
+and drawn parent) by presentation key, from which the client measures a dropped node's new
+place. Presentation keys hash machine-specific document identities, so a saved layout is keyed
+differently: `spec42/viewLayout` answers, for the view on screen, the file its layout is saved in,
+the view's key, and each node's **layout key**: the qualified name of the node's view root and the
+name of each element along its occurrence path, `/`-separated (`Plant::drive/engine/output`). A
+node with an unnamed element on its path, or whose key another node of the view shares, has no
+layout key and cannot be saved.
+
+Layouts are saved under the project root (the folder of the nearest `.project.json`, else the
+editor's workspace folder), in `.spec42/layout/` mirroring the declaring document's path:
+`structure/Vehicle.sysml` saves to `.spec42/layout/structure/Vehicle.sysml.json`. A document
+outside every root keeps moved positions for the session only. Without a manifest, the editor asks
+once per folder before saving there. The file, written with sorted keys and whole-pixel
+coordinates so that it diffs cleanly:
+
+```json
+{
+  "version": 1,
+  "views": {
+    "Vehicle::structure": {
+      "nodes": {
+        "Vehicle::Car": { "x": 40, "y": 120 }
+      }
+    }
+  }
+}
+```
+
+A view's key is its qualified name, or `default:` and the view kind for a default view. Only
+moved nodes are recorded. Entries that name no node of the view are ignored. A file of an
+unknown version is treated as absent.
+
