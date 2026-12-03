@@ -138,6 +138,8 @@ The menu shows only the edits the language server accepts for that element:
 - **Connect to...** on a port or part asks for the other end, from the ports and parts the view
   shows, and adds `connect engine.output to gearbox.input;` to the element both ends are inside,
   as drawn. A `part drive : Drive;` gets a body for it.
+- Right-click a drawn connection, `satisfy` or other relationship that is declared on its own and
+  choose **Delete Connection...** to remove that declaration.
 - **Delete...** removes the element's declaration after you confirm. It is refused while
   another element still refers to it.
 

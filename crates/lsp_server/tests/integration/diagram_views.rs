@@ -1191,6 +1191,83 @@ fn interconnection_ports_are_connected_in_their_shared_context() {
     assert_eq!(refusal_code(&response), "not-connectable");
 }
 
+#[test]
+fn a_drawn_connection_is_deleted_through_the_usage_that_declares_it() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Plant.sysml");
+    let text = concat!(
+        "package Plant {\n",
+        "    port def Shaft;\n",
+        "    part def Engine { port output : Shaft; }\n",
+        "    part def Gearbox { port input : Shaft; }\n",
+        "    part drive {\n",
+        "        part engine : Engine;\n",
+        "        part gearbox : Gearbox;\n",
+        "        connect engine.output to gearbox.input;\n",
+        "    }\n",
+        "    view wiring : StandardViewDefinitions::InterconnectionView {\n",
+        "        expose drive;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "wiring")
+        .expect("wiring view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    // The edge a connection is drawn as originates at the connection usage, not at an end.
+    let connection = product["projection"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["origin"] != edge["source"] && edge["origin"] != edge["target"])
+        .expect("a declared connection edge");
+    let declared_by =
+        nodes[connection["origin"].as_u64().unwrap() as usize]["presentationKey"].clone();
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let delete = json!({ "kind": "deleteNode", "node": declared_by });
+    assert!(
+        affordances["result"]["targets"]
+            .as_array()
+            .unwrap()
+            .contains(&delete),
+        "{affordances}"
+    );
+    let (response, edit) = session.request_with_workspace_edit(
+        "spec42/modelEdit",
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": delete, "value": "",
+        }),
+    );
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    assert_eq!(
+        edit.expect("workspace edit")["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 8, "character": 0 } },
+            "newText": ""
+        }])
+    );
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");
