@@ -837,7 +837,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (typeof node !== "string" || !artifact || !viewHandle || this.presentationState !== "ready") return;
     const offered = artifact.editTargets ?? [];
     const nodes = artifact.product.projection.nodes;
-    const name = nodes.find((candidate) => candidate.presentationKey === node)?.name ?? "the element";
+    const name = nodes.find((candidate) => candidate.presentationKey === node)?.name ?? "this relationship";
     if (action === "connect") {
       if (!offered.some((target) => target.kind === "connectFrom" && target.node === node)) return;
       const ends = offered.flatMap((target) => {
@@ -1161,6 +1161,8 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
     vscode.commands.registerCommand("spec42.diagram.export", () => provider.exportView()),
     vscode.commands.registerCommand("spec42.diagram.addViewToModel", () => provider.addViewToModel()),
+    // A drawn relationship is deleted through the element that declares it.
+    vscode.commands.registerCommand("spec42.diagram.deleteConnection", (context: unknown) => provider.nodeEdit("delete", context)),
     ...(["rename", "delete", "connect", "part", "port", "attribute"] as const).map((action) =>
       vscode.commands.registerCommand(NODE_EDIT_COMMANDS[action], (context: unknown) => provider.nodeEdit(action, context))),
   );

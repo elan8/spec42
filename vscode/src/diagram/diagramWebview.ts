@@ -243,6 +243,23 @@ function annotateNodeEdits(): void {
       spec42Connect: edits.has("connectFrom"),
     }));
   }
+  // An edge whose origin is neither of its ends was declared by its own element (a `connect`, a
+  // `satisfy`, a flow): deleting that element deletes the relationship the edge draws.
+  const edges = mounted?.product.projection.edges ?? [];
+  for (const element of canvas.querySelectorAll<SVGElement>("[data-edge-id^='e:']")) {
+    const edge = edges[Number(element.getAttribute("data-edge-id")?.slice(2))];
+    const origin = edge && edge.origin !== edge.source && edge.origin !== edge.target ? nodes[edge.origin] : undefined;
+    if (!origin || !nodeEdits.get(origin.presentationKey)?.has("deleteNode")) {
+      element.removeAttribute("data-vscode-context");
+      continue;
+    }
+    element.setAttribute("data-vscode-context", JSON.stringify({
+      webviewSection: "diagramEdge",
+      preventDefaultContextMenuItems: true,
+      node: origin.presentationKey,
+      spec42Delete: true,
+    }));
+  }
 }
 
 function populateSelect(views: RenderMessage["views"], selectedHandle: string): void {
