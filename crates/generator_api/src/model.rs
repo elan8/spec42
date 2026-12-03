@@ -234,6 +234,15 @@ pub enum TypingProvenanceSummary {
     Implied,
 }
 
+/// How an edit addresses a diagram node; see [`GeneratorModelView::diagram_nodes`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramNodeAddress {
+    /// The node's key in the rendered product.
+    pub presentation_key: String,
+    /// The occurrence path from a view root to the element the node shows, which it ends at.
+    pub path: Box<[SymbolId]>,
+}
+
 /// A relationship matrix in semantic terms; see [`GeneratorModelView::diagram_matrix`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagramMatrix {
@@ -1138,18 +1147,15 @@ impl GeneratorModelView {
         self.diagram_view_expanding(handle, &[])
     }
 
-    /// The nodes of catalog view `handle`: each node's presentation key, as the rendered product
-    /// carries it, and the element it shows.
-    pub fn diagram_nodes(&self, handle: &str) -> Result<Vec<(String, SymbolId)>, ModelQueryError> {
+    /// The nodes of catalog view `handle`, as the rendered product carries them.
+    pub fn diagram_nodes(&self, handle: &str) -> Result<Vec<DiagramNodeAddress>, ModelQueryError> {
         Ok(self
             .semantic_view(handle)?
             .elements
             .iter()
-            .map(|element| {
-                (
-                    diagram_presentation_key(&element.occurrence_id),
-                    element.semantic_id,
-                )
+            .map(|element| DiagramNodeAddress {
+                presentation_key: diagram_presentation_key(&element.occurrence_id),
+                path: element.occurrence_id.semantic_path.clone(),
             })
             .collect())
     }

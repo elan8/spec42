@@ -759,6 +759,11 @@ impl EditQueries<'_> {
         self.model.usage_types(kind)
     }
 
+    /// Whether an occurrence path ends at a port or part usage a connection can join.
+    pub fn connectable(&self, path: &[SymbolId]) -> bool {
+        self.model.connectable(path)
+    }
+
     /// Plan a model edit a view requested. Without `value`, whether the target can be edited.
     pub fn plan(&self, target: EditTarget, value: Option<&str>) -> Result<EditPlan, EditRefusal> {
         self.model.plan_edit(target, value)

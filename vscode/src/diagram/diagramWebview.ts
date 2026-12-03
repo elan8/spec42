@@ -240,6 +240,7 @@ function annotateNodeEdits(): void {
       spec42AddPart: edits.has("addUsage:part"),
       spec42AddPort: edits.has("addUsage:port"),
       spec42AddAttribute: edits.has("addUsage:attribute"),
+      spec42Connect: edits.has("connectFrom"),
     }));
   }
 }

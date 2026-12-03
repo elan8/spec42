@@ -12,7 +12,7 @@ use source_identity::SourceRole;
 use crate::model::resolver::SemanticModel;
 
 /// What a view asks to change, addressed by semantic identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum EditTarget {
     /// The element's declared name, and every reference to it.
     Name(SymbolId),
@@ -34,6 +34,12 @@ pub enum EditTarget {
     },
     /// An `expose` of `element` in `view`, so that the view shows it.
     AddExpose { view: SymbolId, element: SymbolId },
+    /// A `connect from to to;` member between two features in context. Each end is an occurrence
+    /// path from a view root to the connected port or part, as an interconnection view draws it.
+    Connect {
+        from: Box<[SymbolId]>,
+        to: Box<[SymbolId]>,
+    },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
     /// The value `feature` is given where `owner` declares it. A value written on a definition
@@ -72,6 +78,8 @@ pub enum EditRefusal {
     AlreadyExposed,
     /// The chosen type is not a definition a usage of the requested kind can be typed by.
     WrongType,
+    /// A connection end is not a port or part usage, or one end contains the other.
+    NotConnectable,
 }
 
 impl EditRefusal {
@@ -92,6 +100,7 @@ impl EditRefusal {
             Self::Filtered => "filtered",
             Self::AlreadyExposed => "already-exposed",
             Self::WrongType => "wrong-type",
+            Self::NotConnectable => "not-connectable",
         }
     }
 
@@ -139,6 +148,12 @@ impl EditRefusal {
             (Self::AlreadyExposed, _) => "The view already exposes the element.",
             (Self::Absent, EditTarget::AddExpose { .. }) => {
                 "The view has no declaration in the model to add an exposure to."
+            }
+            (Self::NotConnectable, _) => {
+                "Only two distinct ports or parts, neither inside the other, can be connected."
+            }
+            (Self::Absent, EditTarget::Connect { .. }) => {
+                "The two ends share no element to declare the connection in."
             }
             (Self::WrongType, _) => "The chosen type cannot type a usage of that kind.",
             (Self::NotOwnable, _) => "The selected element cannot own a member of that kind.",
@@ -275,6 +290,8 @@ pub enum NewMember {
     Satisfy { requirement: Box<str>, by: Box<str> },
     /// The exposed element, spelled as a reference from the view.
     Expose { element: Box<str> },
+    /// The two ends, spelled as feature chains from the owner.
+    Connect { from: Box<str>, to: Box<str> },
 }
 
 impl<D> SemanticModel<D> {
@@ -452,6 +469,57 @@ impl<D> SemanticModel<D> {
                     created: None,
                 })
             }
+            EditTarget::Connect { from, to } => {
+                let from_path = self.connectable_path(&from)?;
+                let to_path = self.connectable_path(&to)?;
+                let shared = from
+                    .iter()
+                    .zip(to.iter())
+                    .take_while(|(left, right)| left == right)
+                    .count();
+                if shared == from.len() || shared == to.len() {
+                    return Err(EditRefusal::NotConnectable);
+                }
+                // Within a shared context, each end is a feature chain from it; with none, the
+                // connection goes in the nearest namespace owning both roots.
+                let (owner, from, to) = match shared {
+                    0 => {
+                        let owner = self
+                            .nearest_common_owner(from_path[0], to_path[0])
+                            .ok_or(EditRefusal::Absent)?;
+                        let spell = |path: &[DeclarationId]| {
+                            let root = self.reference_spelling(owner, path[0])?;
+                            let rest = self.feature_chain(&path[1..])?;
+                            Some(if rest.is_empty() {
+                                root
+                            } else {
+                                format!("{root}.{rest}").into_boxed_str()
+                            })
+                        };
+                        (
+                            owner,
+                            spell(&from_path).ok_or(EditRefusal::Ambiguous)?,
+                            spell(&to_path).ok_or(EditRefusal::Ambiguous)?,
+                        )
+                    }
+                    shared => (
+                        from_path[shared - 1],
+                        self.feature_chain(&from_path[shared..])
+                            .ok_or(EditRefusal::Ambiguous)?,
+                        self.feature_chain(&to_path[shared..])
+                            .ok_or(EditRefusal::Ambiguous)?,
+                    ),
+                };
+                let owner = self
+                    .editable_declaration(self.symbol_id(owner).ok_or(EditRefusal::Unresolved)?)?;
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Connect { from, to },
+                    created: None,
+                })
+            }
             EditTarget::AddExpose { view, element } => {
                 let view_declaration = self.editable_declaration(view)?;
                 let element_declaration = self
@@ -588,6 +656,46 @@ impl<D> SemanticModel<D> {
                 Err(EditRefusal::Library)
             }
         }
+    }
+
+    /// The declarations along an occurrence path whose last element is a port or part usage, the
+    /// features a connection can join.
+    pub(crate) fn connectable_path(
+        &self,
+        path: &[SymbolId],
+    ) -> Result<Vec<DeclarationId>, EditRefusal> {
+        let declarations = path
+            .iter()
+            .map(|symbol| {
+                self.single_declaration::<()>(*symbol)
+                    .map_err(|_| EditRefusal::Unresolved)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let end = declarations
+            .last()
+            .and_then(|end| self.storage.declaration(*end))
+            .map(|end| crate::model::element_kind::element_kind(end.kind))
+            .ok_or(EditRefusal::Unresolved)?;
+        if matches!(
+            end,
+            crate::ElementKind::PortUsage | crate::ElementKind::PartUsage
+        ) {
+            Ok(declarations)
+        } else {
+            Err(EditRefusal::NotConnectable)
+        }
+    }
+
+    /// The `.`-joined escaped names of a feature chain.
+    fn feature_chain(&self, features: &[DeclarationId]) -> Option<Box<str>> {
+        Some(
+            features
+                .iter()
+                .map(|feature| self.escaped_name(*feature))
+                .collect::<Option<Vec<_>>>()?
+                .join(".")
+                .into_boxed_str(),
+        )
     }
 
     /// The named definitions a usage of `kind` may be typed by, in the workspace and its
