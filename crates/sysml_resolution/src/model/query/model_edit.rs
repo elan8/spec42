@@ -16,6 +16,8 @@ use crate::model::resolver::SemanticModel;
 pub enum EditTarget {
     /// The element's declared name, and every reference to it.
     Name(SymbolId),
+    /// The element's declared short name (`<id>`), and every reference that spells it.
+    ShortName(SymbolId),
     /// The element's single authored `doc` comment.
     Documentation(SymbolId),
     /// The value `feature` is given where `owner` declares it. A value written on a definition
@@ -86,6 +88,9 @@ impl EditRefusal {
                 "The feature has no value written on this element."
             }
             (Self::Absent, EditTarget::Name(_)) => "The element has no declared name.",
+            (Self::Absent, EditTarget::ShortName(_)) => {
+                "The element has no declared name to place a short name before."
+            }
         }
     }
 }
@@ -99,6 +104,14 @@ pub enum EditPlan {
     DocumentationBody { body: SourceLocation },
     /// One authored value expression.
     Expression { expression: SourceLocation },
+    /// The `<id>` of a declaration, written before its name: replaced when `authored`, else
+    /// inserted. References are every occurrence of the element, by name or by short name.
+    ShortName {
+        declaration: SourceLocation,
+        name: SourceLocation,
+        authored: bool,
+        references: Box<[SourceLocation]>,
+    },
 }
 
 impl<D> SemanticModel<D> {
@@ -121,6 +134,40 @@ impl<D> SemanticModel<D> {
                     .ok_or(EditRefusal::Absent)?;
                 self.rename_occurrences(target, value)
                     .map(|occurrences| EditPlan::Rename { occurrences })
+            }
+            EditTarget::ShortName(element) => {
+                let declaration = self.editable_declaration(element)?;
+                let authored = match self
+                    .storage
+                    .declaration_facts(declaration)
+                    .map(|facts| facts.short_name)
+                {
+                    Some(crate::lower::facts::DeclaredName::Resolved(_)) => true,
+                    Some(crate::lower::facts::DeclaredName::Absent) => false,
+                    Some(crate::lower::facts::DeclaredName::Malformed) | None => {
+                        return Err(EditRefusal::Incomplete)
+                    }
+                };
+                // An empty value removes the short name, which needs no new name checked.
+                if let Some(name) = value.filter(|name| !name.is_empty()) {
+                    self.check_new_name(declaration, name)?;
+                }
+                let name = self
+                    .declaration_target(declaration)
+                    .ok_or(EditRefusal::Absent)?
+                    .location;
+                let references = match self.references(element, false).answer {
+                    crate::QueryAnswer::Resolved(references) => references,
+                    _ => return Err(EditRefusal::Incomplete),
+                };
+                Ok(EditPlan::ShortName {
+                    declaration: self
+                        .declaration_extent(declaration)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    name,
+                    authored,
+                    references,
+                })
             }
             EditTarget::Documentation(element) => {
                 let declaration = self.editable_declaration(element)?;
@@ -158,6 +205,21 @@ impl<D> SemanticModel<D> {
         }
     }
 
+    /// The whole authored declaration, header and body.
+    fn declaration_extent(&self, id: DeclarationId) -> Option<SourceLocation> {
+        let declaration = self.storage.declaration(id)?;
+        Some(SourceLocation {
+            document: self.document_handle(declaration.document)?,
+            range: crate::model::span::document_range(
+                &self.storage,
+                declaration.document,
+                &declaration.span,
+            )
+            .ok()?,
+            role: OccurrenceRole::Declaration,
+        })
+    }
+
     /// The one workspace declaration `element` names.
     fn editable_declaration(&self, element: SymbolId) -> Result<DeclarationId, EditRefusal> {
         let declaration = self
@@ -176,6 +238,34 @@ impl<D> SemanticModel<D> {
         }
     }
 
+    /// Whether `id` may be called `name`: a valid identifier no other member of its namespace
+    /// is already called, by name or by short name.
+    fn check_new_name(&self, id: DeclarationId, name: &str) -> Result<(), EditRefusal> {
+        if !crate::diagnose::valid_identifier(name) {
+            return Err(EditRefusal::InvalidName);
+        }
+        let declaration = self
+            .storage
+            .declaration(id)
+            .ok_or(EditRefusal::Incomplete)?;
+        let Some(symbol) = self.storage.symbols.find(name) else {
+            return Ok(());
+        };
+        let mut collisions = self
+            .direct_names
+            .candidates(declaration.owner, symbol)
+            .iter()
+            .filter(|candidate| **candidate != id)
+            .filter_map(|candidate| self.declaration_target(*candidate))
+            .collect::<Vec<_>>();
+        collisions.sort_by(|left, right| self.target_order(left, right));
+        if collisions.is_empty() {
+            Ok(())
+        } else {
+            Err(EditRefusal::Collision(collisions.into_boxed_slice()))
+        }
+    }
+
     /// Every occurrence a rename of `target` to `new_name` changes, declaration first.
     pub(crate) fn rename_occurrences(
         &self,
@@ -183,29 +273,10 @@ impl<D> SemanticModel<D> {
         new_name: Option<&str>,
     ) -> Result<Box<[SourceLocation]>, EditRefusal> {
         if let Some(name) = new_name {
-            if !crate::diagnose::valid_identifier(name) {
-                return Err(EditRefusal::InvalidName);
-            }
             let id = self
                 .declaration_of(target.symbol)
                 .ok_or(EditRefusal::Incomplete)?;
-            let declaration = self
-                .storage
-                .declaration(id)
-                .ok_or(EditRefusal::Incomplete)?;
-            if let Some(symbol) = self.storage.symbols.find(name) {
-                let mut collisions = self
-                    .direct_names
-                    .candidates(declaration.owner, symbol)
-                    .iter()
-                    .filter(|candidate| **candidate != id)
-                    .filter_map(|candidate| self.declaration_target(*candidate))
-                    .collect::<Vec<_>>();
-                collisions.sort_by(|left, right| self.target_order(left, right));
-                if !collisions.is_empty() {
-                    return Err(EditRefusal::Collision(collisions.into_boxed_slice()));
-                }
-            }
+            self.check_new_name(id, name)?;
         }
         match self.references(target.symbol, true).answer {
             crate::QueryAnswer::Resolved(occurrences) => {

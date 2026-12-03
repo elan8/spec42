@@ -133,6 +133,8 @@ accepts for that table.
 
 - **Rename** renames an element, exactly like **Rename Symbol** in the editor: every reference
   changes too, and a name already used in the same namespace is refused.
+- **Edit identifier** changes, adds or removes an element's short name (`<REQ-1>`). References
+  written with the old short name change too. Leave the field empty to remove it.
 - **Edit documentation** replaces the text of an element's documentation block. An element with
   several documentation blocks is edited in the source.
 - **Edit value** replaces the value of the attribute a custom column shows, when that value is

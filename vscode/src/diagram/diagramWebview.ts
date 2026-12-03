@@ -518,7 +518,9 @@ function closeTableEditorFor(view: string): void {
 }
 
 /** The table edit actions, each shown only when the server accepts at least one such edit. */
-const tableEditActions = { name: "edit-name", documentation: "edit-documentation", featureValue: "edit-value" } as const;
+const tableEditActions = {
+  name: "edit-name", shortName: "edit-short-name", documentation: "edit-documentation", featureValue: "edit-value",
+} as const;
 
 function showTableEditActions(kinds: readonly string[]): void {
   for (const [kind, id] of Object.entries(tableEditActions)) must<HTMLButtonElement>(id).hidden = !kinds.includes(kind);
@@ -575,7 +577,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     must<HTMLElement>("table-edit-title").textContent = edit.name;
     tableEditText.value = edit.text;
     tableEditText.rows = edit.kind === "documentation" ? 8 : 1;
-    tableEditText.setAttribute("aria-label", edit.kind === "name" ? "Name" : edit.kind === "documentation" ? "Documentation" : "Value");
+    tableEditText.setAttribute("aria-label", edit.kind === "name" ? "Name" : edit.kind === "shortName" ? "Identifier"
+      : edit.kind === "documentation" ? "Documentation" : "Value");
     tableEditError.textContent = "";
     tableEditSave.disabled = tableEditCancel.disabled = false;
     if (!tableEditor.open) tableEditor.showModal();

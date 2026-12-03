@@ -32,6 +32,8 @@ use crate::session::ServerState;
 pub(super) enum ViewEditTarget {
     /// The name of the element on a table row.
     Name { row: usize },
+    /// The short name (identifier) of the element on a table row.
+    ShortName { row: usize },
     /// The documentation of the element on a table row.
     Documentation { row: usize },
     /// The value of the feature a table cell shows.
@@ -174,6 +176,7 @@ impl Backend {
             .flat_map(|(row, entry)| {
                 [
                     ViewEditTarget::Name { row },
+                    ViewEditTarget::ShortName { row },
                     ViewEditTarget::Documentation { row },
                 ]
                 .into_iter()
@@ -235,6 +238,7 @@ fn edit_target(rows: &[DiagramTableRow], target: ViewEditTarget) -> Result<EditT
     };
     Ok(match target {
         ViewEditTarget::Name { row: index } => EditTarget::Name(row(index)?.element),
+        ViewEditTarget::ShortName { row: index } => EditTarget::ShortName(row(index)?.element),
         ViewEditTarget::Documentation { row: index } => {
             EditTarget::Documentation(row(index)?.element)
         }

@@ -84,6 +84,64 @@ pub fn model_edit(
                 .unwrap_or_default();
             (declaration, current, replacements)
         }
+        EditPlan::ShortName {
+            declaration,
+            name,
+            authored,
+            references,
+        } => {
+            let parsed = sources.parsed(declaration.document)?;
+            let found = parsed.short_name_before(declaration.range.start, name.range.start);
+            if found.is_some() != authored {
+                return Err(ModelEditError::new(
+                    "unavailable",
+                    "The short name could not be located in the source.",
+                ));
+            }
+            let at = |range| SourceLocation {
+                range,
+                ..declaration
+            };
+            let current = match found {
+                Some((_, inner)) => sources.slice(at(inner))?.to_owned(),
+                None => String::new(),
+            };
+            let replacements = match value.map(str::trim) {
+                None => Vec::new(),
+                Some(value) if value == current => Vec::new(),
+                Some(value) => {
+                    // References spelled with the old short name follow it.
+                    let mut replacements = Vec::new();
+                    if !current.is_empty() {
+                        for reference in references.iter() {
+                            if sources.slice(*reference)? == current {
+                                if value.is_empty() {
+                                    return Err(ModelEditError::new(
+                                        "referenced",
+                                        "References use this short name. Change them before removing it.",
+                                    ));
+                                }
+                                replacements.push((*reference, value.to_owned()));
+                            }
+                        }
+                    }
+                    replacements.push(match found {
+                        // `<old> name` loses the whole `<old> ` prefix.
+                        Some((delimited, _)) if value.is_empty() => (
+                            at(TextRange::new(delimited.start, name.range.start)),
+                            String::new(),
+                        ),
+                        Some((_, inner)) => (at(inner), value.to_owned()),
+                        None => (
+                            at(TextRange::new(name.range.start, name.range.start)),
+                            format!("<{value}> "),
+                        ),
+                    });
+                    replacements
+                }
+            };
+            (declaration, current, replacements)
+        }
         EditPlan::DocumentationBody { body } => {
             let authored = sources.slice(body)?;
             let current = documentation_text(authored);

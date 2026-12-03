@@ -396,6 +396,108 @@ fn table_name_edit_renames_the_element_and_its_references() {
     assert_eq!(lines, [1, 3, 5]);
 }
 
+#[test]
+fn table_identifier_edit_changes_inserts_and_removes_short_names() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Requirements {\n",
+        "    requirement def <R1> Speed;\n",
+        "    requirement def Range;\n",
+        "    requirement def <R3> Mass;\n",
+        "    requirement top : R1;\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose Speed; expose Range; expose Mass; render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 3);
+    let (handle, digest, table) = read_table(&mut session, &uri);
+    let rows = table["rows"].as_array().expect("table rows");
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
+    let edit = |row: usize, value: Option<&str>| {
+        let mut params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "shortName", "row": row },
+        });
+        if let Some(value) = value {
+            params["value"] = json!(value);
+        }
+        params
+    };
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    assert!(affordances["result"]["targets"]
+        .as_array()
+        .unwrap()
+        .contains(&json!({ "kind": "shortName", "row": row("Range") })));
+    let prepared = session.request(method, edit(row("Speed"), None));
+    assert_eq!(prepared["result"]["text"], "R1", "{prepared}");
+    assert_eq!(
+        session.request(method, edit(row("Range"), None))["result"]["text"],
+        ""
+    );
+
+    let changes = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|edit| {
+                (
+                    edit["range"]["start"]["line"].as_u64().unwrap(),
+                    edit["range"]["start"]["character"].as_u64().unwrap(),
+                    edit["range"]["end"]["character"].as_u64().unwrap(),
+                    edit["newText"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // The declaration's short name and the typing reference that spells it.
+    assert_eq!(
+        changes(
+            &mut session,
+            edit(row("Speed"), Some("REQ-1".replace('-', "_").as_str()))
+        ),
+        [
+            (1, 21, 23, "REQ_1".to_owned()),
+            (4, 22, 24, "REQ_1".to_owned())
+        ]
+    );
+    assert_eq!(
+        changes(&mut session, edit(row("Range"), Some("R2"))),
+        [(2, 20, 20, "<R2> ".to_owned())]
+    );
+    assert_eq!(
+        changes(&mut session, edit(row("Mass"), Some(""))),
+        [(3, 20, 25, String::new())]
+    );
+    for (row, value, code) in [
+        (row("Speed"), "", "referenced"),
+        (row("Range"), "R3", "collision"),
+        (row("Range"), "not valid", "invalid-name"),
+    ] {
+        let (response, edit) = session.request_with_workspace_edit(method, edit(row, Some(value)));
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

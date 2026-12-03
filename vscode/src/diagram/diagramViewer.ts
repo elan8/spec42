@@ -39,6 +39,7 @@ type RenderedArtifact = {
 /** A table entry the server can edit: `spec42/modelEdit`'s `target`. */
 type ModelEditTarget =
   | { kind: "name"; row: number }
+  | { kind: "shortName"; row: number }
   | { kind: "documentation"; row: number }
   | { kind: "featureValue"; row: number; column: number };
 type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
@@ -370,7 +371,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (kind === "copyJson") { void this.copyJson(); return; }
     if (kind === "editTable") {
       const target = (message as { kind?: unknown }).kind;
-      if (target === "name" || target === "documentation" || target === "featureValue") void this.openTableEditor(target);
+      if (target === "name" || target === "shortName" || target === "documentation" || target === "featureValue") void this.openTableEditor(target);
       return;
     }
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
@@ -765,6 +766,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (choices.length === 0) return;
     const choice = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, {
       placeHolder: kind === "name" ? "Choose an element to rename"
+        : kind === "shortName" ? "Choose an element whose identifier to edit"
         : kind === "documentation" ? "Choose an element whose documentation to edit"
         : "Choose a value to edit",
     });
@@ -899,6 +901,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 <header>
   <select id="view-select" title="Select a view by namespace" aria-label="View"></select>
   <button id="edit-name" type="button" hidden>Rename</button>
+  <button id="edit-short-name" type="button" hidden>Edit identifier</button>
   <button id="edit-documentation" type="button" hidden>Edit documentation</button>
   <button id="edit-value" type="button" hidden>Edit value</button>
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>

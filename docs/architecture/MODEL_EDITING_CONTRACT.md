@@ -32,10 +32,11 @@ range, display text or a row index.
 | Target | Plan | Notes |
 |---|---|---|
 | `Name(element)` | `Rename { occurrences }` | the editor's rename: same name check, same collisions, every reference |
+| `ShortName(element)` | `ShortName { declaration, name, authored, references }` | changes, inserts or removes `<id>`; references that spell the old short name follow it |
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
-Short names, added and deleted usages, and relationship edits (`satisfy`, `connect`,
+Added and deleted usages, and relationship edits (`satisfy`, `connect`,
 specialization) are added as further targets and plans, in the same layers.
 
 `plan(target, None)` answers whether the target can be edited at all. `plan(target, Some(value))`
@@ -53,9 +54,10 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `not-authored` | the value is inherited or implied, not written on this element |
 | `ambiguous` | more than one authored site could carry the change, such as two `doc` blocks |
 | `absent` | the element has no authored site of this kind, such as no `doc` |
-| `invalid-name`, `collision` | as for rename |
+| `invalid-name`, `collision` | as for rename; a short name is checked like a name |
 
-The materializer adds `invalid-value` (a value that is not one expression, or documentation that
+The materializer adds `referenced` (removing a short name that references still spell),
+`invalid-value` (a value that is not one expression, or documentation that
 would close its comment) and `invalid-text` (the edited document would not parse). The host adds
 `read-only` and `editor-refused`. A stale view or editor text is `ContentModified`, never a refusal.
 

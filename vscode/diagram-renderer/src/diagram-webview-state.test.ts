@@ -32,7 +32,7 @@ it("retains the last mounted non-default presentation through supersession/recov
   document.body.innerHTML = ["diagram","status","view-kind","limitations"]
     .map(id => `<div id="${id}"></div>`).join("") + '<select id="view-select"></select>' +
     // The table editor the webview shell carries for element tables.
-    '<button id="edit-name" hidden></button><button id="edit-documentation" hidden></button><button id="edit-value" hidden></button><dialog id="table-edit-editor"><form id="table-edit-form"><strong id="table-edit-title"></strong><textarea id="table-edit-text"></textarea><div id="table-edit-error"></div><button id="table-edit-cancel" type="button"></button><button id="table-edit-save" type="submit"></button></form></dialog>';
+    '<button id="edit-name" hidden></button><button id="edit-short-name" hidden></button><button id="edit-documentation" hidden></button><button id="edit-value" hidden></button><dialog id="table-edit-editor"><form id="table-edit-form"><strong id="table-edit-title"></strong><textarea id="table-edit-text"></textarea><div id="table-edit-error"></div><button id="table-edit-cancel" type="button"></button><button id="table-edit-save" type="submit"></button></form></dialog>';
   Object.defineProperty(document, "visibilityState", {value:"visible",configurable:true});
   const postMessage = vi.fn();
   vi.stubGlobal("acquireVsCodeApi", () => ({postMessage}));

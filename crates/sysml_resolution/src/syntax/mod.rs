@@ -309,6 +309,39 @@ impl ParsedSource {
         cursor::unit_literal_at(self.source(), line, character)
     }
 
+    /// The `<shortName>` written in a declaration header between `start` and the declared name at
+    /// `name`: the whole `<...>` token and the name inside it. `None` when no short name is
+    /// written there.
+    ///
+    /// The grammar keeps the short name's token span, but not on every declaration production
+    /// this crate lowers, so this is the authority's lexical answer over the header it does know.
+    pub fn short_name_before(
+        &self,
+        start: crate::TextPosition,
+        name: crate::TextPosition,
+    ) -> Option<(crate::TextRange, crate::TextRange)> {
+        let positions = self.positions();
+        let (start, end) = (positions.offset(start)?, positions.offset(name)?);
+        let header = self.source().get(start..end)?;
+        let close = header.trim_end().strip_suffix('>')?.len();
+        let open = header[..close].rfind('<')?;
+        let (open, close) = (start + open, start + close);
+        if !cursor::is_code_at(self.source(), open) {
+            return None;
+        }
+        let inner = &self.source()[open + 1..close];
+        let name_start = open + 1 + (inner.len() - inner.trim_start().len());
+        let name_end = open + 1 + inner.trim_end().len();
+        let range = |from, to| {
+            Some(crate::TextRange::new(
+                positions.position(from)?,
+                positions.position(to)?,
+            ))
+        };
+        (name_start < name_end).then_some(())?;
+        Some((range(open, close + 1)?, range(name_start, name_end)?))
+    }
+
     /// Every whole-word occurrence of `name` in code, comments and string literals excluded.
     pub fn occurrences_of(&self, name: &str) -> Vec<SyntaxRange> {
         cursor::occurrences_of(self.source(), name)
