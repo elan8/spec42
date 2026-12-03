@@ -737,6 +737,128 @@ fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
     );
 }
 
+#[test]
+fn general_view_nodes_rename_add_usages_and_delete() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine : Engine;\n",
+        "    }\n",
+        "    part def Engine;\n",
+        "    part def Spare;\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle; expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .expect("structure view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("product"),
+    )
+    .unwrap();
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .clone()
+    };
+    let (car, engine, spare, vehicle) = (key("Car"), key("Engine"), key("Spare"), key("Vehicle"));
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    let usage = |node: &serde_json::Value, usage: &str| json!({ "kind": "addUsage", "node": node, "usage": usage });
+    assert!(offered.contains(&usage(&car, "port")), "{affordances}");
+    assert!(offered.contains(&usage(&vehicle, "part")));
+    assert!(!offered.contains(&usage(&vehicle, "port")));
+    assert!(offered.contains(&json!({ "kind": "deleteNode", "node": spare })));
+    assert!(!offered.contains(&json!({ "kind": "deleteNode", "node": engine })));
+
+    let method = "spec42/modelEdit";
+    let edit = |target: serde_json::Value, value: &str| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": target, "value": value,
+        })
+    };
+    let applied = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"].clone()
+    };
+    // Rename is the editor's rename: the typing reference follows.
+    let renamed = applied(
+        &mut session,
+        edit(json!({ "kind": "renameNode", "node": engine }), "Motor"),
+    );
+    assert_eq!(renamed.as_array().unwrap().len(), 2, "{renamed}");
+    assert_eq!(
+        applied(&mut session, edit(usage(&car, "part"), "wheel")),
+        json!([{
+            "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 0 } },
+            "newText": "        part wheel;\n"
+        }])
+    );
+    // A `;` declaration gains a body for its first member.
+    assert_eq!(
+        applied(&mut session, edit(usage(&engine, "port"), "shaft")),
+        json!([{
+            "range": { "start": { "line": 4, "character": 19 }, "end": { "line": 4, "character": 20 } },
+            "newText": " {\n        port shaft;\n    }"
+        }])
+    );
+    assert_eq!(
+        applied(
+            &mut session,
+            edit(json!({ "kind": "deleteNode", "node": spare }), "")
+        ),
+        json!([{
+            "range": { "start": { "line": 5, "character": 0 }, "end": { "line": 6, "character": 0 } },
+            "newText": ""
+        }])
+    );
+    for (target, value, code) in [
+        (usage(&vehicle, "port"), "p", "not-ownable"),
+        (usage(&car, "part"), "engine", "collision"),
+        (
+            json!({ "kind": "deleteNode", "node": engine }),
+            "",
+            "referenced",
+        ),
+    ] {
+        let (response, edit) = session.request_with_workspace_edit(method, edit(target, value));
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

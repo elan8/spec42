@@ -1,7 +1,7 @@
 //! Where new source text goes, read from the syntax tree: shared by quick fixes and model edits
 //! so that both place and indent a new member the same way.
 
-use sysml_query::resolved_slice::TextPosition;
+use sysml_query::resolved_slice::{TextPosition, TextRange};
 use sysml_query::syntax::SyntaxRange;
 
 pub(crate) fn line(text: &str, line: u32) -> &str {
@@ -43,4 +43,25 @@ pub(crate) fn last_member_insertion(
             format!("{statement} "),
         ))
     }
+}
+
+/// How to give the `;`-form declaration at `declaration` a body holding `statement`: the range of
+/// its closing `;` and the braced body that replaces it.
+pub(crate) fn semicolon_body_insertion(
+    text: &str,
+    declaration: TextRange,
+    statement: &str,
+) -> Option<(TextRange, String)> {
+    let close = TextPosition::new(
+        declaration.end.line,
+        declaration.end.character.checked_sub(1)?,
+    );
+    let last = line(text, declaration.end.line);
+    let offset = crate::text::position_to_byte_offset(last, 0, close.character)?;
+    (last.get(offset..offset + 1)? == ";").then_some(())?;
+    let indent = indent(text, declaration.start.line);
+    Some((
+        TextRange::new(close, declaration.end),
+        format!(" {{\n{indent}    {statement}\n{indent}}}"),
+    ))
 }

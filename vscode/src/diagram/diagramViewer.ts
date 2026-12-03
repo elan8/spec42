@@ -44,7 +44,13 @@ type ModelEditTarget =
   | { kind: "featureValue"; row: number; column: number }
   | { kind: "addRow" }
   | { kind: "delete"; row: number }
-  | { kind: "matrixCell"; row: number; column: number };
+  | { kind: "matrixCell"; row: number; column: number }
+  | { kind: "renameNode"; node: string }
+  | { kind: "deleteNode"; node: string }
+  | { kind: "addUsage"; node: string; usage: NodeUsage };
+type NodeUsage = "part" | "port" | "attribute";
+/** A node context-menu action: what the menu entry asks the server to do. */
+export type NodeEditAction = "rename" | "delete" | NodeUsage;
 const MODEL_EDIT_KINDS: readonly ModelEditTarget["kind"][] = ["name", "shortName", "documentation", "featureValue", "addRow", "delete"];
 type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
 
@@ -738,7 +744,6 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 
   /** Ask the server which table entries it accepts editing, and show the matching actions. */
   private async loadEditAffordances(artifact: RenderedArtifact, viewHandle: string): Promise<void> {
-    if (!artifact.product.elementTable) return;
     try {
       const result = await this.handles.client.sendRequest<{ targets: ModelEditTarget[] }>("spec42/modelEditAffordances", {
         projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle,
@@ -746,7 +751,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle) return;
       artifact.editTargets = result.targets;
       const kinds = [...new Set(result.targets.map((target) => target.kind))];
-      void this.view?.webview.postMessage({ type: "tableEditAffordances", handle: viewHandle, kinds });
+      void this.view?.webview.postMessage({ type: "tableEditAffordances", handle: viewHandle, kinds, targets: result.targets });
     } catch {
       // A view the server cannot plan edits for stays read-only.
     }
@@ -757,7 +762,9 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const viewHandle = this.selectedHandle;
     const table = artifact?.product.elementTable;
     if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
-    const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).map((target) => {
+    const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).flatMap((target) => {
+      if (target.kind === "renameNode" || target.kind === "deleteNode" || target.kind === "addUsage" ||
+          target.kind === "matrixCell") return [];
       if (target.kind === "addRow") return { label: "New requirement", description: undefined, target };
       const row = table.rows[target.row];
       const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
@@ -805,6 +812,43 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
       this.tableEdit = { ...edit, document, version: document.version };
       void this.view?.webview.postMessage({ type: "tableEditor", id, name: choice.label, text: result.text, kind });
+    } catch (error) {
+      void vscode.window.showWarningMessage(this.tableEditError(error));
+    }
+  }
+
+  /** Rename, delete or add a usage to the element a diagram node shows, from its context menu. */
+  async nodeEdit(action: NodeEditAction, context: unknown): Promise<void> {
+    const node = (context as { node?: unknown } | undefined)?.node;
+    const artifact = this.lastArtifact;
+    const viewHandle = this.selectedHandle;
+    if (typeof node !== "string" || !artifact || !viewHandle || this.presentationState !== "ready") return;
+    const target: ModelEditTarget = action === "rename" ? { kind: "renameNode", node }
+      : action === "delete" ? { kind: "deleteNode", node }
+      : { kind: "addUsage", node, usage: action };
+    if (!(artifact.editTargets ?? []).some((offered) => JSON.stringify(offered) === JSON.stringify(target))) return;
+    const name = artifact.product.projection.nodes.find((candidate) => candidate.presentationKey === node)?.name ?? "the element";
+    const edit = { id: ++this.tableEditId, artifact, viewHandle, target };
+    try {
+      let value = "";
+      if (action === "delete") {
+        const confirmed = await vscode.window.showWarningMessage(`Delete ${name} from the model?`,
+          { modal: true, detail: "The declaration is removed from the SysML text. Undo in the editor restores it." }, "Delete");
+        if (confirmed !== "Delete") return;
+      } else {
+        const prepared = await this.requestTableEdit(edit);
+        if (prepared.state !== "ready") throw new Error("The edit could not be prepared.");
+        const entered = await vscode.window.showInputBox(action === "rename"
+          ? { title: `Rename ${name}`, value: prepared.text, prompt: "New name" }
+          : { title: `Add ${action} to ${name}`, prompt: `Name of the new ${action}` });
+        if (entered === undefined) return;
+        value = entered;
+      }
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle) {
+        throw new Error("The view changed. Try again from the refreshed view.");
+      }
+      const result = await this.requestTableEdit(edit, value);
+      if (result.state !== "applied") throw new Error("The edit was not applied.");
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
@@ -979,6 +1023,15 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The context-menu command of each node edit; contributed in package.json. */
+const NODE_EDIT_COMMANDS: Record<NodeEditAction, string> = {
+  rename: "spec42.diagram.renameElement",
+  delete: "spec42.diagram.deleteElement",
+  part: "spec42.diagram.addPart",
+  port: "spec42.diagram.addPort",
+  attribute: "spec42.diagram.addAttribute",
+};
+
 export function registerDiagramViewer(context: vscode.ExtensionContext, handles: LspClientHandles): void {
   const provider = new DiagramViewProvider(context, handles);
   context.subscriptions.push(
@@ -992,5 +1045,7 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
     vscode.commands.registerCommand("spec42.diagram.export", () => provider.exportView()),
     vscode.commands.registerCommand("spec42.diagram.addViewToModel", () => provider.addViewToModel()),
+    ...(["rename", "delete", "part", "port", "attribute"] as const).map((action) =>
+      vscode.commands.registerCommand(NODE_EDIT_COMMANDS[action], (context: unknown) => provider.nodeEdit(action, context))),
   );
 }

@@ -211,7 +211,37 @@ async function mountPrepared(
     return;
   }
   mounted = { controller: next, product, identity: productIdentity };
+  annotateNodeEdits();
   capturePresentation();
+}
+
+/** The model edits the server accepts on each diagram node, by presentation key. */
+let nodeEdits = new Map<string, Set<string>>();
+
+/**
+ * Give each drawn node the context its VS Code context menu reads: the node's presentation key
+ * and which edits the server accepts on it.
+ */
+function annotateNodeEdits(): void {
+  const nodes = mounted?.product.projection.nodes ?? [];
+  for (const element of canvas.querySelectorAll<SVGElement>("[data-node-id^='n:']")) {
+    const node = nodes[Number(element.getAttribute("data-node-id")?.slice(2))];
+    const edits = node ? nodeEdits.get(node.presentationKey) : undefined;
+    if (!node || !edits?.size) {
+      element.removeAttribute("data-vscode-context");
+      continue;
+    }
+    element.setAttribute("data-vscode-context", JSON.stringify({
+      webviewSection: "diagramNode",
+      preventDefaultContextMenuItems: true,
+      node: node.presentationKey,
+      spec42Rename: edits.has("renameNode"),
+      spec42Delete: edits.has("deleteNode"),
+      spec42AddPart: edits.has("addUsage:part"),
+      spec42AddPort: edits.has("addUsage:port"),
+      spec42AddAttribute: edits.has("addUsage:attribute"),
+    }));
+  }
 }
 
 function populateSelect(views: RenderMessage["views"], selectedHandle: string): void {
@@ -336,6 +366,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   closeTableEditorFor(message.selectedHandle);
   showTableEditActions([]);
   matrixCellsEditable = false;
+  nodeEdits = new Map();
 
   if (message.placeholder) {
     showLimitations();
@@ -584,8 +615,16 @@ window.addEventListener("message", (event: MessageEvent) => {
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
   } else if (message.type === "tableEditAffordances") {
-    const affordances = message as { handle: string; kinds: string[] };
+    const affordances = message as { handle: string; kinds: string[]; targets: { kind: string; node?: string; usage?: string }[] };
     if (affordances.handle === viewSelect.value) {
+      nodeEdits = new Map();
+      for (const target of affordances.targets) {
+        if (target.node === undefined) continue;
+        const edits = nodeEdits.get(target.node) ?? new Set<string>();
+        edits.add(target.usage ? `${target.kind}:${target.usage}` : target.kind);
+        nodeEdits.set(target.node, edits);
+      }
+      annotateNodeEdits();
       showTableEditActions(affordances.kinds);
       matrixCellsEditable = affordances.kinds.includes("matrixCell");
     }

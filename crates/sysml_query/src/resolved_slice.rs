@@ -66,9 +66,9 @@ pub use sysml_resolution::{
     TypeDerivedFactCollection, TypeDerivedFactKind, TypeDerivedFactOutcome,
     TypeDerivedFactPrerequisite, TypeDerivedFactValue, TypeDerivedRelationshipCollection,
     TypeFeaturingCheckKind, TypeFeaturingCheckOutcome, TypeFeaturingCheckPrerequisite,
-    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, ValueKind,
-    VerificationOutcome, VerificationRequirement, ViewExposedElements, ViewExposureObstacle,
-    Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
+    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, UsageKind,
+    ValueKind, VerificationOutcome, VerificationRequirement, ViewExposedElements,
+    ViewExposureObstacle, Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
 };
 
 pub use sysml_resolution::source::RootDigest;

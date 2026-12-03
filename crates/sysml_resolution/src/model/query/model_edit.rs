@@ -25,6 +25,8 @@ pub enum EditTarget {
     AddRequirement { view: SymbolId },
     /// The element's whole declaration.
     Delete(SymbolId),
+    /// A new usage of `kind`, named by the value, as the last member of `owner`.
+    AddUsage { owner: SymbolId, kind: UsageKind },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
     /// The value `feature` is given where `owner` declares it. A value written on a definition
@@ -53,6 +55,8 @@ pub enum EditRefusal {
     Absent,
     /// Elements outside the target still refer to it, at these locations.
     Referenced(Box<[SourceLocation]>),
+    /// The owner cannot own a member of the requested kind.
+    NotOwnable,
 }
 
 impl EditRefusal {
@@ -68,6 +72,7 @@ impl EditRefusal {
             Self::Collision(_) => "collision",
             Self::Absent => "absent",
             Self::Referenced(_) => "referenced",
+            Self::NotOwnable => "not-ownable",
         }
     }
 
@@ -104,10 +109,14 @@ impl EditRefusal {
             (Self::Absent, EditTarget::AddRequirement { .. }) => {
                 "The view exposes no package's members (`expose Package::*`), so a new element would not appear in it."
             }
+            (Self::Absent, EditTarget::AddUsage { .. }) => {
+                "The selected element has no declaration to add a member to."
+            }
             (Self::Absent, EditTarget::Delete(_)) => "The element has no declaration to delete.",
             (Self::Absent, EditTarget::AddSatisfy { .. }) => {
                 "The requirement and the element share no namespace to declare the relationship in."
             }
+            (Self::NotOwnable, _) => "The selected element cannot own a member of that kind.",
             (Self::Referenced(_), EditTarget::ShortName(_)) => {
                 "References use this short name. Change them before removing it."
             }
@@ -147,11 +156,67 @@ pub enum EditPlan {
     },
 }
 
+/// The kinds of usage a view can add.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum UsageKind {
+    Requirement,
+    Part,
+    Port,
+    Attribute,
+}
+
+impl UsageKind {
+    /// Whether an element of `owner` kind can own a usage of this kind.
+    pub fn ownable_by(self, owner: crate::ElementKind) -> bool {
+        use crate::ElementKind as K;
+        let structure = matches!(
+            owner,
+            K::PartDefinition
+                | K::PartUsage
+                | K::ItemDefinition
+                | K::ItemUsage
+                | K::OccurrenceDefinition
+                | K::OccurrenceUsage
+        );
+        let namespace = matches!(owner, K::Package | K::LibraryPackage);
+        match self {
+            Self::Requirement | Self::Part => namespace || structure,
+            Self::Port => {
+                structure
+                    || matches!(
+                        owner,
+                        K::PortDefinition
+                            | K::PortUsage
+                            | K::InterfaceDefinition
+                            | K::InterfaceUsage
+                    )
+            }
+            Self::Attribute => {
+                namespace
+                    || structure
+                    || matches!(
+                        owner,
+                        K::AttributeDefinition
+                            | K::AttributeUsage
+                            | K::PortDefinition
+                            | K::PortUsage
+                            | K::InterfaceDefinition
+                            | K::InterfaceUsage
+                            | K::ConnectionDefinition
+                            | K::ConnectionUsage
+                            | K::RequirementDefinition
+                            | K::RequirementUsage
+                    )
+            }
+        }
+    }
+}
+
 /// What kind of member an insertion declares; its spelling belongs to the materializer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NewMember {
-    /// Named by the edit's value.
-    RequirementUsage,
+    /// A usage of this kind, named by the edit's value.
+    Usage(UsageKind),
     /// The two ends, spelled as references from the owner.
     Satisfy { requirement: Box<str>, by: Box<str> },
 }
@@ -228,7 +293,27 @@ impl<D> SemanticModel<D> {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
-                    member: NewMember::RequirementUsage,
+                    member: NewMember::Usage(UsageKind::Requirement),
+                })
+            }
+            EditTarget::AddUsage { owner, kind } => {
+                let owner = self.editable_declaration(owner)?;
+                let owner_kind = self
+                    .storage
+                    .declaration(owner)
+                    .map(|declaration| crate::model::element_kind::element_kind(declaration.kind))
+                    .ok_or(EditRefusal::Unresolved)?;
+                if !kind.ownable_by(owner_kind) {
+                    return Err(EditRefusal::NotOwnable);
+                }
+                if let Some(name) = value {
+                    self.check_name_in(Some(owner), name, None)?;
+                }
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Usage(kind),
                 })
             }
             EditTarget::AddSatisfy { requirement, by } => {

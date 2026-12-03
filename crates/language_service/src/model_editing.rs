@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use sysml_query::resolved_slice::{
     EditPlan, EditTarget, NewMember, PublishedModel, SourceLocation, TextPosition, TextRange,
+    UsageKind,
 };
 use url::Url;
 
@@ -87,33 +88,37 @@ pub fn model_edit(
         EditPlan::InsertMember { owner, member } => {
             let parsed = sources.parsed(owner.document)?;
             let text = sources.text(owner.document)?;
-            let body = parsed
+            let declaration = parsed
                 .declaration_starting_at(owner.range.start)
-                .and_then(|node| node.body_range)
                 .ok_or_else(|| {
-                    ModelEditError::new(
-                        "absent",
-                        "The namespace has no braced body to add a member to.",
-                    )
+                    ModelEditError::new("absent", "The owner's declaration is unavailable.")
                 })?;
             let replacements = value
                 .map(|name| {
                     let statement = match &member {
-                        NewMember::RequirementUsage => format!("requirement {name};"),
+                        NewMember::Usage(kind) => format!("{} {name};", usage_keyword(*kind)),
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
                         }
                     };
-                    let (at, statement) =
-                        crate::source_edit::last_member_insertion(text, &body, &statement)
-                            .ok_or_else(ModelEditError::stale)?;
-                    Ok::<_, ModelEditError>((
-                        SourceLocation {
-                            range: TextRange::new(at, at),
-                            ..owner
-                        },
-                        statement,
-                    ))
+                    let (range, text) = match declaration.body_range {
+                        Some(body) => {
+                            crate::source_edit::last_member_insertion(text, &body, &statement)
+                                .map(|(at, text)| (TextRange::new(at, at), text))
+                        }
+                        None => crate::source_edit::semicolon_body_insertion(
+                            text,
+                            owner.range,
+                            &statement,
+                        ),
+                    }
+                    .ok_or_else(|| {
+                        ModelEditError::new(
+                            "unavailable",
+                            "The owner's body could not be located in the source.",
+                        )
+                    })?;
+                    Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
                 })
                 .transpose()?
                 .into_iter()
@@ -346,6 +351,16 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             );
         }
         Ok(edits)
+    }
+}
+
+/// The keyword that declares a usage of `kind`.
+fn usage_keyword(kind: UsageKind) -> &'static str {
+    match kind {
+        UsageKind::Requirement => "requirement",
+        UsageKind::Part => "part",
+        UsageKind::Port => "port",
+        UsageKind::Attribute => "attribute",
     }
 }
 
