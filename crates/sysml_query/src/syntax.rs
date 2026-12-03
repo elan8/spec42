@@ -63,6 +63,22 @@ impl SyntaxService {
         self.inner.retain(keep)
     }
 
+    /// Whether `text` is exactly one value expression in `language`, and nothing else.
+    pub fn is_single_expression(
+        &self,
+        text: &str,
+        language: crate::source::SourceLanguage,
+    ) -> bool {
+        let probe = format!(
+            "{}{text};",
+            sysml_resolution::syntax::EXPRESSION_PROBE_PREFIX
+        );
+        sysml_resolution::syntax::is_single_expression(
+            &self.inner.parse_text_with_language(&probe, language),
+            text.len(),
+        )
+    }
+
     /// Whether reformatting `source` into `candidate` provably preserves what the parser sees.
     pub fn reformatting_preserves_meaning(&self, source: &ParsedSource, candidate: &str) -> bool {
         sysml_resolution::syntax::reformatting_preserves_meaning_of(

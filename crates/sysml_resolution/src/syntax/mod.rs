@@ -150,6 +150,36 @@ mod tests {
     }
 
     #[test]
+    fn a_single_expression_is_exactly_one_value_and_nothing_else() {
+        let check = |text: &str| {
+            is_single_expression(
+                &parse(&format!("{EXPRESSION_PROBE_PREFIX}{text};")),
+                text.len(),
+            )
+        };
+        for text in [
+            "42",
+            "true",
+            "2 * span + 1",
+            "1500 [kg]",
+            "\"a; b\"",
+            "(1) + (2)",
+        ] {
+            assert!(check(text), "{text} is one expression");
+        }
+        for text in [
+            "",
+            "23; attribute a",
+            "1; satisfy r by p",
+            "1 { }",
+            "1) ; attribute a = (2",
+            "1 +",
+        ] {
+            assert!(!check(text), "{text} is not one expression");
+        }
+    }
+
+    #[test]
     fn file_imports_publish_the_literal_and_its_exact_range() {
         let parsed = parse("private import 'file:///tmp/model.sysml';\n");
         let imports = parsed.imports();
@@ -667,6 +697,36 @@ fn has_unwrapped_root_members_in(document: &ParsedDocument) -> bool {
         }
     }
     saw_loose && !saw_wrapper
+}
+
+/// The declaration an expression is parsed inside to check it; see [`is_single_expression`].
+pub const EXPRESSION_PROBE_PREFIX: &str = "attribute probe = ";
+
+/// Whether `probe`, the parse of [`EXPRESSION_PROBE_PREFIX`] followed by `expression_len` bytes of
+/// text and a `;`, holds that text as exactly one value expression: one attribute with no body,
+/// whose value covers the whole text. Text that closes the declaration early, adds a member or a
+/// body, or leaves anything outside the expression is not one expression.
+pub fn is_single_expression(probe: &ParsedSource, expression_len: usize) -> bool {
+    use sysml_v2_parser::ast::{Body, PackageBodyElement};
+    if !probe.is_clean() {
+        return false;
+    }
+    let [element] = probe.inner().root.elements.as_slice() else {
+        return false;
+    };
+    let RootElement::Member(member) = &element.value else {
+        return false;
+    };
+    let PackageBodyElement::AttributeUsage(attribute) = &member.value else {
+        return false;
+    };
+    let Some(value) = &attribute.value.value else {
+        return false;
+    };
+    let span = value.value.expression.span;
+    matches!(attribute.value.body, Body::Semicolon { .. })
+        && span.offset == EXPRESSION_PROBE_PREFIX.len()
+        && span.len == expression_len
 }
 
 /// Whether reformatting `source` into `candidate` provably preserves what the parser sees.

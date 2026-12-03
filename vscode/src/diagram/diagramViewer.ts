@@ -33,8 +33,15 @@ type RenderedArtifact = {
   productJson: string;
   durationUs: number;
   projectUri: string;
+  /** What the server accepts editing in this view's table; empty until it answers. */
+  editTargets?: ModelEditTarget[];
 };
-type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; row: number; column?: number };
+/** A table entry the server can edit: `spec42/modelEdit`'s `target`. */
+type ModelEditTarget =
+  | { kind: "name"; row: number }
+  | { kind: "documentation"; row: number }
+  | { kind: "featureValue"; row: number; column: number };
+type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
 
 /** A payload the webview can draw without any further round trip. */
 type RenderMessage = {
@@ -361,8 +368,9 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       return;
     }
     if (kind === "copyJson") { void this.copyJson(); return; }
-    if (kind === "editDocumentation" || kind === "editAttribute") {
-      void this.openTableEditor(kind === "editAttribute");
+    if (kind === "editTable") {
+      const target = (message as { kind?: unknown }).kind;
+      if (target === "name" || target === "documentation" || target === "featureValue") void this.openTableEditor(target);
       return;
     }
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
@@ -618,6 +626,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.presentationState = "ready";
           this.logPerformance("generated", { modelDigest: result.modelDigest, viewHandle: result.selectedHandle, generationMs: performance.now() - started, serverGenerationMs: result.durationUs / 1000, semanticStateVersion: result.semanticStateVersion });
           this.postRender();
+          void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
           return;
         }
         default: throw new Error("The server returned an unknown diagram presentation state.");
@@ -721,30 +730,43 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     }
   }
 
-  private async openTableEditor(attribute: boolean): Promise<void> {
+  /** Ask the server which table entries it accepts editing, and show the matching actions. */
+  private async loadEditAffordances(artifact: RenderedArtifact, viewHandle: string): Promise<void> {
+    if (!artifact.product.elementTable) return;
+    try {
+      const result = await this.handles.client.sendRequest<{ targets: ModelEditTarget[] }>("spec42/modelEditAffordances", {
+        projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle,
+      });
+      if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle) return;
+      artifact.editTargets = result.targets;
+      const kinds = [...new Set(result.targets.map((target) => target.kind))];
+      void this.view?.webview.postMessage({ type: "tableEditAffordances", handle: viewHandle, kinds });
+    } catch {
+      // A view the server cannot plan edits for stays read-only.
+    }
+  }
+
+  private async openTableEditor(kind: ModelEditTarget["kind"]): Promise<void> {
     const artifact = this.lastArtifact;
     const viewHandle = this.selectedHandle;
     const table = artifact?.product.elementTable;
     if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
-    const documentation = table.columns.findIndex((column) => column.kind === "documentation");
-    const choices = table.rows.flatMap<vscode.QuickPickItem & { row: number; column?: number }>((row, index) => {
-      const name = row.cells[1] ?? row.cells[0] ?? "Unnamed requirement";
-      if (!attribute) {
-        return documentation >= 0 && row.cells[documentation] !== null ? [{
-          label: name, description: row.cells[1] && row.cells[0] ? row.cells[0] : undefined,
-          row: index, column: undefined,
-        }] : [];
-      }
-      return (row.editableAttributeColumns ?? []).flatMap(column => {
-        const definition = table.columns[column];
-        return definition.kind === "view" ? [{
-          label: name + " · " + definition.name, description: row.cells[column] ?? undefined,
-          row: index, column,
-        }] : [];
-      });
+    const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).map((target) => {
+      const row = table.rows[target.row];
+      const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
+      const column = target.kind === "featureValue" ? table.columns[target.column] : undefined;
+      return {
+        label: column?.kind === "view" ? name + " · " + column.name : name,
+        description: target.kind === "featureValue" ? row?.cells[target.column] ?? undefined
+          : row?.cells[1] && row.cells[0] ? row.cells[0] : undefined,
+        target,
+      };
     });
+    if (choices.length === 0) return;
     const choice = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices, {
-      placeHolder: attribute ? "Choose an attribute value to edit" : "Choose a requirement to edit",
+      placeHolder: kind === "name" ? "Choose an element to rename"
+        : kind === "documentation" ? "Choose an element whose documentation to edit"
+        : "Choose a value to edit",
     });
     if (!choice) return;
     if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
@@ -752,7 +774,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       return;
     }
     const id = ++this.tableEditId;
-    const edit = { id, artifact, viewHandle, row: choice.row, column: choice.column };
+    const edit = { id, artifact, viewHandle, target: choice.target };
     try {
       const result = await this.requestTableEdit(edit);
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
@@ -761,7 +783,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(result.documentUri));
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
       this.tableEdit = { ...edit, document, version: document.version };
-      void this.view?.webview.postMessage({ type: "tableEditor", id, name: choice.label, text: result.text, attribute });
+      void this.view?.webview.postMessage({ type: "tableEditor", id, name: choice.label, text: result.text, kind });
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
@@ -777,7 +799,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           edit.artifact !== this.lastArtifact || edit.viewHandle !== this.selectedHandle || this.presentationState !== "ready") {
         throw new Error("The view changed. Reopen the editor before applying this change.");
       }
-      const result = await this.requestTableEdit(edit, request.text, edit.version);
+      const result = await this.requestTableEdit(edit, request.text);
       if (result.state !== "applied") throw new Error("The table edit was not applied.");
       this.tableEdit = undefined;
     } catch (failure) {
@@ -786,11 +808,11 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     void this.view?.webview.postMessage({ type: "tableEditResult", id: edit.id, error });
   }
 
-  private requestTableEdit(edit: TableEditTarget, replacement?: string, documentVersion?: number) {
-    const { artifact, viewHandle, row, column } = edit;
+  private requestTableEdit(edit: TableEditTarget, value?: string) {
+    const { artifact, viewHandle, target } = edit;
     return this.handles.client.sendRequest<{ state: "ready"; text: string; documentUri: string } | { state: "applied" }>(
-      column === undefined ? "spec42/editRequirementDocumentation" : "spec42/editTableAttribute",
-      { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, row, column, replacement, documentVersion },
+      "spec42/modelEdit",
+      { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, target, value },
     );
   }
 
@@ -876,8 +898,9 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 </style></head><body>
 <header>
   <select id="view-select" title="Select a view by namespace" aria-label="View"></select>
+  <button id="edit-name" type="button" hidden>Rename</button>
   <button id="edit-documentation" type="button" hidden>Edit documentation</button>
-  <button id="edit-attribute" type="button" hidden>Edit attribute value</button>
+  <button id="edit-value" type="button" hidden>Edit value</button>
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>
 </header>
 <aside id="limitations" class="limitations" aria-label="Projection limitations" hidden></aside>

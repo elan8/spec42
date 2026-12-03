@@ -1048,9 +1048,6 @@ package Values {
           "Limit",
           null,
           "threshold = 21"
-        ],
-        "editableAttributeColumns": [
-          3
         ]
       },
       {

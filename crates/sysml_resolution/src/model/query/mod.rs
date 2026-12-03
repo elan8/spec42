@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod ends;
 mod import_plan;
+mod model_edit;
+pub use model_edit::{EditPlan, EditRefusal, EditTarget};
 mod redefinition;
 mod repair;
 pub use import_plan::{
@@ -639,33 +641,13 @@ impl<D> SemanticModel<D> {
             QueryAnswer::Incomplete => return RenameOutcome::Incomplete,
             QueryAnswer::Unresolved => return RenameOutcome::Unresolved,
         };
-        if let Some(name) = new_name {
-            if !valid_identifier(name) {
-                return RenameOutcome::InvalidName;
+        let occurrences = match self.rename_occurrences(target, new_name) {
+            Ok(occurrences) => occurrences,
+            Err(model_edit::EditRefusal::InvalidName) => return RenameOutcome::InvalidName,
+            Err(model_edit::EditRefusal::Collision(collisions)) => {
+                return RenameOutcome::Collision(collisions)
             }
-            let Some(id) = self.declaration_of(target.symbol) else {
-                return RenameOutcome::Incomplete;
-            };
-            let Some(declaration) = self.storage.declaration(id) else {
-                return RenameOutcome::Incomplete;
-            };
-            if let Some(symbol) = self.storage.symbols.find(name) {
-                let mut collisions = self
-                    .direct_names
-                    .candidates(declaration.owner, symbol)
-                    .iter()
-                    .filter(|candidate| **candidate != id)
-                    .filter_map(|candidate| self.declaration_target(*candidate))
-                    .collect::<Vec<_>>();
-                collisions.sort_by(|left, right| self.target_order(left, right));
-                if !collisions.is_empty() {
-                    return RenameOutcome::Collision(collisions.into_boxed_slice());
-                }
-            }
-        }
-        let occurrences = match self.references(target.symbol, true).answer {
-            QueryAnswer::Resolved(value) => value,
-            _ => return RenameOutcome::Incomplete,
+            Err(_) => return RenameOutcome::Incomplete,
         };
         let range = occurrences
             .iter()

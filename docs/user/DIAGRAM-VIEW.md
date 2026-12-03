@@ -124,16 +124,23 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
-## Editing requirements in an element table
+## Editing from an element table
 
-In an element table with a Documentation column, use **Edit documentation** to revise an
-existing documentation block on a workspace requirement. The edit applies in VS Code as a
-normal text change, so the file can be reviewed and saved from the editor. If the requirement
-has multiple documentation blocks, choose the intended block directly in the source.
+An element table can change the model it shows. Every edit is a normal text change in VS Code:
+undo reverts it, and the file is reviewed and saved from the editor. The table refreshes once
+analysis of the changed text finishes. The view shows only the actions the language server
+accepts for that table.
 
-Use **Edit attribute value** when a custom column selects a single attribute owned by that
-requirement and its value is written as `= true`, `= false`, or `=` followed by a nonnegative
-integer. The edit replaces the literal in the source and the table refreshes after analysis.
+- **Rename** renames an element, exactly like **Rename Symbol** in the editor: every reference
+  changes too, and a name already used in the same namespace is refused.
+- **Edit documentation** replaces the text of an element's documentation block. An element with
+  several documentation blocks is edited in the source.
+- **Edit value** replaces the value of the attribute a custom column shows, when that value is
+  written on the row's own element (`attribute limit = 21;`). Enter any SysML expression, such as
+  `24`, `true` or `2 * span`. A value inherited from a definition is edited where it is declared.
+
+Edits are refused, with a reason, when the model has errors, when the element is in a library,
+or when the text would not be valid SysML.
 
 ## Requirement traceability matrices
 

@@ -1,0 +1,220 @@
+//! Model edits requested from a view, planned against one publication.
+//!
+//! A view addresses what the modeller changes by semantic identity; this module decides whether
+//! that change can be written unambiguously and, if so, which authored sites carry it. It is the
+//! only owner of that decision. Where the change goes in the text, and how it is spelled there, is
+//! materialized from the syntax tree by the editor layer, never here.
+
+use crate::model::DeclarationId;
+use crate::{AnnotationForm, NavigationTarget, OccurrenceRole, SourceLocation, SymbolId};
+use source_identity::SourceRole;
+
+use crate::model::resolver::SemanticModel;
+
+/// What a view asks to change, addressed by semantic identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EditTarget {
+    /// The element's declared name, and every reference to it.
+    Name(SymbolId),
+    /// The element's single authored `doc` comment.
+    Documentation(SymbolId),
+    /// The value `feature` is given where `owner` declares it. A value written on a definition
+    /// and inherited by `owner` is not `owner`'s to edit.
+    FeatureValue { owner: SymbolId, feature: SymbolId },
+}
+
+/// Why an edit cannot be written. Each refusal is final for the publication it was made against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditRefusal {
+    /// The publication is partial, so its facts cannot be made authoritative in source.
+    Incomplete,
+    /// The identity names nothing in this publication.
+    Unresolved,
+    /// The element is declared in a library document, which a model edit never changes.
+    Library,
+    /// The value shown is not authored on this element: it is inherited, implied or absent.
+    NotAuthored,
+    /// More than one authored site could carry the change.
+    Ambiguous,
+    /// The new name is not a valid identifier.
+    InvalidName,
+    /// The new name collides with these members of the same namespace.
+    Collision(Box<[NavigationTarget]>),
+    /// The element has no authored site of this kind to change.
+    Absent,
+}
+
+impl EditRefusal {
+    /// A stable code for hosts and tests.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Incomplete => "incomplete",
+            Self::Unresolved => "unresolved",
+            Self::Library => "library",
+            Self::NotAuthored => "not-authored",
+            Self::Ambiguous => "ambiguous",
+            Self::InvalidName => "invalid-name",
+            Self::Collision(_) => "collision",
+            Self::Absent => "absent",
+        }
+    }
+
+    /// What the modeller is told, for `target`.
+    pub fn message(&self, target: &EditTarget) -> &'static str {
+        match (self, target) {
+            (Self::Incomplete, _) => {
+                "The model has errors or unsupported syntax. Fix them before editing from a view."
+            }
+            (Self::Unresolved, _) => "The selected element is no longer in the model.",
+            (Self::Library, _) => "The element is declared in a library, which is read-only.",
+            (Self::NotAuthored, EditTarget::FeatureValue { .. }) => {
+                "The value is not written on this element. It is inherited or computed; edit it where it is declared."
+            }
+            (Self::NotAuthored, _) => "The selected value is not written on this element.",
+            (Self::Ambiguous, EditTarget::Documentation(_)) => {
+                "The element has more than one documentation block. Edit the intended block in the source."
+            }
+            (Self::Ambiguous, _) => {
+                "More than one declaration could carry this change. Edit it in the source."
+            }
+            (Self::InvalidName, _) => "The new name is not a valid SysML name.",
+            (Self::Collision(_), _) => "Another member of the same namespace already has that name.",
+            (Self::Absent, EditTarget::Documentation(_)) => {
+                "The element has no documentation block to edit."
+            }
+            (Self::Absent, EditTarget::FeatureValue { .. }) => {
+                "The feature has no value written on this element."
+            }
+            (Self::Absent, EditTarget::Name(_)) => "The element has no declared name.",
+        }
+    }
+}
+
+/// The authored sites an edit changes. Anchors only: no file text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditPlan {
+    /// The declared name and every reference, as rename computes them.
+    Rename { occurrences: Box<[SourceLocation]> },
+    /// The body of one `doc` comment, between its delimiters.
+    DocumentationBody { body: SourceLocation },
+    /// One authored value expression.
+    Expression { expression: SourceLocation },
+}
+
+impl<D> SemanticModel<D> {
+    /// Plan `target`. With `value`, also check that the value is acceptable where the model owns
+    /// the rule (names); without one, only whether the target can be edited at all.
+    pub(crate) fn plan_edit(
+        &self,
+        target: EditTarget,
+        value: Option<&str>,
+    ) -> Result<EditPlan, EditRefusal> {
+        // An edit makes facts authoritative in source, so it needs a complete publication.
+        if !self.metadata.completeness.is_complete() {
+            return Err(EditRefusal::Incomplete);
+        }
+        match target {
+            EditTarget::Name(element) => {
+                let declaration = self.editable_declaration(element)?;
+                let target = self
+                    .declaration_target(declaration)
+                    .ok_or(EditRefusal::Absent)?;
+                self.rename_occurrences(target, value)
+                    .map(|occurrences| EditPlan::Rename { occurrences })
+            }
+            EditTarget::Documentation(element) => {
+                let declaration = self.editable_declaration(element)?;
+                let mut blocks = self
+                    .documentation(declaration)
+                    .into_vec()
+                    .into_iter()
+                    .filter(|entry| entry.form == AnnotationForm::Documentation);
+                let block = blocks.next().ok_or(EditRefusal::Absent)?;
+                if blocks.next().is_some() {
+                    return Err(EditRefusal::Ambiguous);
+                }
+                Ok(EditPlan::DocumentationBody {
+                    body: block.body_source.ok_or(EditRefusal::Incomplete)?,
+                })
+            }
+            EditTarget::FeatureValue { owner, feature } => {
+                let owner = self.editable_declaration(owner)?;
+                let declaration = self.editable_declaration(feature)?;
+                if self.storage.declaration(declaration).and_then(|d| d.owner) != Some(owner) {
+                    return Err(EditRefusal::NotAuthored);
+                }
+                if !self
+                    .authored_value(declaration)
+                    .is_some_and(|value| value.has_operator)
+                {
+                    return Err(EditRefusal::Absent);
+                }
+                let expression = self
+                    .value_expression(declaration)
+                    .and_then(|expression| self.source_location(expression))
+                    .ok_or(EditRefusal::Incomplete)?;
+                Ok(EditPlan::Expression { expression })
+            }
+        }
+    }
+
+    /// The one workspace declaration `element` names.
+    fn editable_declaration(&self, element: SymbolId) -> Result<DeclarationId, EditRefusal> {
+        let declaration = self
+            .single_declaration::<()>(element)
+            .map_err(|_| EditRefusal::Unresolved)?;
+        let document = self
+            .storage
+            .declaration(declaration)
+            .and_then(|declaration| self.storage.document(declaration.document))
+            .ok_or(EditRefusal::Unresolved)?;
+        match document.role {
+            SourceRole::Workspace => Ok(declaration),
+            SourceRole::StandardLibrary | SourceRole::Library | SourceRole::External => {
+                Err(EditRefusal::Library)
+            }
+        }
+    }
+
+    /// Every occurrence a rename of `target` to `new_name` changes, declaration first.
+    pub(crate) fn rename_occurrences(
+        &self,
+        target: NavigationTarget,
+        new_name: Option<&str>,
+    ) -> Result<Box<[SourceLocation]>, EditRefusal> {
+        if let Some(name) = new_name {
+            if !crate::diagnose::valid_identifier(name) {
+                return Err(EditRefusal::InvalidName);
+            }
+            let id = self
+                .declaration_of(target.symbol)
+                .ok_or(EditRefusal::Incomplete)?;
+            let declaration = self
+                .storage
+                .declaration(id)
+                .ok_or(EditRefusal::Incomplete)?;
+            if let Some(symbol) = self.storage.symbols.find(name) {
+                let mut collisions = self
+                    .direct_names
+                    .candidates(declaration.owner, symbol)
+                    .iter()
+                    .filter(|candidate| **candidate != id)
+                    .filter_map(|candidate| self.declaration_target(*candidate))
+                    .collect::<Vec<_>>();
+                collisions.sort_by(|left, right| self.target_order(left, right));
+                if !collisions.is_empty() {
+                    return Err(EditRefusal::Collision(collisions.into_boxed_slice()));
+                }
+            }
+        }
+        match self.references(target.symbol, true).answer {
+            crate::QueryAnswer::Resolved(occurrences) => {
+                debug_assert!(occurrences
+                    .iter()
+                    .any(|location| location.role == OccurrenceRole::Declaration));
+                Ok(occurrences)
+            }
+            _ => Err(EditRefusal::Incomplete),
+        }
+    }
+}

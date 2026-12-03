@@ -599,9 +599,6 @@ package RequirementsTable {
           "The controller shall measure temperature.",
           "ceiling = 21",
           "stakeholders, actors"
-        ],
-        "editableAttributeColumns": [
-          3
         ]
       }
     ]

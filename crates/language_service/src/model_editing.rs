@@ -1,0 +1,331 @@
+//! Model edits requested from a view, materialized as text.
+//!
+//! What may change is a typed plan the published model answers (`edits().plan`); this module only
+//! spells that plan in the source the model was published from. A document whose editor text has
+//! moved past that source gets no edit, because the plan's positions address older text. Every
+//! result is reparsed, and an edit that would leave the document with a syntax error is refused.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
+use sysml_query::resolved_slice::{
+    EditPlan, EditTarget, PublishedModel, SourceLocation, TextPosition, TextRange,
+};
+use url::Url;
+
+use crate::dto::TextEditDto;
+use crate::workspace::WorkspaceSnapshot;
+
+/// A planned edit: the authored text it replaces, and the edits that apply a new value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelEdit {
+    /// The authored value as the modeller sees it, to prefill an editor.
+    pub current: String,
+    /// The document an editor for this edit is opened on.
+    pub document: Url,
+    /// Empty when no value was given or the value is unchanged.
+    pub edits: Vec<TextEditDto>,
+}
+
+/// Why a model edit was not produced, with a stable code and a message for the modeller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelEditError {
+    pub code: &'static str,
+    pub message: Cow<'static, str>,
+}
+
+impl ModelEditError {
+    fn new(code: &'static str, message: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// The editor text or the publication changed after the view was produced.
+    pub fn is_stale(&self) -> bool {
+        self.code == STALE
+    }
+
+    fn stale() -> Self {
+        Self::new(STALE, "The model changed. Refresh the view and try again.")
+    }
+}
+
+const STALE: &str = "stale";
+
+/// Plan `target` and, given `value`, spell the change in the published source.
+pub fn model_edit(
+    workspace: &impl WorkspaceSnapshot,
+    target: EditTarget,
+    value: Option<&str>,
+) -> Result<ModelEdit, ModelEditError> {
+    let model = workspace
+        .published_model()
+        .ok_or_else(ModelEditError::stale)?;
+    let plan = model
+        .edits()
+        .plan(target, value)
+        .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
+    let sources = Sources { workspace, model };
+    let (anchor, current, replacements) = match plan {
+        EditPlan::Rename { occurrences } => {
+            let declaration = *occurrences
+                .first()
+                .ok_or_else(|| ModelEditError::new("absent", "The element has no name."))?;
+            let current = sources.slice(declaration)?.to_owned();
+            let replacements = value
+                .map(|name| {
+                    occurrences
+                        .iter()
+                        .map(|location| (*location, name.to_owned()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (declaration, current, replacements)
+        }
+        EditPlan::DocumentationBody { body } => {
+            let authored = sources.slice(body)?;
+            let current = documentation_text(authored);
+            let replacements = value
+                .map(|text| documentation_body(&sources, body, authored, text))
+                .transpose()?
+                .into_iter()
+                .map(|text| (body, text))
+                .collect();
+            (body, current, replacements)
+        }
+        EditPlan::Expression { expression } => {
+            let current = sources.slice(expression)?.to_owned();
+            let replacements = value
+                .map(|text| {
+                    let text = text.trim();
+                    let language = sources.parsed(expression.document)?.language();
+                    if !sysml_query::syntax::SyntaxService::new()
+                        .is_single_expression(text, language)
+                    {
+                        return Err(ModelEditError::new(
+                            "invalid-value",
+                            "Enter one SysML expression, such as 42, true or 2 * span.",
+                        ));
+                    }
+                    Ok((expression, text.to_owned()))
+                })
+                .transpose()?
+                .into_iter()
+                .collect();
+            (expression, current, replacements)
+        }
+    };
+    let document = sources.uri(anchor.document)?;
+    let edits = sources.text_edits(replacements)?;
+    Ok(ModelEdit {
+        current,
+        document,
+        edits,
+    })
+}
+
+/// The published sources a plan addresses, checked against what the editor holds.
+struct Sources<'w, W> {
+    workspace: &'w W,
+    model: &'w PublishedModel,
+}
+
+impl<W: WorkspaceSnapshot> Sources<'_, W> {
+    fn uri(
+        &self,
+        document: sysml_query::resolved_slice::DocumentId,
+    ) -> Result<Url, ModelEditError> {
+        let identity = self
+            .model
+            .document_identity(document)
+            .ok_or_else(ModelEditError::stale)?;
+        self.workspace
+            .resolve_uri_for_path(identity)
+            .or_else(|| Url::parse(identity).ok())
+            .map(|uri| self.workspace.normalize_uri(&uri))
+            .ok_or_else(ModelEditError::stale)
+    }
+
+    /// The published text of `document`, provided the editor still holds exactly that text.
+    fn text(
+        &self,
+        document: sysml_query::resolved_slice::DocumentId,
+    ) -> Result<&str, ModelEditError> {
+        let uri = self.uri(document)?;
+        let published = self
+            .model
+            .source_text(document)
+            .ok_or_else(ModelEditError::stale)?;
+        if self.workspace.editor_text(&uri) != Some(published) {
+            return Err(ModelEditError::stale());
+        }
+        Ok(published)
+    }
+
+    fn parsed(
+        &self,
+        document: sysml_query::resolved_slice::DocumentId,
+    ) -> Result<sysml_query::syntax::ParsedSource, ModelEditError> {
+        self.workspace
+            .parsed(&self.uri(document)?)
+            .ok_or_else(ModelEditError::stale)
+    }
+
+    fn slice(&self, location: SourceLocation) -> Result<&str, ModelEditError> {
+        let text = self.text(location.document)?;
+        let (start, end) = byte_range(text, location.range).ok_or_else(ModelEditError::stale)?;
+        Ok(&text[start..end])
+    }
+
+    /// The edits for `replacements`, provided each document still parses cleanly with them.
+    fn text_edits(
+        &self,
+        replacements: Vec<(SourceLocation, String)>,
+    ) -> Result<Vec<TextEditDto>, ModelEditError> {
+        let mut by_document = BTreeMap::<_, Vec<(SourceLocation, String)>>::new();
+        for (location, text) in replacements {
+            if self.slice(location)? != text {
+                by_document
+                    .entry(location.document)
+                    .or_default()
+                    .push((location, text));
+            }
+        }
+        let mut edits = Vec::new();
+        for (document, mut replacements) in by_document {
+            let uri = self.uri(document)?;
+            let source = self.text(document)?;
+            replacements.sort_by_key(|(location, _)| (location.range.start, location.range.end));
+            let mut candidate = String::with_capacity(source.len());
+            let mut cursor = 0;
+            for (location, text) in &replacements {
+                let (start, end) =
+                    byte_range(source, location.range).ok_or_else(ModelEditError::stale)?;
+                if start < cursor {
+                    return Err(ModelEditError::new(
+                        "overlap",
+                        "The edit changes one place twice.",
+                    ));
+                }
+                candidate.push_str(&source[cursor..start]);
+                candidate.push_str(text);
+                cursor = end;
+            }
+            candidate.push_str(&source[cursor..]);
+            let parsed = self.parsed(document)?;
+            let reparsed = sysml_query::syntax::SyntaxService::new()
+                .parse_text_with_language(&candidate, parsed.language());
+            if !reparsed.is_clean() {
+                return Err(ModelEditError::new(
+                    "invalid-text",
+                    "The new text is not valid SysML here.",
+                ));
+            }
+            let path = self.workspace.path_for_uri(&uri);
+            edits.extend(
+                replacements
+                    .into_iter()
+                    .map(|(location, text)| TextEditDto {
+                        path: path.clone(),
+                        range: location.range,
+                        replacement: text,
+                    }),
+            );
+        }
+        Ok(edits)
+    }
+}
+
+fn byte_range(text: &str, range: TextRange) -> Option<(usize, usize)> {
+    let offset = |position: TextPosition| {
+        crate::text::position_to_byte_offset(text, position.line, position.character)
+    };
+    let (start, end) = (offset(range.start)?, offset(range.end)?);
+    (start <= end && text.get(start..end).is_some()).then_some((start, end))
+}
+
+/// The documentation as the modeller reads it: without the comment's line margins.
+fn documentation_text(body: &str) -> String {
+    let lines = body.split('\n').collect::<Vec<_>>();
+    if lines.len() == 1 {
+        return body.trim().to_owned();
+    }
+    lines
+        .iter()
+        .map(|line| {
+            let line = line.trim_start();
+            let line = line.strip_prefix('*').unwrap_or(line);
+            line.strip_prefix(' ').unwrap_or(line).trim_end()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_matches('\n')
+        .to_owned()
+}
+
+/// Spell `text` as the body of the `doc` comment whose current body is `authored`, keeping its
+/// layout: a one-line body stays on its line, and a multi-line body keeps its margin.
+fn documentation_body<W: WorkspaceSnapshot>(
+    sources: &Sources<'_, W>,
+    body: SourceLocation,
+    authored: &str,
+    text: &str,
+) -> Result<String, ModelEditError> {
+    if text.contains("*/") || text.contains('\0') {
+        return Err(ModelEditError::new(
+            "invalid-value",
+            "Documentation cannot contain a comment terminator or a null character.",
+        ));
+    }
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = text.trim();
+    if text == documentation_text(authored) {
+        return Ok(authored.to_owned());
+    }
+    if !authored.contains('\n') && !text.contains('\n') {
+        let leading = &authored[..authored.len() - authored.trim_start().len()];
+        let trailing = &authored[authored.trim_end().len()..];
+        return Ok(format!("{leading}{text}{trailing}"));
+    }
+    // The margin of the comment's continuation lines: the closing line's indentation when the
+    // body already ends on its own line, else one column in from the line the comment opens on.
+    let indent = match authored.rsplit_once('\n') {
+        Some((_, tail)) if tail.trim().is_empty() => tail.to_owned(),
+        _ => {
+            let source = sources.text(body.document)?;
+            let (start, _) = byte_range(source, body.range).ok_or_else(ModelEditError::stale)?;
+            let line = source[..start].rsplit('\n').next().unwrap_or_default();
+            let indent = &line[..line.len() - line.trim_start().len()];
+            format!("{indent} ")
+        }
+    };
+    let mut spelled = String::new();
+    for line in text.split('\n') {
+        spelled.push('\n');
+        spelled.push_str(&indent);
+        spelled.push('*');
+        if !line.is_empty() {
+            spelled.push(' ');
+            spelled.push_str(line);
+        }
+    }
+    spelled.push('\n');
+    spelled.push_str(&indent);
+    Ok(spelled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::documentation_text;
+
+    #[test]
+    fn documentation_text_drops_comment_margins() {
+        assert_eq!(documentation_text(" One line. "), "One line.");
+        assert_eq!(
+            documentation_text("\n     * First.\n     *\n     * Third.\n     "),
+            "First.\n\nThird."
+        );
+    }
+}

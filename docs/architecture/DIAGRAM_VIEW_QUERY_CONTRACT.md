@@ -227,9 +227,9 @@ TypeScript consumers. A product of an earlier schema is not accepted. The render
 remain boundary-only compatibility code. A future incompatible wire change must increment `schemaVersion`, regenerate
 the bindings, update the checked-in product corpus, and migrate consumers in the same change.
 
-Element table rows may include `editableAttributeColumns`, a list of populated custom-column
-indices. The edit request resolves the selected cell against the current publication before
-using its authored literal range.
+Element table rows are read-only projections. Which rows and cells can be edited is answered by
+the model edit planner, never by the product; see
+[`MODEL_EDITING_CONTRACT.md`](MODEL_EDITING_CONTRACT.md).
 
 ## Sequence ordering and incomplete content
 
