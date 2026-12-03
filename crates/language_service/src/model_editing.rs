@@ -87,7 +87,8 @@ pub fn model_edit(
         EditPlan::InsertMember { owner, member } => {
             let parsed = sources.parsed(owner.document)?;
             let text = sources.text(owner.document)?;
-            let body = declaration_at(&parsed.outline(), owner.range.start)
+            let body = parsed
+                .declaration_starting_at(owner.range.start)
                 .and_then(|node| node.body_range)
                 .ok_or_else(|| {
                     ModelEditError::new(
@@ -97,15 +98,15 @@ pub fn model_edit(
                 })?;
             let replacements = value
                 .map(|name| {
-                    let keyword = match member {
-                        NewMember::RequirementUsage => "requirement",
+                    let statement = match &member {
+                        NewMember::RequirementUsage => format!("requirement {name};"),
+                        NewMember::Satisfy { requirement, by } => {
+                            format!("satisfy {requirement} by {by};")
+                        }
                     };
-                    let (at, statement) = crate::source_edit::last_member_insertion(
-                        text,
-                        &body,
-                        &format!("{keyword} {name};"),
-                    )
-                    .ok_or_else(ModelEditError::stale)?;
+                    let (at, statement) =
+                        crate::source_edit::last_member_insertion(text, &body, &statement)
+                            .ok_or_else(ModelEditError::stale)?;
                     Ok::<_, ModelEditError>((
                         SourceLocation {
                             range: TextRange::new(at, at),
@@ -346,20 +347,6 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
         }
         Ok(edits)
     }
-}
-
-/// The outline node of the declaration that starts at `start`.
-fn declaration_at(
-    nodes: &[sysml_query::syntax::SyntaxOutlineNode],
-    start: TextPosition,
-) -> Option<sysml_query::syntax::SyntaxOutlineNode> {
-    nodes.iter().find_map(|node| {
-        if (node.range.start_line, node.range.start_character) == (start.line, start.character) {
-            Some(node.clone())
-        } else {
-            declaration_at(&node.children, start)
-        }
-    })
 }
 
 /// What deleting the declaration at `range` removes: its whole lines when nothing else is written

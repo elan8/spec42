@@ -35,13 +35,23 @@ fn open_table_session(
     text: &str,
     version: i32,
 ) -> (TestSession, String) {
+    open_table_session_with(stdlib, path, text, version, serde_json::Value::Null)
+}
+
+fn open_table_session_with(
+    stdlib: &Path,
+    path: &Path,
+    text: &str,
+    version: i32,
+    options: serde_json::Value,
+) -> (TestSession, String) {
     use serde_json::json;
     std::fs::write(path, text).expect("model source");
     let uri = url::Url::from_file_path(path).unwrap().to_string();
     let root_uri = url::Url::from_directory_path(path.parent().unwrap()).unwrap();
     let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib)]);
     session.request("initialize", json!({
-        "processId": null, "rootUri": root_uri,
+        "processId": null, "rootUri": root_uri, "initializationOptions": options,
         "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
     }));
     session.notify("initialized", json!({}));
@@ -605,6 +615,128 @@ fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
     assert_eq!(refusal_code(&response), "referenced");
 }
 
+#[test]
+fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let systems = stdlib.path().join("SysML_Systems_Library-2.0.0");
+    std::fs::write(
+        systems.join("Views.sysml"),
+        "standard library package Views { abstract rendering renderings; }",
+    )
+    .expect("rendering base");
+    let renderings = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../libraries/diagram-renderings")
+        .canonicalize()
+        .expect("matrix renderings library");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Trace.sysml");
+    let text = concat!(
+        "package Trace {\n",
+        "    package Requirements {\n",
+        "        requirement speed;\n",
+        "        requirement range;\n",
+        "    }\n",
+        "    part vehicle;\n",
+        "    part charger;\n",
+        "    satisfy Requirements::speed by vehicle;\n",
+        "    view matrix : StandardViewDefinitions::GridView {\n",
+        "        expose Requirements::*; expose vehicle; expose charger;\n",
+        "        render Spec42ViewRenderings::asSatisfactionMatrix;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session_with(
+        stdlib.path(),
+        &path,
+        text,
+        1,
+        json!({ "libraryPaths": [renderings] }),
+    );
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "matrix")
+        .expect("matrix view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("product"),
+    )
+    .unwrap();
+    let grid = &product["projection"]["metadata"];
+    assert_eq!(grid["layout"], "relationship-matrix", "{grid}");
+    let label = |node: &serde_json::Value| {
+        let index = node.as_u64().expect("node index") as usize;
+        product["projection"]["nodes"][index]["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let axis = |name: &str| {
+        grid[name]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(label)
+            .collect::<Vec<_>>()
+    };
+    // Every exposed element that can take an end is listed, not only those that already do.
+    assert_eq!(axis("rows"), ["speed", "range"]);
+    assert_eq!(axis("columns"), ["vehicle", "charger"]);
+    let cell =
+        |row: usize, column: usize| json!({ "kind": "matrixCell", "row": row, "column": column });
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    for (row, column) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+        assert!(
+            offered.contains(&cell(row, column)),
+            "{row},{column}: {affordances}"
+        );
+    }
+
+    let toggle = |session: &mut TestSession, row, column| {
+        let params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": cell(row, column), "value": "",
+        });
+        let (response, edit) = session.request_with_workspace_edit("spec42/modelEdit", params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0].clone()
+    };
+    // An empty cell adds the relationship in the nearest namespace owning both ends.
+    assert_eq!(
+        toggle(&mut session, 1, 1),
+        json!({
+            "range": { "start": { "line": 12, "character": 0 }, "end": { "line": 12, "character": 0 } },
+            "newText": "    satisfy Requirements::range by charger;\n"
+        })
+    );
+    // A cell showing an authored satisfy removes that member.
+    assert_eq!(
+        toggle(&mut session, 0, 0),
+        json!({
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 8, "character": 0 } },
+            "newText": ""
+        })
+    );
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");
@@ -617,6 +749,7 @@ fn standard_library_fixture(root: &Path) {
             "view def SequenceView; ",
             "view def StateTransitionView; ",
             "view def ActionFlowView; ",
+            "view def GridView; ",
             "}\n",
         ),
     )

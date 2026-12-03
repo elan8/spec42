@@ -43,7 +43,8 @@ type ModelEditTarget =
   | { kind: "documentation"; row: number }
   | { kind: "featureValue"; row: number; column: number }
   | { kind: "addRow" }
-  | { kind: "delete"; row: number };
+  | { kind: "delete"; row: number }
+  | { kind: "matrixCell"; row: number; column: number };
 const MODEL_EDIT_KINDS: readonly ModelEditTarget["kind"][] = ["name", "shortName", "documentation", "featureValue", "addRow", "delete"];
 type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
 
@@ -378,6 +379,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       return;
     }
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
+    if (kind === "toggleMatrixCell") { void this.toggleMatrixCell(message); return; }
     if (kind === "cancelTableEdit") {
       if (this.tableEdit?.id === (message as { id?: unknown }).id) this.tableEdit = undefined;
       return;
@@ -803,6 +805,24 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle || id !== this.tableEditId) return;
       this.tableEdit = { ...edit, document, version: document.version };
       void this.view?.webview.postMessage({ type: "tableEditor", id, name: choice.label, text: result.text, kind });
+    } catch (error) {
+      void vscode.window.showWarningMessage(this.tableEditError(error));
+    }
+  }
+
+  /** Add or remove the relationship a matrix cell stands for, as the server plans it. */
+  private async toggleMatrixCell(message: unknown): Promise<void> {
+    const { row, column } = message as { row?: unknown; column?: unknown };
+    const artifact = this.lastArtifact;
+    const viewHandle = this.selectedHandle;
+    if (!artifact || !viewHandle || this.presentationState !== "ready" ||
+        typeof row !== "number" || typeof column !== "number") return;
+    const target = { kind: "matrixCell" as const, row, column };
+    if (!(artifact.editTargets ?? []).some((offered) =>
+      offered.kind === "matrixCell" && offered.row === row && offered.column === column)) return;
+    try {
+      const result = await this.requestTableEdit({ id: ++this.tableEditId, artifact, viewHandle, target }, "");
+      if (result.state !== "applied") throw new Error("The relationship was not changed.");
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }

@@ -165,3 +165,14 @@ from `Spec42ViewRenderings`.
 You can define a custom rendering by specializing `asRelationshipMatrix`, one of
 `satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
 or `targetRows`. See [custom library paths](LIBRARIES.md#custom-libraries).
+
+### Editing a satisfaction matrix
+
+A satisfaction matrix lists every exposed requirement as a row and every other exposed element as
+a column, so empty cells show what could be satisfied. Double-click a cell to toggle it:
+
+- An empty cell adds `satisfy <requirement> by <element>;` to the nearest package that contains
+  both, as a normal text change you can undo.
+- A cell with a `satisfy` written in the model removes that declaration.
+
+A cell whose relationship is inherited or implied, or a `not satisfy`, is edited in the source.

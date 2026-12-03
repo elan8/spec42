@@ -234,6 +234,50 @@ pub enum TypingProvenanceSummary {
     Implied,
 }
 
+/// A relationship matrix in semantic terms; see [`GeneratorModelView::diagram_matrix`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramMatrix {
+    pub relationship: spec42_generator_protocol::DiagramMatrixRelationship,
+    /// Whether rows are the relationships' targets (the requirements) rather than their sources.
+    pub rows_are_targets: bool,
+    pub rows: Vec<SymbolId>,
+    pub columns: Vec<SymbolId>,
+    /// `(row, column, relationship)` for every relationship a cell shows.
+    pub cells: Vec<(usize, usize, DiagramMatrixCellRelationship)>,
+}
+
+impl DiagramMatrix {
+    /// The (source, target) ends of a cell.
+    pub fn ends(&self, row: usize, column: usize) -> Option<(SymbolId, SymbolId)> {
+        let (row, column) = (*self.rows.get(row)?, *self.columns.get(column)?);
+        Some(if self.rows_are_targets {
+            (column, row)
+        } else {
+            (row, column)
+        })
+    }
+
+    /// The relationships cell (`row`, `column`) shows.
+    pub fn relationships(
+        &self,
+        row: usize,
+        column: usize,
+    ) -> impl Iterator<Item = &DiagramMatrixCellRelationship> {
+        self.cells
+            .iter()
+            .filter(move |(r, c, _)| (*r, *c) == (row, column))
+            .map(|(_, _, relationship)| relationship)
+    }
+}
+
+/// A relationship a matrix cell shows, and the declaration that carries it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramMatrixCellRelationship {
+    pub kind: spec42_generator_protocol::RelationshipKind,
+    pub provenance: spec42_generator_protocol::RelationshipProvenance,
+    pub declaration: SymbolId,
+}
+
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum ModelQueryError {
     #[error("unknown or expired element handle `{0}`")]
@@ -1097,6 +1141,92 @@ impl GeneratorModelView {
     /// The view catalog view `handle` names in this generator's publication.
     pub fn diagram_view_identity(&self, handle: &str) -> Result<SymbolId, ModelQueryError> {
         self.resolve_handle(handle)
+    }
+
+    /// The relationship matrix of catalog view `handle` in semantic terms: its rows and columns in
+    /// the order the rendered grid lists them, and the relationships its cells show.
+    pub fn diagram_matrix(&self, handle: &str) -> Result<DiagramMatrix, ModelQueryError> {
+        use spec42_generator_protocol::{DiagramGridLayout, DiagramMatrixRows, DiagramRendering};
+        let projection = self.diagram_view(handle)?;
+        let unsupported = || {
+            ModelQueryError::Unsupported("the selected view is not a relationship matrix".into())
+        };
+        let Some(DiagramRendering::Matrix { selection, .. }) = projection.rendering else {
+            return Err(unsupported());
+        };
+        let DiagramViewMetadata::Grid {
+            layout: DiagramGridLayout::RelationshipMatrix,
+            rows,
+            columns,
+            cells,
+        } = &projection.metadata
+        else {
+            return Err(unsupported());
+        };
+        let kind = self
+            .diagram_handle_kinds
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
+            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
+        let semantic = outcome(
+            self.model
+                .diagrams()
+                .view_of_kind(self.resolve_handle(handle)?, kind),
+            "diagram view",
+        )?;
+        let occurrences = semantic
+            .elements
+            .iter()
+            .map(|element| {
+                Ok((
+                    self.diagram_occurrence(&element.occurrence_id)?,
+                    element.semantic_id,
+                ))
+            })
+            .collect::<Result<Vec<_>, ModelQueryError>>()?;
+        let missing =
+            || ModelQueryError::Unresolved("a matrix row or column is absent from the view".into());
+        let identity = |occurrence: &DiagramOccurrenceIdentity| {
+            occurrences
+                .iter()
+                .find(|(candidate, _)| candidate == occurrence)
+                .map(|(_, identity)| *identity)
+                .ok_or_else(missing)
+        };
+        let index = |axis: &[DiagramOccurrenceIdentity], occurrence| {
+            axis.iter()
+                .position(|candidate| candidate == occurrence)
+                .ok_or_else(missing)
+        };
+        Ok(DiagramMatrix {
+            relationship: selection.relationship,
+            rows_are_targets: selection.rows == DiagramMatrixRows::Target,
+            rows: rows.iter().map(identity).collect::<Result<_, _>>()?,
+            columns: columns.iter().map(identity).collect::<Result<_, _>>()?,
+            cells: cells
+                .iter()
+                .map(|cell| {
+                    let edge = projection
+                        .edges
+                        .get(cell.edge as usize)
+                        .ok_or_else(missing)?;
+                    let DiagramEdgeKind::Relationship(kind) = edge.kind.clone() else {
+                        return Err(missing());
+                    };
+                    Ok((
+                        index(rows, &cell.row)?,
+                        index(columns, &cell.column)?,
+                        DiagramMatrixCellRelationship {
+                            kind,
+                            provenance: edge.provenance.clone(),
+                            declaration: identity(&edge.origin_occurrence)?,
+                        },
+                    ))
+                })
+                .collect::<Result<_, _>>()?,
+        })
     }
 
     /// The element table rows of catalog view `handle`, as this generator's publication projected
@@ -2832,8 +2962,9 @@ fn diagram_metadata(
 
 /// A Grid View as a relationship matrix (SysML v2 9.2.20.2.5): the exposed elements at the
 /// source ends of the relationships between exposed elements are its rows, those at the target
-/// ends its columns, and each relationship a cell. An exposed element without such a
-/// relationship is in neither. Where no relationship joins two exposed elements, the grid is a
+/// ends its columns, and each relationship a cell. Without a selected relationship, an exposed
+/// element without such a relationship is in neither; with one, every exposed element that can
+/// take an end is on that axis, so an empty cell is a relationship that could be added. Where no relationship joins two exposed elements, the grid is a
 /// table with one row for each exposed element. Rows and columns are in declaration order.
 fn grid_metadata(
     roots: &[DiagramOccurrenceIdentity],
@@ -2906,29 +3037,62 @@ fn grid_metadata(
         };
     }
     type EdgeEnd = fn(&DiagramEdge) -> &DiagramOccurrenceIdentity;
-    let along = |end: EdgeEnd| {
+    let metaclass = |root: &DiagramOccurrenceIdentity| {
+        elements
+            .iter()
+            .find(|element| &element.occurrence == root)
+            .map(|element| &element.metaclass)
+    };
+    // A selected relationship can be added to an empty cell, so its axes list every exposed
+    // element that can take that end, not only the ones that already do.
+    let can_be = |root: &DiagramOccurrenceIdentity, source: bool| {
+        use spec42_generator_protocol::Metaclass as M;
+        let requirement = matches!(
+            metaclass(root),
+            Some(&M::RequirementUsage | &M::RequirementDefinition)
+        );
+        match (selection.map(|value| value.relationship), source) {
+            (None, _) => false,
+            (Some(DiagramMatrixRelationship::Derivation), _) => requirement,
+            (Some(_), false) => requirement,
+            (Some(DiagramMatrixRelationship::Verification), true) => matches!(
+                metaclass(root),
+                Some(&M::VerificationCaseUsage | &M::VerificationCaseDefinition)
+            ),
+            (Some(DiagramMatrixRelationship::Satisfaction), true) => {
+                !requirement
+                    && !edges.iter().any(|edge| {
+                        matches!(edge.kind, DiagramEdgeKind::Relationship(_))
+                            && &edge.origin_occurrence == root
+                    })
+            }
+        }
+    };
+    let along = |end: EdgeEnd, source: bool| {
         roots
             .iter()
-            .filter(|root| relationships.iter().any(|(_, edge)| end(edge) == *root))
+            .filter(|root| {
+                can_be(root, source) || relationships.iter().any(|(_, edge)| end(edge) == *root)
+            })
             .cloned()
             .collect::<Vec<_>>()
     };
-    let (row, column): (EdgeEnd, EdgeEnd) =
-        if selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target) {
-            (
-                |edge| &edge.target_occurrence,
-                |edge| &edge.source_occurrence,
-            )
-        } else {
-            (
-                |edge| &edge.source_occurrence,
-                |edge| &edge.target_occurrence,
-            )
-        };
+    let rows_are_targets = selection.is_some_and(|value| value.rows == DiagramMatrixRows::Target);
+    let (row, column): (EdgeEnd, EdgeEnd) = if rows_are_targets {
+        (
+            |edge| &edge.target_occurrence,
+            |edge| &edge.source_occurrence,
+        )
+    } else {
+        (
+            |edge| &edge.source_occurrence,
+            |edge| &edge.target_occurrence,
+        )
+    };
     DiagramViewMetadata::Grid {
         layout: DiagramGridLayout::RelationshipMatrix,
-        rows: along(row),
-        columns: along(column),
+        rows: along(row, !rows_are_targets),
+        columns: along(column, rows_are_targets),
         cells: relationships
             .iter()
             .map(|(edge_index, edge)| DiagramGridCell {

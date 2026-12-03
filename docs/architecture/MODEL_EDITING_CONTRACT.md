@@ -36,10 +36,11 @@ range, display text or a row index.
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
+| `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
-Relationship edits (`satisfy`, `connect`,
-specialization) are added as further targets and plans, in the same layers.
+Further relationship edits (`verify`, `connect`, specialization) are added as further targets and
+plans, in the same layers.
 
 `plan(target, None)` answers whether the target can be edited at all. `plan(target, Some(value))`
 also checks the value where the model owns the rule, such as a new name.
@@ -88,7 +89,17 @@ touched document differs from that source.
 
 A request names the view handle and model digest of the product the modeller sees, and a view
 address: `{ "kind": "name" | "shortName" | "documentation" | "delete", "row" }`,
-`{ "kind": "featureValue", "row", "column" }` or `{ "kind": "addRow" }`. `generator_api` resolves it against the projection
+`{ "kind": "featureValue", "row", "column" }`, `{ "kind": "addRow" }`, or
+`{ "kind": "matrixCell", "row", "column" }` for a relationship matrix, whose rows and columns
+index the rendered grid's. `generator_api::diagram_matrix` gives a matrix's rows, columns and
+cells in semantic terms. The host maps a satisfaction matrix cell to `AddSatisfy` when the cell
+shows nothing, and to `Delete` of the declaration when it shows one authored `satisfy`. Any other
+cell, and any other matrix kind, is refused: toggling it has no single meaning.
+
+A matrix that selects a relationship lists, on each axis, every exposed element that can take that
+end: requirements at the requirement end, verification cases at a verification's source, and any
+other exposed element at a satisfaction's source. An empty cell is then a relationship that could
+be added. `generator_api` resolves it against the projection
 of that publication. A table row carries the element it shows and, per custom cell, the one feature
 the cell shows (`cell_features`). A digest that is not current gives `ContentModified`, and the
 client refreshes the view. The workspace edit carries each document's editor version, so the editor

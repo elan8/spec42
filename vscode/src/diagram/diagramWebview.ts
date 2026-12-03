@@ -335,6 +335,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   setStatus(message.header, message.error);
   closeTableEditorFor(message.selectedHandle);
   showTableEditActions([]);
+  matrixCellsEditable = false;
 
   if (message.placeholder) {
     showLimitations();
@@ -530,6 +531,20 @@ function showTableEditActions(kinds: readonly string[]): void {
 for (const [kind, id] of Object.entries(tableEditActions)) {
   must<HTMLButtonElement>(id).addEventListener("click", () => vscode.postMessage({ type: "editTable", kind }));
 }
+
+/** Whether the server accepts toggling cells of the current relationship matrix. */
+let matrixCellsEditable = false;
+
+// Double-clicking a relationship matrix cell adds or removes the relationship it stands for.
+canvas.addEventListener("dblclick", (event) => {
+  if (!matrixCellsEditable) return;
+  const cell = (event.target as Element | null)?.closest?.(".grid-relationship-matrix-cell");
+  const row = Number(cell?.getAttribute("data-row-index"));
+  const column = Number(cell?.getAttribute("data-column-index"));
+  if (!cell || !Number.isInteger(row) || !Number.isInteger(column)) return;
+  event.preventDefault();
+  vscode.postMessage({ type: "toggleMatrixCell", row, column });
+});
 must<HTMLFormElement>("table-edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (tableEditId === undefined || tableEditSave.disabled) return;
@@ -570,7 +585,10 @@ window.addEventListener("message", (event: MessageEvent) => {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
   } else if (message.type === "tableEditAffordances") {
     const affordances = message as { handle: string; kinds: string[] };
-    if (affordances.handle === viewSelect.value) showTableEditActions(affordances.kinds);
+    if (affordances.handle === viewSelect.value) {
+      showTableEditActions(affordances.kinds);
+      matrixCellsEditable = affordances.kinds.includes("matrixCell");
+    }
   } else if (message.type === "tableEditor") {
     const edit = message as { id: number; name: string; text: string; kind: string };
     tableEditId = edit.id;

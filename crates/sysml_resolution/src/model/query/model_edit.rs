@@ -25,6 +25,8 @@ pub enum EditTarget {
     AddRequirement { view: SymbolId },
     /// The element's whole declaration.
     Delete(SymbolId),
+    /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
+    AddSatisfy { requirement: SymbolId, by: SymbolId },
     /// The value `feature` is given where `owner` declares it. A value written on a definition
     /// and inherited by `owner` is not `owner`'s to edit.
     FeatureValue { owner: SymbolId, feature: SymbolId },
@@ -103,6 +105,9 @@ impl EditRefusal {
                 "The view exposes no package's members (`expose Package::*`), so a new element would not appear in it."
             }
             (Self::Absent, EditTarget::Delete(_)) => "The element has no declaration to delete.",
+            (Self::Absent, EditTarget::AddSatisfy { .. }) => {
+                "The requirement and the element share no namespace to declare the relationship in."
+            }
             (Self::Referenced(_), EditTarget::ShortName(_)) => {
                 "References use this short name. Change them before removing it."
             }
@@ -143,9 +148,12 @@ pub enum EditPlan {
 }
 
 /// What kind of member an insertion declares; its spelling belongs to the materializer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NewMember {
+    /// Named by the edit's value.
     RequirementUsage,
+    /// The two ends, spelled as references from the owner.
+    Satisfy { requirement: Box<str>, by: Box<str> },
 }
 
 impl<D> SemanticModel<D> {
@@ -221,6 +229,39 @@ impl<D> SemanticModel<D> {
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
                     member: NewMember::RequirementUsage,
+                })
+            }
+            EditTarget::AddSatisfy { requirement, by } => {
+                let ends = [requirement, by].map(|end| {
+                    self.single_declaration::<()>(end)
+                        .map_err(|_| EditRefusal::Unresolved)
+                });
+                let [requirement, by] = [ends[0].clone()?, ends[1].clone()?];
+                let owners = |id: DeclarationId| {
+                    std::iter::successors(
+                        self.storage.declaration(id).and_then(|d| d.owner),
+                        |owner| self.storage.declaration(*owner).and_then(|d| d.owner),
+                    )
+                };
+                let owner = owners(requirement)
+                    .find(|owner| owners(by).any(|other| other == *owner))
+                    .ok_or(EditRefusal::Absent)?;
+                let owner = self
+                    .editable_declaration(self.symbol_id(owner).ok_or(EditRefusal::Unresolved)?)?;
+                let spelling = |end: DeclarationId| {
+                    let owner = self.normative_qualified_name(owner, 0)?;
+                    self.normative_qualified_name(end, 0)?
+                        .strip_prefix(&format!("{owner}::"))
+                        .map(Into::into)
+                };
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Satisfy {
+                        requirement: spelling(requirement).ok_or(EditRefusal::Ambiguous)?,
+                        by: spelling(by).ok_or(EditRefusal::Ambiguous)?,
+                    },
                 })
             }
             EditTarget::Delete(element) => {

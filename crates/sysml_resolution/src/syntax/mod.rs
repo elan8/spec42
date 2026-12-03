@@ -230,6 +230,26 @@ impl ParsedSource {
         self.enclosing_declarations(line).pop()
     }
 
+    /// The outline node of the declaration whose whole extent starts exactly at `start`: how a
+    /// semantic declaration's authored span names its syntax.
+    pub fn declaration_starting_at(&self, start: crate::TextPosition) -> Option<SyntaxOutlineNode> {
+        fn find(
+            nodes: &[SyntaxOutlineNode],
+            start: crate::TextPosition,
+        ) -> Option<&SyntaxOutlineNode> {
+            nodes.iter().find_map(|node| {
+                if (node.range.start_line, node.range.start_character)
+                    == (start.line, start.character)
+                {
+                    Some(node)
+                } else {
+                    find(&node.children, start)
+                }
+            })
+        }
+        find(&self.outline(), start).cloned()
+    }
+
     /// Every declaration whose extent covers `line`, outermost first.
     pub fn enclosing_declarations(&self, line: u32) -> Vec<SyntaxOutlineNode> {
         fn descend(nodes: &[SyntaxOutlineNode], line: u32, out: &mut Vec<SyntaxOutlineNode>) {

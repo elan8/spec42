@@ -40,6 +40,9 @@ pub(super) enum ViewEditTarget {
     AddRow,
     /// The element on a table row, deleted.
     Delete { row: usize },
+    /// A relationship matrix cell, toggled: the authored relationship it shows is removed, or
+    /// one is added. Rows and columns index the rendered grid's.
+    MatrixCell { row: usize, column: usize },
     /// The value of the feature a table cell shows.
     FeatureValue { row: usize, column: usize },
 }
@@ -83,8 +86,8 @@ impl Backend {
         &self,
         params: ModelEditParams,
     ) -> Result<ModelEditResult> {
-        let (state, view, rows) = self.view_rows(&params.view).await?;
-        let target = edit_target(view, &rows, params.target)?;
+        let (state, context) = self.view_context(&params.view).await?;
+        let target = context.edit_target(params.target)?;
         let snapshot = ServerStateSnapshot::new(&state, false);
         let edit =
             language_service::model_editing::model_edit(&snapshot, target, params.value.as_deref())
@@ -172,9 +175,16 @@ impl Backend {
         &self,
         params: ViewAddress,
     ) -> Result<ModelEditAffordances> {
-        let (state, view, rows) = self.view_rows(&params).await?;
+        let (state, context) = self.view_context(&params).await?;
         let snapshot = ServerStateSnapshot::new(&state, false);
-        let targets = rows
+        let cells = context.matrix.iter().flat_map(|matrix| {
+            (0..matrix.rows.len()).flat_map(move |row| {
+                (0..matrix.columns.len())
+                    .map(move |column| ViewEditTarget::MatrixCell { row, column })
+            })
+        });
+        let targets = context
+            .rows
             .iter()
             .enumerate()
             .flat_map(|(row, entry)| {
@@ -192,9 +202,10 @@ impl Backend {
                         .map(move |&column| ViewEditTarget::FeatureValue { row, column }),
                 )
             })
-            .chain([ViewEditTarget::AddRow])
+            .chain((!context.rows.is_empty()).then_some(ViewEditTarget::AddRow))
+            .chain(cells)
             .filter(|target| {
-                edit_target(view, &rows, *target).is_ok_and(|target| {
+                context.edit_target(*target).is_ok_and(|target| {
                     language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
                 })
             })
@@ -202,12 +213,9 @@ impl Backend {
         Ok(ModelEditAffordances { targets })
     }
 
-    /// The current state and the table rows of the view the client rendered, provided that view
-    /// was projected from the current publication.
-    async fn view_rows(
-        &self,
-        view: &ViewAddress,
-    ) -> Result<(Arc<ServerState>, SymbolId, Box<[DiagramTableRow]>)> {
+    /// The current state and what the view the client rendered addresses, provided that view was
+    /// projected from the current publication.
+    async fn view_context(&self, view: &ViewAddress) -> Result<(Arc<ServerState>, ViewContext)> {
         let owner = self
             .projects
             .query_handle_for_uri(&view.project_uri, None)
@@ -223,20 +231,91 @@ impl Backend {
         }
         let service = Arc::clone(&self.generator_service);
         let handle = view.view_handle.clone();
-        let (view, rows) = tokio::task::spawn_blocking(move || {
+        let context = tokio::task::spawn_blocking(move || {
             let model = service
                 .model_for(publication)
                 .map_err(Error::invalid_params)?;
             let error =
                 |error: generator_api::ModelQueryError| Error::invalid_params(error.to_string());
-            Ok::<_, Error>((
-                model.diagram_view_identity(&handle).map_err(error)?,
-                model.diagram_table_rows(&handle).map_err(error)?,
-            ))
+            // A view without a table or a matrix simply addresses none.
+            fn optional<T>(
+                result: std::result::Result<T, generator_api::ModelQueryError>,
+            ) -> Result<Option<T>> {
+                match result {
+                    Ok(value) => Ok(Some(value)),
+                    Err(generator_api::ModelQueryError::Unsupported(_)) => Ok(None),
+                    Err(other) => Err(Error::invalid_params(other.to_string())),
+                }
+            }
+            Ok::<_, Error>(ViewContext {
+                view: model.diagram_view_identity(&handle).map_err(error)?,
+                rows: optional(model.diagram_table_rows(&handle))?.unwrap_or_default(),
+                matrix: optional(model.diagram_matrix(&handle))?,
+            })
         })
         .await
         .map_err(|_| Error::internal_error())??;
-        Ok((state, view, rows))
+        Ok((state, context))
+    }
+}
+
+/// What a rendered view addresses: its identity, its table rows and its relationship matrix.
+struct ViewContext {
+    view: SymbolId,
+    rows: Box<[DiagramTableRow]>,
+    matrix: Option<generator_api::DiagramMatrix>,
+}
+
+impl ViewContext {
+    /// The semantic target a view address names.
+    fn edit_target(&self, target: ViewEditTarget) -> Result<EditTarget> {
+        if let ViewEditTarget::MatrixCell { row, column } = target {
+            return self.matrix_target(row, column);
+        }
+        edit_target(self.view, &self.rows, target)
+    }
+
+    /// A toggle of a satisfaction matrix cell: delete the one authored `satisfy` it shows, or add
+    /// one where it shows none. Other relationship kinds, and cells that show a relationship
+    /// that is not authored as a `satisfy`, are not toggled.
+    fn matrix_target(&self, row: usize, column: usize) -> Result<EditTarget> {
+        use spec42_generator_protocol::{
+            DiagramMatrixRelationship, RelationshipKind, RelationshipProvenance,
+        };
+        let matrix = self.matrix.as_ref().ok_or_else(|| {
+            refusal(
+                "unresolved",
+                "The selected view is not a relationship matrix.",
+            )
+        })?;
+        if matrix.relationship != DiagramMatrixRelationship::Satisfaction {
+            return Err(refusal(
+                "unsupported",
+                "Only satisfaction matrices can add or remove relationships.",
+            ));
+        }
+        let (source, target) = matrix
+            .ends(row, column)
+            .ok_or_else(|| refusal("unresolved", "The selected matrix cell is unavailable."))?;
+        let shown = matrix.relationships(row, column).collect::<Vec<_>>();
+        let authored = shown
+            .iter()
+            .filter(|relationship| {
+                relationship.kind == RelationshipKind::Satisfy
+                    && relationship.provenance == RelationshipProvenance::Authored
+            })
+            .collect::<Vec<_>>();
+        match (shown.len(), authored.as_slice()) {
+            (0, _) => Ok(EditTarget::AddSatisfy {
+                requirement: target,
+                by: source,
+            }),
+            (1, [satisfy]) => Ok(EditTarget::Delete(satisfy.declaration)),
+            _ => Err(refusal(
+                "not-authored",
+                "The cell shows a relationship that is not one authored `satisfy`. Edit it in the source.",
+            )),
+        }
     }
 }
 
@@ -254,6 +333,12 @@ fn edit_target(
         ViewEditTarget::Name { row: index } => EditTarget::Name(row(index)?.element),
         ViewEditTarget::ShortName { row: index } => EditTarget::ShortName(row(index)?.element),
         ViewEditTarget::AddRow => EditTarget::AddRequirement { view },
+        ViewEditTarget::MatrixCell { .. } => {
+            return Err(refusal(
+                "unresolved",
+                "The selected view is not a relationship matrix.",
+            ))
+        }
         ViewEditTarget::Delete { row: index } => EditTarget::Delete(row(index)?.element),
         ViewEditTarget::Documentation { row: index } => {
             EditTarget::Documentation(row(index)?.element)
