@@ -47,6 +47,10 @@ pub(super) enum ViewEditTarget {
     },
     /// The element a diagram node shows, deleted.
     DeleteNode { node: String },
+    /// Offered on a node that can be one end of a connection; not an edit itself.
+    ConnectFrom { node: String },
+    /// A `connect` between the features two diagram nodes show, in their shared context.
+    Connect { from: String, to: String },
     /// The name of the element on a table row.
     Name { row: usize },
     /// The short name (identifier) of the element on a table row.
@@ -273,22 +277,34 @@ impl Backend {
                     .map(move |column| ViewEditTarget::MatrixCell { row, column })
             })
         });
-        let nodes = context.nodes.iter().flat_map(|(node, _)| {
-            [
-                ViewEditTarget::RenameNode { node: node.clone() },
-                ViewEditTarget::DeleteNode { node: node.clone() },
-            ]
-            .into_iter()
-            .chain(
-                [NodeUsage::Part, NodeUsage::Port, NodeUsage::Attribute].map(|usage| {
-                    ViewEditTarget::AddUsage {
-                        node: node.clone(),
-                        usage,
-                        typed_by: None,
-                    }
-                }),
-            )
-        });
+        let nodes = context
+            .nodes
+            .iter()
+            .map(|node| &node.presentation_key)
+            .flat_map(|node| {
+                [
+                    ViewEditTarget::RenameNode { node: node.clone() },
+                    ViewEditTarget::DeleteNode { node: node.clone() },
+                ]
+                .into_iter()
+                .chain(
+                    [NodeUsage::Part, NodeUsage::Port, NodeUsage::Attribute].map(|usage| {
+                        ViewEditTarget::AddUsage {
+                            node: node.clone(),
+                            usage,
+                            typed_by: None,
+                        }
+                    }),
+                )
+            });
+        let connectable = context
+            .nodes
+            .iter()
+            .filter(|node| context.publication.edits().connectable(&node.path))
+            .map(|node| ViewEditTarget::ConnectFrom {
+                node: node.presentation_key.clone(),
+            })
+            .collect::<Vec<_>>();
         let targets = context
             .rows
             .iter()
@@ -316,6 +332,7 @@ impl Backend {
                     language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
                 })
             })
+            .chain(connectable)
             .collect();
         Ok(ModelEditAffordances { targets })
     }
@@ -373,8 +390,7 @@ struct ViewContext {
     publication: Arc<sysml_query::resolved_slice::PublishedModel>,
     /// `None` for a default view, which the model does not declare.
     view: Option<SymbolId>,
-    /// Each diagram node's presentation key and the element it shows.
-    nodes: Vec<(String, SymbolId)>,
+    nodes: Vec<generator_api::DiagramNodeAddress>,
     rows: Box<[DiagramTableRow]>,
     matrix: Option<generator_api::DiagramMatrix>,
 }
@@ -400,11 +416,17 @@ impl ViewContext {
 
     /// The semantic target a view address names.
     fn edit_target(&self, target: ViewEditTarget) -> Result<EditTarget> {
-        let node = |key: &str| {
+        let path = |key: &str| {
             self.nodes
                 .iter()
-                .find(|(candidate, _)| candidate == key)
-                .map(|(_, element)| *element)
+                .find(|candidate| candidate.presentation_key == key)
+                .map(|candidate| candidate.path.clone())
+                .ok_or_else(|| refusal("unresolved", "The selected diagram node is unavailable."))
+        };
+        let node = |key: &str| {
+            path(key)?
+                .last()
+                .copied()
                 .ok_or_else(|| refusal("unresolved", "The selected diagram node is unavailable."))
         };
         match &target {
@@ -417,6 +439,18 @@ impl ViewContext {
                 });
             }
             ViewEditTarget::DeleteNode { node: key } => return Ok(EditTarget::Delete(node(key)?)),
+            ViewEditTarget::Connect { from, to } => {
+                return Ok(EditTarget::Connect {
+                    from: path(from)?,
+                    to: path(to)?,
+                })
+            }
+            ViewEditTarget::ConnectFrom { .. } => {
+                return Err(refusal(
+                    "unsupported",
+                    "Choose the other end of the connection.",
+                ))
+            }
             ViewEditTarget::AddUsage {
                 node: key,
                 usage,
@@ -500,6 +534,8 @@ fn edit_target(
         | ViewEditTarget::RenameNode { .. }
         | ViewEditTarget::ExposeElement { .. }
         | ViewEditTarget::DeleteNode { .. }
+        | ViewEditTarget::Connect { .. }
+        | ViewEditTarget::ConnectFrom { .. }
         | ViewEditTarget::AddUsage { .. } => {
             return Err(refusal(
                 "unresolved",

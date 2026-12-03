@@ -48,7 +48,9 @@ type ModelEditTarget =
   | { kind: "renameNode"; node: string }
   | { kind: "deleteNode"; node: string }
   | { kind: "addUsage"; node: string; usage: NodeUsage; typedBy?: string }
-  | { kind: "exposeElement"; qualifiedName: string };
+  | { kind: "exposeElement"; qualifiedName: string }
+  | { kind: "connectFrom"; node: string }
+  | { kind: "connect"; from: string; to: string };
 type NodeUsage = "part" | "port" | "attribute";
 /** The named element an applied edit declared, as `spec42/modelEdit` reports it. */
 type CreatedElement = { qualifiedName: string; location: { uri: string; range: { start: { line: number; character: number } } } };
@@ -56,7 +58,7 @@ type ModelEditResult =
   | { state: "ready"; text: string; documentUri: string }
   | { state: "applied"; created?: CreatedElement };
 /** A node context-menu action: what the menu entry asks the server to do. */
-export type NodeEditAction = "rename" | "delete" | NodeUsage;
+export type NodeEditAction = "rename" | "delete" | "connect" | NodeUsage;
 const MODEL_EDIT_KINDS: readonly ModelEditTarget["kind"][] = ["name", "shortName", "documentation", "featureValue", "addRow", "delete"];
 type TableEditTarget = { id: number; artifact: RenderedArtifact; viewHandle: string; target: ModelEditTarget };
 
@@ -773,7 +775,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (!artifact || !viewHandle || !table || this.presentationState !== "ready") return;
     const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).flatMap((target) => {
       if (target.kind === "renameNode" || target.kind === "deleteNode" || target.kind === "addUsage" ||
-          target.kind === "matrixCell" || target.kind === "exposeElement") return [];
+          target.kind === "matrixCell" || target.kind === "exposeElement" ||
+          target.kind === "connectFrom" || target.kind === "connect") return [];
       if (target.kind === "addRow") return { label: "New requirement", description: undefined, target };
       const row = table.rows[target.row];
       const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
@@ -832,11 +835,32 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const artifact = this.lastArtifact;
     const viewHandle = this.selectedHandle;
     if (typeof node !== "string" || !artifact || !viewHandle || this.presentationState !== "ready") return;
+    const offered = artifact.editTargets ?? [];
+    const nodes = artifact.product.projection.nodes;
+    const name = nodes.find((candidate) => candidate.presentationKey === node)?.name ?? "the element";
+    if (action === "connect") {
+      if (!offered.some((target) => target.kind === "connectFrom" && target.node === node)) return;
+      const ends = offered.flatMap((target) => {
+        if (target.kind !== "connectFrom" || target.node === node) return [];
+        const end = nodes.find((candidate) => candidate.presentationKey === target.node);
+        const owner = typeof end?.owner === "number" ? nodes[end.owner]?.name : undefined;
+        return [{ label: end?.name ?? "Unnamed", description: owner ? `in ${owner}` : undefined, node: target.node }];
+      });
+      const end = await vscode.window.showQuickPick(ends, { title: `Connect ${name} to`, placeHolder: "Choose the other end" });
+      if (!end) return;
+      try {
+        const result = await this.requestTableEdit(
+          { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect", from: node, to: end.node } }, "");
+        if (result.state !== "applied") throw new Error("The connection was not added.");
+      } catch (error) {
+        void vscode.window.showWarningMessage(this.tableEditError(error));
+      }
+      return;
+    }
     const target: ModelEditTarget = action === "rename" ? { kind: "renameNode", node }
       : action === "delete" ? { kind: "deleteNode", node }
       : { kind: "addUsage", node, usage: action };
-    if (!(artifact.editTargets ?? []).some((offered) => JSON.stringify(offered) === JSON.stringify(target))) return;
-    const name = artifact.product.projection.nodes.find((candidate) => candidate.presentationKey === node)?.name ?? "the element";
+    if (!offered.some((candidate) => JSON.stringify(candidate) === JSON.stringify(target))) return;
     const edit = { id: ++this.tableEditId, artifact, viewHandle, target };
     try {
       let value = "";
@@ -1117,6 +1141,7 @@ function describeError(error: unknown): string {
 /** The context-menu command of each node edit; contributed in package.json. */
 const NODE_EDIT_COMMANDS: Record<NodeEditAction, string> = {
   rename: "spec42.diagram.renameElement",
+  connect: "spec42.diagram.connect",
   delete: "spec42.diagram.deleteElement",
   part: "spec42.diagram.addPart",
   port: "spec42.diagram.addPort",
@@ -1136,7 +1161,7 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
     vscode.commands.registerCommand("spec42.diagram.export", () => provider.exportView()),
     vscode.commands.registerCommand("spec42.diagram.addViewToModel", () => provider.addViewToModel()),
-    ...(["rename", "delete", "part", "port", "attribute"] as const).map((action) =>
+    ...(["rename", "delete", "connect", "part", "port", "attribute"] as const).map((action) =>
       vscode.commands.registerCommand(NODE_EDIT_COMMANDS[action], (context: unknown) => provider.nodeEdit(action, context))),
   );
 }

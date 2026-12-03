@@ -1084,6 +1084,96 @@ fn diagram_usages_are_typed_by_a_chosen_definition() {
     assert_eq!(refusal_code(&response), "wrong-type");
 }
 
+#[test]
+fn interconnection_ports_are_connected_in_their_shared_context() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Plant.sysml");
+    let text = concat!(
+        "package Plant {\n",
+        "    port def Shaft;\n",
+        "    part def Engine { port output : Shaft; }\n",
+        "    part def Gearbox { port input : Shaft; }\n",
+        "    part def Drive {\n",
+        "        part engine : Engine;\n",
+        "        part gearbox : Gearbox;\n",
+        "    }\n",
+        "    part drive : Drive;\n",
+        "    view wiring : StandardViewDefinitions::InterconnectionView {\n",
+        "        expose drive;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "wiring")
+        .expect("wiring view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    let key = |name: &str| {
+        nodes
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| {
+                panic!(
+                    "node {name} in {:?}",
+                    nodes.iter().map(|node| &node["name"]).collect::<Vec<_>>()
+                )
+            })["presentationKey"]
+            .clone()
+    };
+    let (output, input, engine, drive) = (key("output"), key("input"), key("engine"), key("drive"));
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    for node in [&output, &input, &engine] {
+        assert!(
+            offered.contains(&json!({ "kind": "connectFrom", "node": node })),
+            "{affordances}"
+        );
+    }
+
+    let connect = |from: &serde_json::Value, to: &serde_json::Value| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "connect", "from": from, "to": to }, "value": "",
+        })
+    };
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect(&output, &input));
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    assert_eq!(
+        edit.expect("workspace edit")["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 8, "character": 22 }, "end": { "line": 8, "character": 23 } },
+            "newText": " {\n        connect engine.output to gearbox.input;\n    }"
+        }])
+    );
+    // An end cannot contain the other.
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect(&drive, &output));
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "not-connectable");
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

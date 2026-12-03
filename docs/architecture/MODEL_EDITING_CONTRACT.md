@@ -6,8 +6,8 @@ materialized as source edits against that publication's syntax tree, and applied
 an ordinary versioned workspace edit with its own undo and redo.
 
 This contract covers element tables and relationship matrices (#554) and the General and
-Interconnection views (#555): renaming, deleting and adding usages from a node's context menu so
-far; connections and persisted layout follow. Behaviour views are out of scope.
+Interconnection views (#555): renaming, deleting, adding typed usages and connecting from a node's
+context menu; persisted layout follows. Behaviour views are out of scope.
 
 ## Layers
 
@@ -38,6 +38,7 @@ range, display text or a row index.
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
 | `AddUsage { owner, kind, typed_by }` | `InsertMember { owner, member: Usage { kind, typed_by } }` | a `part`, `port` or `attribute` usage named by the value, last in the owner, typed by the chosen definition; refused as `not-ownable` where the owner's kind cannot own it and `wrong-type` where the definition cannot type it; a `;` owner gains a body |
+| `Connect { from, to }` | `InsertMember { owner, member: Connect }` | `connect a.p to b.q;` between two port or part usages given as occurrence paths, in the last element the paths share, each end a feature chain from it; with no shared element, in the nearest namespace owning both roots. Refused as `not-connectable` for other ends or when one end contains the other |
 | `AddExpose { view, element }` | `InsertMember { owner: view, member: Expose }` | `expose X;` in the view's body, `X` spelled from the nearest namespace owning both; refused as `filtered` when the view's filters exclude the element, `already-exposed`, or (host) `absent` for a default view |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
@@ -109,7 +110,8 @@ A request names the view handle and model digest of the product the modeller see
 address: `{ "kind": "name" | "shortName" | "documentation" | "delete", "row" }`,
 `{ "kind": "featureValue", "row", "column" }`, `{ "kind": "addRow" }`, or
 `{ "kind": "renameNode" | "deleteNode", "node" }` and
-`{ "kind": "addUsage", "node", "usage": "part" | "port" | "attribute" }` for a diagram node, where
+`{ "kind": "addUsage", "node", "usage": "part" | "port" | "attribute", "typedBy"? }` and
+`{ "kind": "connect", "from", "to" }` for diagram nodes, where
 `node` is the node's presentation key (`generator_api::diagram_nodes` maps it to the element), or
 `{ "kind": "matrixCell", "row", "column" }` for a relationship matrix, whose rows and columns
 index the rendered grid's. `generator_api::diagram_matrix` gives a matrix's rows, columns and
@@ -125,6 +127,11 @@ of that publication. A table row carries the element it shows and, per custom ce
 the cell shows (`cell_features`). A digest that is not current gives `ContentModified`, and the
 client refreshes the view. The workspace edit carries each document's editor version, so the editor
 rejects an edit planned against text it no longer holds.
+
+A node's occurrence path (`generator_api::diagram_nodes`) is how a connection end is addressed:
+the same port in two contexts is two ends. Affordances include `{ "kind": "connectFrom", "node" }`
+for every node whose path ends at a connectable feature (`edits().connectable`); it is not an edit
+itself, but tells the client which nodes the menu offers as ends.
 
 ### Editability
 

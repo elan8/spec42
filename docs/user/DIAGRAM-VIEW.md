@@ -135,6 +135,9 @@ The menu shows only the edits the language server accepts for that element:
   workspace and libraries, or **No type**: `part front : Wheel;`. The type is written the way it
   resolves from that place, with its full qualified name where a shorter one would be ambiguous. An element written as `part def Engine;` gets a body.
   A port can be added only to an element that can own one, such as a part or port definition.
+- **Connect to...** on a port or part asks for the other end, from the ports and parts the view
+  shows, and adds `connect engine.output to gearbox.input;` to the element both ends are inside,
+  as drawn. A `part drive : Drive;` gets a body for it.
 - **Delete...** removes the element's declaration after you confirm. It is refused while
   another element still refers to it.
 

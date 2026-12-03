@@ -974,6 +974,12 @@ impl PublishedResolution {
         self.model.usage_types(kind)
     }
 
+    /// Whether the occurrence path ends at a feature a connection can join; see
+    /// [`EditTarget::Connect`].
+    pub fn connectable(&self, path: &[SymbolId]) -> bool {
+        self.model.connectable_path(path).is_ok()
+    }
+
     /// Plan a model edit requested from a view; see [`EditTarget`].
     pub fn plan_edit(
         &self,

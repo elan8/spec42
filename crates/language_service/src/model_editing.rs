@@ -78,7 +78,7 @@ pub fn model_edit(
         .ok_or_else(ModelEditError::stale)?;
     let plan = model
         .edits()
-        .plan(target, value)
+        .plan(target.clone(), value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
     let sources = Sources { workspace, model };
     let mut created = None;
@@ -123,6 +123,7 @@ pub fn model_edit(
                             format!("satisfy {requirement} by {by};")
                         }
                         NewMember::Expose { element } => format!("expose {element};"),
+                        NewMember::Connect { from, to } => format!("connect {from} to {to};"),
                     };
                     let (range, text) = match declaration.body_range {
                         Some(body) => {

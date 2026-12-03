@@ -243,6 +243,11 @@
         "category": "Spec42"
       },
       {
+        "command": "spec42.diagram.connect",
+        "title": "Connect to...",
+        "category": "Spec42"
+      },
+      {
         "command": "spec42.diagram.deleteElement",
         "title": "Delete...",
         "category": "Spec42"
@@ -434,6 +439,11 @@
           "group": "2_add@3"
         },
         {
+          "command": "spec42.diagram.connect",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42Connect",
+          "group": "2_add@4"
+        },
+        {
           "command": "spec42.diagram.deleteElement",
           "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42Delete",
           "group": "3_delete@1"
@@ -465,6 +475,10 @@
         },
         {
           "command": "spec42.diagram.deleteElement",
+          "when": "false"
+        },
+        {
+          "command": "spec42.diagram.connect",
           "when": "false"
         },
         {
