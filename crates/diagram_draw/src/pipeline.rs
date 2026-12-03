@@ -129,7 +129,7 @@ pub struct ManualLayoutDrawing {
 }
 
 /// Draw with `positions`, keyed by presentation key and relative to each node's drawn parent.
-/// Only a general view takes manual positions; other kinds draw as laid out.
+/// General and interconnection views take manual positions; other kinds draw as laid out.
 pub fn render_svg_with_manual_layout(
     payload: &Value,
     theme: &Theme,
@@ -140,9 +140,8 @@ pub fn render_svg_with_manual_layout(
 ) -> Result<ManualLayoutDrawing, PipelineError> {
     let mut draw_input = draw_input_from_payload_with_disclosure(payload, disclosure)?;
     let mut frames = std::collections::BTreeMap::new();
-    if crate::json_util::as_string(crate::json_util::field(&draw_input, "view"), "")
-        == "general-view"
-    {
+    let view = crate::json_util::as_string(crate::json_util::field(&draw_input, "view"), "");
+    if view == "general-view" || view == "interconnection-view" {
         // Drawn node ids index the product's nodes.
         let keys = crate::json_util::as_array(crate::json_util::field(
             crate::json_util::field(payload, "projection"),

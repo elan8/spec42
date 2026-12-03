@@ -1967,3 +1967,65 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
     }
     assert_ne!(moved.svg, laid_out.svg);
 }
+
+#[test]
+fn a_moved_interconnection_part_takes_its_parts_and_ports_along() {
+    use diagram_draw::manual_layout::ManualPosition;
+    use diagram_draw::pipeline::render_svg_with_manual_layout;
+    use std::collections::BTreeMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let theme = diagram_draw::theme::theme_for_scheme("light");
+    let draw = |positions: &BTreeMap<String, ManualPosition>| {
+        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
+            .expect("drawing")
+    };
+    let laid_out = draw(&BTreeMap::new());
+    let (assembly, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(_, frame)| frame.parent.is_none())
+        .expect("a top-level part");
+    let moved = draw(&BTreeMap::from([(
+        assembly.clone(),
+        ManualPosition {
+            x: frame.x + 300.0,
+            y: frame.y,
+        },
+    )]));
+    for (key, before) in &laid_out.frames {
+        assert_eq!(
+            (moved.frames[key].x, moved.frames[key].y),
+            (before.x + 300.0, before.y),
+            "everything here is inside {assembly}"
+        );
+    }
+    // The connectors' ends sit on ports that moved with their parts.
+    let ends = |input: &serde_json::Value| {
+        input["interconnectionLayout"]["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|edge| {
+                let points = edge["routePoints"].as_array().unwrap();
+                let x = |point: &serde_json::Value| point["x"].as_f64().unwrap();
+                (x(&points[0]), x(points.last().unwrap()))
+            })
+            .collect::<Vec<_>>()
+    };
+    let positions = BTreeMap::from([(assembly.clone(), ManualPosition { x: frame.x + 300.0, y: frame.y })]);
+    let mut input = diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let before = ends(&input);
+    diagram_draw::manual_layout::apply_manual_positions(
+        &mut input,
+        &positions
+            .values()
+            .map(|position| ("n:0".to_owned(), *position))
+            .collect(),
+    );
+    for ((start, end), (moved_start, moved_end)) in before.iter().zip(ends(&input)) {
+        assert_eq!((moved_start, moved_end), (start + 300.0, end + 300.0));
+    }
+    assert_ne!(moved.svg, laid_out.svg);
+}

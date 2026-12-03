@@ -1,4 +1,4 @@
-//! Positions a reader chose for nodes of a laid-out general view.
+//! Positions a reader chose for nodes of a laid-out general or interconnection view.
 //!
 //! Layout places every node; a reader may then move some. A moved node keeps its saved position
 //! relative to the node it is drawn inside (the canvas for a top-level node), so moving a
@@ -111,7 +111,11 @@ pub fn apply_manual_positions(draw_input: &mut Value, positions: &HashMap<String
         }
     }
     write_boxes(draw_input, &boxes);
-    reroute(draw_input, &boxes, &parents, &moved);
+    if draw_input.get("interconnectionLayout").is_some() {
+        reroute_connectors(draw_input, &boxes, &parents, &moved);
+    } else {
+        reroute(draw_input, &boxes, &parents, &moved);
+    }
 }
 
 /// Every laid-out node's frame, keyed by node id.
@@ -135,7 +139,8 @@ pub fn node_frames(draw_input: &Value) -> BTreeMap<String, NodeFrame> {
         .collect()
 }
 
-/// Each nested node's drawn container: the node its `owner` names, when that node is drawn.
+/// Each nested node's drawn container, when that node is drawn: the part an interconnection
+/// view draws it inside (`containerId`), or in a general view the node its `owner` names.
 fn drawn_parents(draw_input: &Value) -> HashMap<String, String> {
     let nodes = as_array(field(draw_input, "nodes"));
     let drawn = nodes
@@ -145,8 +150,11 @@ fn drawn_parents(draw_input: &Value) -> HashMap<String, String> {
     nodes
         .iter()
         .filter_map(|node| {
-            let owner = field(field(node, "attributes"), "owner").as_u64()?;
-            let parent = format!("n:{owner}");
+            let attributes = field(node, "attributes");
+            let parent = match field(attributes, "containerId") {
+                Value::String(container) if !container.is_empty() => container.clone(),
+                _ => format!("n:{}", field(attributes, "owner").as_u64()?),
+            };
             drawn
                 .contains(&parent)
                 .then(|| (as_string(field(node, "id"), ""), parent))
@@ -169,8 +177,14 @@ fn node_boxes(draw_input: &Value) -> BTreeMap<String, Rect> {
 }
 
 fn write_boxes(draw_input: &mut Value, boxes: &BTreeMap<String, Rect>) {
-    if let Some(nodes) = draw_input.get_mut("nodes").and_then(Value::as_array_mut) {
-        for node in nodes {
+    // An interconnection view keeps its parts' boxes, and its containers', in its layout too.
+    for list in ["/nodes", "/interconnectionLayout/nodes", "/interconnectionLayout/containers"] {
+        for node in draw_input
+            .pointer_mut(list)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
             let id = as_string(field(node, "id"), "");
             if let Some(&(x, y, width, height)) = boxes.get(&id) {
                 node["x"] = json!(x);
@@ -231,5 +245,70 @@ fn reroute(
                 "endPoint": point(*last),
             }],
         });
+    }
+}
+
+/// An interconnection view's connectors run between ports, which sit at anchors relative to
+/// their part: route again each connector whose ports' parts moved.
+fn reroute_connectors(
+    draw_input: &mut Value,
+    boxes: &BTreeMap<String, Rect>,
+    parents: &HashMap<String, String>,
+    moved: &[String],
+) {
+    let mut ports = HashMap::<String, (String, (f64, f64))>::new();
+    for node in as_array(field(field(draw_input, "interconnectionLayout"), "nodes")) {
+        let owner = as_string(field(node, "id"), "");
+        for (port, anchor) in field(node, "portAnchors").as_object().into_iter().flatten() {
+            let point = |key: &str| field(anchor, key).as_f64().unwrap_or(0.0);
+            ports.insert(port.clone(), (owner.clone(), (point("x"), point("y"))));
+        }
+    }
+    let ancestors = |id: &str| {
+        std::iter::successors(parents.get(id).cloned(), |id| parents.get(id).cloned())
+            .collect::<Vec<_>>()
+    };
+    let Some(edges) = draw_input
+        .pointer_mut("/interconnectionLayout/edges")
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    for edge in edges {
+        let end = |key: &str| ports.get(&as_string(field(edge, key), "")).cloned();
+        let (Some((source, from)), Some((target, to))) = (end("sourcePortId"), end("targetPortId"))
+        else {
+            continue;
+        };
+        if !(moved.contains(&source) || moved.contains(&target)) {
+            continue;
+        }
+        let (Some(&source_box), Some(&target_box)) = (boxes.get(&source), boxes.get(&target)) else {
+            continue;
+        };
+        let at = |(x, y, ..): Rect, (dx, dy): (f64, f64)| (x + dx, y + dy, 0.0, 0.0);
+        let (from, to) = (at(source_box, from), at(target_box, to));
+        // A connector may cross the parts it connects and their containers; it avoids the rest.
+        let around = [
+            vec![source.clone(), target.clone()],
+            ancestors(&source),
+            ancestors(&target),
+        ]
+        .concat();
+        let obstacles = boxes
+            .iter()
+            .filter(|(id, _)| !around.contains(id))
+            .map(|(_, rect)| *rect)
+            .collect::<Vec<_>>();
+        let borders = around
+            .iter()
+            .filter_map(|id| boxes.get(id).map(|rect| (*rect, 0.0)))
+            .collect::<Vec<_>>();
+        let points = ortho_route::route_across(from, to, &obstacles, &borders, ROUTE_CLEARANCE)
+            .unwrap_or_else(|| vec![(from.0, from.1), (to.0, to.1)]);
+        edge["routePoints"] = json!(points
+            .iter()
+            .map(|(x, y)| json!({ "x": x, "y": y }))
+            .collect::<Vec<_>>());
     }
 }
