@@ -876,6 +876,129 @@ fn general_view_nodes_rename_add_usages_and_delete() {
     }
 }
 
+#[test]
+fn edits_report_what_they_created_and_views_can_expose_it() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine;\n",
+        "    }\n",
+        "    part def Spare;\n",
+        "    view narrow : StandardViewDefinitions::GeneralView {\n",
+        "        expose Car;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let views = catalog["result"]["views"].as_array().unwrap().clone();
+    let handle = |name: &str| {
+        views
+            .iter()
+            .find(|view| view["name"] == name)
+            .expect("view")["handle"]
+            .clone()
+    };
+    let (narrow, default) = (handle("narrow"), handle("General View"));
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": narrow, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let car = product["projection"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == "Car")
+        .expect("Car node")["presentationKey"]
+        .clone();
+    let params = |handle: &serde_json::Value, target: serde_json::Value, value: Option<&str>| {
+        let mut params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "target": target,
+        });
+        if let Some(value) = value {
+            params["value"] = json!(value);
+        }
+        params
+    };
+    let method = "spec42/modelEdit";
+    let (response, _) = session.request_with_workspace_edit(
+        method,
+        params(
+            &narrow,
+            json!({ "kind": "addUsage", "node": car, "usage": "part" }),
+            Some("wheel"),
+        ),
+    );
+    let target_uri = response["result"]["created"]["location"]["uri"].clone();
+    assert_eq!(
+        response["result"],
+        json!({
+            "state": "applied",
+            "created": {
+                "qualifiedName": "Vehicle::Car::wheel",
+                "location": {
+                    "uri": target_uri,
+                    "range": { "start": { "line": 3, "character": 8 }, "end": { "line": 3, "character": 8 } }
+                }
+            }
+        })
+    );
+
+    let expose = |name: &str| json!({ "kind": "exposeElement", "qualifiedName": name });
+    let ready = session.request(method, params(&narrow, expose("Vehicle::Spare"), None));
+    assert_eq!(ready["result"]["state"], "ready", "{ready}");
+    let (applied, edit) = session
+        .request_with_workspace_edit(method, params(&narrow, expose("Vehicle::Spare"), Some("")));
+    assert_eq!(applied["result"], json!({ "state": "applied" }));
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 7, "character": 0 } },
+            "newText": "        expose Spare;\n"
+        }])
+    );
+    let response = session.request(method, params(&narrow, expose("Vehicle::Car"), None));
+    assert_eq!(refusal_code(&response), "already-exposed");
+    // Edits address the view the client rendered last; a default view has no declaration.
+    let rendered = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": default, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(rendered["result"]["productJson"].as_str().unwrap()).unwrap();
+    let response = session.request(method, params(&default, expose("Vehicle::Spare"), None));
+    assert_eq!(refusal_code(&response), "absent");
+    // Node edits work on a default view as on a declared one.
+    let car = product["projection"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == "Car")
+        .expect("Car node in the default view")["presentationKey"]
+        .clone();
+    let (response, edit) = session.request_with_workspace_edit(
+        method,
+        params(
+            &default,
+            json!({ "kind": "addUsage", "node": car, "usage": "attribute" }),
+            Some("mass"),
+        ),
+    );
+    assert_eq!(
+        response["result"]["created"]["qualifiedName"], "Vehicle::Car::mass",
+        "{response}"
+    );
+    assert!(edit.is_some());
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");
