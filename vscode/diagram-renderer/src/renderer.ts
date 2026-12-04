@@ -92,6 +92,9 @@ function inertController(target: HTMLElement, disclosure: DisclosureState, messa
   };
 }
 
+/** The view kinds whose nodes a reader can drag into place. */
+const MOVABLE_VIEWS = new Set(["general-view", "interconnection-view", "action-flow-view", "state-transition-view"]);
+
 function nodeById(prepared: PreparedView, id: string): PreparedNode | undefined {
   return prepared.nodes.find((node) => node.id === id);
 }
@@ -198,7 +201,7 @@ async function renderNativeSvgView(
     }
     mountedSvg = svgNode;
     destroyTooltips = installNativeSvgTooltips(target, theme);
-    if (options.onNodeMove && (prepared.view === "general-view" || prepared.view === "interconnection-view")) {
+    if (options.onNodeMove && MOVABLE_VIEWS.has(prepared.view)) {
       installNodeDrag(svgNode, rootNode);
     }
   };
@@ -207,7 +210,7 @@ async function renderNativeSvgView(
   let draggedNode = false;
 
   /**
-   * Drag a general or interconnection view's nodes: the node and the nodes drawn inside it follow the pointer, and
+   * Drag the nodes of a view that takes manual positions: the node and the nodes drawn inside it follow the pointer, and
    * dropping reports the move in diagram units. Captured before the zoom behaviour so a press on
    * a node drags it instead of panning the view.
    */
@@ -223,8 +226,9 @@ async function renderNativeSvgView(
     };
     svgNode.addEventListener("mousedown", (event) => {
       const origin = event.target instanceof Element ? event.target : null;
-      const group = origin?.closest<SVGGElement>("[data-node-id^='n:']");
+      const group = origin?.closest<SVGGElement>("[data-node-id]");
       if (event.button !== 0 || !group || origin?.closest(".sysml-disclosure, .general-node-toggle")) return;
+      if (options.canMoveNode && !options.canMoveNode(group.getAttribute("data-node-id") ?? "")) return;
       event.stopPropagation();
       draggedNode = false;
       const id = group.getAttribute("data-node-id") ?? "";

@@ -1206,6 +1206,72 @@ fn with_pin_sides(prepared: &Value, horizontal: bool) -> Value {
 /// leaves and enters inwards. Layout placed the actions with the flows drawn between their boxes;
 /// this replaces those routes. A flow with an end that is not a parameter keeps its route.
 /// A succession that layout ran through a parameter or its name is rerouted around them too.
+/// Route an action flow's parameter flows and successions again from its nodes' current boxes,
+/// as layout routes them: after a reader moved nodes, a flow still runs between the boxes of the
+/// parameters it connects.
+pub(crate) fn reroute_action_flow_scene(scene: &mut crate::types::LaidOutScene) {
+    let horizontal = scene.meta["layoutDirection"] == "horizontal";
+    let point = |point: &Point| json!({ "x": point.x, "y": point.y });
+    let prepared = json!({
+        "nodes": scene.nodes.iter().map(|node| json!({
+            "id": node.id, "attributes": node.attributes,
+        })).collect::<Vec<_>>(),
+        "edges": scene.edges.iter().map(|edge| json!({
+            "id": edge.id, "source": edge.source, "target": edge.target,
+            "attributes": edge.attributes,
+        })).collect::<Vec<_>>(),
+    });
+    let mut sections = serde_json::Map::new();
+    let mut labels = serde_json::Map::new();
+    for edge in &scene.edges {
+        let Some(layout) = &edge.layout else {
+            continue;
+        };
+        if !layout.sections.is_empty() {
+            sections.insert(
+                edge.id.clone(),
+                json!(layout
+                    .sections
+                    .iter()
+                    .map(|section| json!({
+                        "startPoint": section.start_point.as_ref().map(point),
+                        "bendPoints": section.bend_points.iter().map(point).collect::<Vec<_>>(),
+                        "endPoint": section.end_point.as_ref().map(point),
+                    }))
+                    .collect::<Vec<_>>()),
+            );
+        }
+        if !layout.labels.is_empty() {
+            labels.insert(
+                edge.id.clone(),
+                json!(layout
+                    .labels
+                    .iter()
+                    .map(|label| json!({
+                        "x": label.x, "y": label.y, "width": label.width, "height": label.height,
+                    }))
+                    .collect::<Vec<_>>()),
+            );
+        }
+    }
+    let mut layout = json!({
+        "positions": scene.nodes.iter().map(|node| (node.id.clone(), json!({
+            "x": node.x, "y": node.y, "width": node.width, "height": node.height,
+        }))).collect::<serde_json::Map<_, _>>(),
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    });
+    route_parameter_flows(&prepared, &mut layout, horizontal);
+    for edge in &mut scene.edges {
+        let Some(routed) = layout["edgeSectionsById"].get(&edge.id) else {
+            continue;
+        };
+        if let Ok(routed) = serde_json::from_value(routed.clone()) {
+            edge.layout.get_or_insert_with(Default::default).sections = routed;
+        }
+    }
+}
+
 fn route_parameter_flows(prepared: &Value, layout: &mut Value, horizontal: bool) {
     use crate::ortho_route::{pin_route, Heading};
     let nodes = as_array(field(prepared, "nodes"));
