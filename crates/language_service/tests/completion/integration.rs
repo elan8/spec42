@@ -450,3 +450,42 @@ fn a_type_slot_offers_the_definitions_that_type_its_usage_keyword() {
     // The package a qualified name passes through stays.
     assert!(labels.iter().any(|label| label == "P"), "{labels:?}");
 }
+
+#[test]
+fn a_type_nothing_fits_offers_to_create_its_definition_in_the_enclosing_package() {
+    let path = "create.sysml";
+    let content = "package P {\n    part def Engine;\n    part wheel : Wheelz\n}\n";
+    let workspace = single_doc(path, content);
+    let items = complete(&workspace, path, position_at(2, 23))
+        .map(|result| result.items)
+        .unwrap_or_default();
+    let create = items.last().expect("a create item");
+    assert_eq!(create.label, "Create part def Wheelz");
+    assert_eq!(create.text_edit.as_ref().unwrap().new_text, "Wheelz");
+    let edit = &create.additional_edits[0];
+    assert_eq!((edit.range.start.line, edit.range.start.character), (3, 0));
+    assert_eq!(edit.replacement, "    part def Wheelz;\n");
+
+    // Something that fits: no create item.
+    let content = "package P {\n    part def Engine;\n    part wheel : En\n}\n";
+    let workspace = single_doc(path, content);
+    let items = complete(&workspace, path, position_at(2, 19))
+        .map(|result| result.items)
+        .unwrap_or_default();
+    assert!(
+        !items.iter().any(|item| item.label.starts_with("Create")),
+        "{:?}",
+        items.iter().map(|item| &item.label).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_usage_subsetting_slot_offers_no_definition_to_create() {
+    let path = "subsets.sysml";
+    let content = "package P {\n    part front :> Wheelz\n}\n";
+    let workspace = single_doc(path, content);
+    let items = complete(&workspace, path, position_at(1, 24))
+        .map(|result| result.items)
+        .unwrap_or_default();
+    assert!(!items.iter().any(|item| item.label.starts_with("Create")));
+}

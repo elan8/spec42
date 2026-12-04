@@ -441,3 +441,27 @@ fn completion_survives_incomplete_syntax() {
         labels
     );
 }
+
+#[test]
+fn completion_offers_to_create_a_definition_nothing_fits() {
+    let mut session = TestSession::new();
+    let uri = "file:///c:/spec42-lsp-tests/create_context.sysml";
+    let content = "package P {\n    part def Engine;\n    part wheel : Wheelz\n}\n";
+    session.initialize_default("test");
+    session.did_open(uri, content, 1);
+    session.barrier();
+
+    let items = completion_items(&mut session, uri, 2, 23);
+    let create = items
+        .iter()
+        .find(|item| item["label"] == "Create part def Wheelz")
+        .unwrap_or_else(|| panic!("a create item in {items:?}"));
+    assert_eq!(create["textEdit"]["newText"], "Wheelz");
+    assert_eq!(
+        create["additionalTextEdits"],
+        serde_json::json!([{
+            "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 0 } },
+            "newText": "    part def Wheelz;\n"
+        }])
+    );
+}

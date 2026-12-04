@@ -130,6 +130,10 @@ pub struct CompletionItemDto {
     pub resolve_documentation: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub import: Option<ImportCompletionDto>,
+    /// Further edits accepting the item makes in the same document, such as the declaration a
+    /// "create" item adds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub additional_edits: Vec<TextEditDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

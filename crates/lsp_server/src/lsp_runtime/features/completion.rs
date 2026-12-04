@@ -180,6 +180,15 @@ fn map_completion_item(dto: CompletionItemDto) -> CompletionItem {
         sort_text: dto.sort_text,
         preselect: Some(dto.preselect),
         deprecated: Some(dto.deprecated),
+        additional_text_edits: (!dto.additional_edits.is_empty()).then(|| {
+            dto.additional_edits
+                .into_iter()
+                .map(|edit| TextEdit {
+                    range: to_lsp_range(edit.range),
+                    new_text: edit.replacement,
+                })
+                .collect()
+        }),
         data,
         ..CompletionItem::default()
     }
@@ -312,6 +321,7 @@ mod tests {
             resolve_detail: None,
             resolve_documentation: None,
             import: None,
+            additional_edits: Vec::new(),
         });
         assert_eq!(item.kind, Some(CompletionItemKind::SNIPPET));
         assert_eq!(

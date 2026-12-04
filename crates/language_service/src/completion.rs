@@ -50,6 +50,9 @@ pub enum CompletionContext {
         prefix: String,
         qualifier: Option<String>,
         expected_kinds: Vec<ElementKind>,
+        /// The keyword of the definition a "create" item declares when nothing fits: set for a
+        /// usage's type and a definition's specialization.
+        creates: Option<&'static str>,
     },
     QualifiedReference {
         prefix: String,
@@ -143,7 +146,7 @@ pub fn complete_with_imports(
     let hints = completion_semantic_hints(workspace, &uri, &context);
     let edit_shape = completion_edit_shape(position, context.prefix());
     let mut imports_truncated = false;
-    let items = rank_completion_candidates(collect_completion_candidates(
+    let mut items = rank_completion_candidates(collect_completion_candidates(
         workspace,
         &uri,
         semantic_position,
@@ -151,6 +154,14 @@ pub fn complete_with_imports(
         &hints,
         &edit_shape,
         (include_imports && !predates_source).then_some(&mut imports_truncated),
+    ));
+    items.extend(create_definition_item(
+        workspace,
+        &uri,
+        editor_text,
+        &context,
+        &edit_shape,
+        &items,
     ));
     let mut semantic_status = workspace
         .published_model()
@@ -164,6 +175,108 @@ pub fn complete_with_imports(
         is_incomplete: imports_truncated || !semantic_status.is_complete(),
         semantic_status,
     })
+}
+
+/// When nothing offered fits the name typed in a type position, an item that keeps the name and
+/// declares the missing definition as the last member of the enclosing package (or at the end of
+/// the document), placed by the same rule as the create-definition quick fix.
+fn create_definition_item(
+    workspace: &impl WorkspaceSnapshot,
+    uri: &Url,
+    editor_text: &str,
+    context: &CompletionContext,
+    edit_shape: &CompletionEditShape,
+    offered: &[CompletionItemDto],
+) -> Option<CompletionItemDto> {
+    let CompletionContext::TypeReference {
+        prefix,
+        qualifier: None,
+        creates: Some(keyword),
+        ..
+    } = context
+    else {
+        return None;
+    };
+    let mut characters = prefix.chars();
+    let valid = characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_')
+        && characters.all(|ch| ch.is_alphanumeric() || ch == '_')
+        && !sysml_query::syntax::is_reserved_keyword(prefix);
+    let lowered = prefix.to_lowercase();
+    if !valid
+        || offered
+            .iter()
+            .any(|item| item.label.to_lowercase().starts_with(&lowered))
+    {
+        return None;
+    }
+    let declaration = format!("{keyword} def {prefix};");
+    let language = workspace
+        .parsed(uri)
+        .map(|parsed| parsed.language())
+        .unwrap_or_default();
+    let parsed =
+        sysml_query::syntax::SyntaxService::new().parse_text_with_language(editor_text, language);
+    let cursor = edit_shape.replace_range.start.line;
+    let package = innermost_package(&parsed.outline(), cursor);
+    let (at, text) = match package.and_then(|package| package.body_range) {
+        Some(body) => crate::source_edit::last_member_insertion(editor_text, &body, &declaration)?,
+        None => {
+            let end = crate::text::document_end(editor_text);
+            let separator = if editor_text.ends_with('\n') || editor_text.is_empty() {
+                ""
+            } else {
+                "\n"
+            };
+            (end, format!("{separator}{declaration}\n"))
+        }
+    };
+    Some(CompletionItemDto {
+        label: format!("Create {keyword} def {prefix}"),
+        kind: Some(CompletionItemKindDto::Snippet),
+        detail: Some(format!("Declare `{keyword} def {prefix}` and use it here")),
+        documentation: None,
+        documentation_is_markdown: false,
+        label_details: None,
+        filter_text: Some(prefix.clone()),
+        text_edit: Some(CompletionTextEditDto {
+            range: edit_shape.replace_range,
+            new_text: prefix.clone(),
+        }),
+        insert_text_format_snippet: false,
+        // Last: it is offered only when nothing else fits.
+        sort_text: Some("zzzz_create".to_owned()),
+        preselect: false,
+        deprecated: false,
+        resolve_detail: None,
+        resolve_documentation: None,
+        import: None,
+        additional_edits: vec![crate::dto::TextEditDto {
+            path: workspace.path_for_uri(uri),
+            range: TextRange::new(at, at),
+            replacement: text,
+        }],
+    })
+}
+
+/// The innermost package or library package whose declaration spans `line`.
+fn innermost_package(
+    nodes: &[sysml_query::syntax::SyntaxOutlineNode],
+    line: u32,
+) -> Option<sysml_query::syntax::SyntaxOutlineNode> {
+    use sysml_query::syntax::SyntaxOutlineKind;
+    nodes
+        .iter()
+        .filter(|node| {
+            matches!(
+                node.kind,
+                SyntaxOutlineKind::Package | SyntaxOutlineKind::LibraryPackage
+            ) && node.range.start_line <= line
+                && line <= node.range.end_line
+        })
+        .map(|node| innermost_package(&node.children, line).unwrap_or_else(|| node.clone()))
+        .next()
 }
 
 /// The kinds of element that may fill a type position: what types a usage of its keyword, or
@@ -198,10 +311,19 @@ pub fn detect_completion_context(text_before: &str) -> CompletionContext {
                 }
                 None => (None, slot.prefix.to_owned()),
             };
+            let creates = match (slot.definition, slot.relation) {
+                (_, sysml_query::syntax::SyntaxTypeRelation::Typing)
+                | (true, sysml_query::syntax::SyntaxTypeRelation::Specialization) => {
+                    sysml_query::resolved_slice::UsageKind::from_keyword(slot.keyword)
+                        .map(|kind| kind.keyword())
+                }
+                _ => None,
+            };
             return CompletionContext::TypeReference {
                 prefix,
                 qualifier,
                 expected_kinds,
+                creates,
             };
         }
     }
@@ -241,6 +363,7 @@ pub fn detect_completion_context(text_before: &str) -> CompletionContext {
             prefix,
             qualifier,
             expected_kinds,
+            creates: None,
         };
     }
 
@@ -464,6 +587,7 @@ fn collect_import_candidates(
             prefix,
             qualifier: None,
             expected_kinds,
+            ..
         } => (prefix, expected_kinds.as_slice()),
         // Inline packages/comments can leave the line-prefix recovery in General. The canonical
         // query still requires an authored typing/specialization slot and owns its kind filter.
@@ -538,6 +662,7 @@ fn collect_import_candidates(
                     target_token: token.as_str().to_owned(),
                     position: choice.range.start,
                 }),
+                additional_edits: Vec::new(),
             },
         });
     }
@@ -672,6 +797,7 @@ fn snippet_candidate(
             resolve_detail: Some(detail),
             resolve_documentation: Some(documentation),
             import: None,
+            additional_edits: Vec::new(),
         },
         tier: TIER_CONTEXTUAL_SNIPPET,
         score: 0,
@@ -713,6 +839,7 @@ fn collect_keyword_candidates(
                 resolve_detail: None,
                 resolve_documentation: None,
                 import: None,
+                additional_edits: Vec::new(),
             },
             tier: TIER_KEYWORD_FALLBACK,
             score: 0,
@@ -822,6 +949,7 @@ fn collect_symbol_candidates(
                 resolve_detail: detail,
                 resolve_documentation: documentation,
                 import: None,
+                additional_edits: Vec::new(),
             },
             tier: if qualifier.is_some() {
                 TIER_CONTEXT_COMPATIBLE_SAME_SCOPE
