@@ -64,6 +64,21 @@ pub fn apply_manual_positions(
             .or_default()
             .push(child.clone());
     }
+    // Where layout started each container's content, relative to the container. A moved child is
+    // kept at or past it, so a container only ever grows right and down: its top-left corner, which
+    // the saved positions of what it holds are relative to, stays put.
+    let mut content = BTreeMap::<String, (f64, f64)>::new();
+    for (child, parent) in &parents {
+        if let (Some(child), Some(parent_box)) = (boxes.get(child), boxes.get(parent)) {
+            let start = content
+                .entry(parent.clone())
+                .or_insert((f64::INFINITY, f64::INFINITY));
+            *start = (
+                start.0.min(child.0 - parent_box.0),
+                start.1.min(child.1 - parent_box.1),
+            );
+        }
+    }
     // Top-down, so a node's position is taken relative to where its parent ended up.
     let mut order = boxes
         .keys()
@@ -79,13 +94,17 @@ pub fn apply_manual_positions(
         let (Some(position), Some(current)) = (positions.get(&id), boxes.get(&id).copied()) else {
             continue;
         };
-        let origin = parents
-            .get(&id)
+        let parent = parents.get(&id);
+        let origin = parent
             .and_then(|parent| boxes.get(parent))
             .map_or((0.0, 0.0), |parent| (parent.0, parent.1));
+        let start = parent
+            .and_then(|parent| content.get(parent))
+            .copied()
+            .unwrap_or((f64::NEG_INFINITY, f64::NEG_INFINITY));
         let delta = (
-            origin.0 + position.x - current.0,
-            origin.1 + position.y - current.1,
+            origin.0 + position.x.max(start.0) - current.0,
+            origin.1 + position.y.max(start.1) - current.1,
         );
         let mut subtree = vec![id.clone()];
         while let Some(node) = subtree.pop() {
@@ -97,19 +116,15 @@ pub fn apply_manual_positions(
             subtree.extend(children.get(&node).into_iter().flatten().cloned());
         }
     }
-    // Bottom-up, so a container holds what moved inside it.
+    // Bottom-up, so a container holds what moved inside it, growing right and down.
     for id in order.iter().rev() {
         let (Some(kids), Some(mut rect)) = (children.get(id), boxes.get(id).copied()) else {
             continue;
         };
         for kid in kids {
             if let Some(&(x, y, width, height)) = boxes.get(kid) {
-                let right = (x + width + CONTAINER_PADDING).max(rect.0 + rect.2);
-                let bottom = (y + height + CONTAINER_PADDING).max(rect.1 + rect.3);
-                rect.0 = rect.0.min(x - CONTAINER_PADDING);
-                rect.1 = rect.1.min(y - CONTAINER_PADDING);
-                rect.2 = right - rect.0;
-                rect.3 = bottom - rect.1;
+                rect.2 = rect.2.max(x + width + CONTAINER_PADDING - rect.0);
+                rect.3 = rect.3.max(y + height + CONTAINER_PADDING - rect.1);
             }
         }
         if boxes.get(id) != Some(&rect) {
@@ -258,7 +273,26 @@ fn reroute(
                 let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
                     continue;
                 };
+                // The label boxes layout reserved move with the line, centred on its middle run.
+                let middle = points.len() / 2;
+                let centre = (
+                    (points[middle.saturating_sub(1)].0 + points[middle].0) / 2.0,
+                    (points[middle.saturating_sub(1)].1 + points[middle].1) / 2.0,
+                );
+                let labels = edge
+                    .layout
+                    .take()
+                    .map(|layout| layout.labels)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|label| crate::types::EdgeLabelBox {
+                        x: centre.0 - label.width / 2.0,
+                        y: centre.1 - label.height / 2.0,
+                        ..label
+                    })
+                    .collect();
                 edge.layout = Some(EdgeLayout {
+                    labels,
                     sections: vec![EdgeSection {
                         start_point: Some(point(first)),
                         bend_points: points[1..points.len() - 1]

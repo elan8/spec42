@@ -220,17 +220,18 @@ async function renderNativeSvgView(
       const owned = prepared.nodes.filter((node) => {
         const attributes = (node as { attributes?: { owner?: unknown; containerId?: unknown } }).attributes;
         return attributes?.containerId === id
-          || (typeof attributes?.owner === "number" && `n:${attributes.owner}` === id);
+          || (typeof attributes?.owner === "number" && `n:${attributes.owner}` === id)
+          || (typeof attributes?.owner === "string" && attributes.owner === id);
       }).map((node) => node.id);
       return [id, ...owned.flatMap(inside)];
     };
     svgNode.addEventListener("mousedown", (event) => {
+      draggedNode = false;
       const origin = event.target instanceof Element ? event.target : null;
       const group = origin?.closest<SVGGElement>("[data-node-id]");
       if (event.button !== 0 || !group || origin?.closest(".sysml-disclosure, .general-node-toggle")) return;
       if (options.canMoveNode && !options.canMoveNode(group.getAttribute("data-node-id") ?? "")) return;
       event.stopPropagation();
-      draggedNode = false;
       const id = group.getAttribute("data-node-id") ?? "";
       const groups = inside(id).flatMap((node) =>
         Array.from(rootNode.querySelectorAll<SVGGElement>(`[data-node-id="${node}"]`)));
@@ -238,6 +239,11 @@ async function renderNativeSvgView(
       const start = { x: event.clientX, y: event.clientY };
       let delta = { dx: 0, dy: 0 };
       const move = (moved: MouseEvent): void => {
+        // Released outside the view, where no mouseup reached it.
+        if (moved.buttons === 0) {
+          drop();
+          return;
+        }
         delta = { dx: (moved.clientX - start.x) / scale, dy: (moved.clientY - start.y) / scale };
         if (!draggedNode && Math.hypot(moved.clientX - start.x, moved.clientY - start.y) < 4) return;
         draggedNode = true;

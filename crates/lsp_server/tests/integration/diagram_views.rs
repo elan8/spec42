@@ -1016,6 +1016,8 @@ fn diagram_usages_are_typed_by_a_chosen_definition() {
         "    part def Trailer {\n",
         "        attribute Wheel;\n",
         "    }\n",
+        "    part def Caravan :> Trailer {\n",
+        "    }\n",
         "    view structure : StandardViewDefinitions::GeneralView {\n",
         "        expose Vehicle::*;\n",
         "    }\n",
@@ -1055,7 +1057,12 @@ fn diagram_usages_are_typed_by_a_chosen_definition() {
     };
     assert_eq!(
         types(&mut session, "part"),
-        json!(["Vehicle::Car", "Vehicle::Trailer", "Vehicle::Wheel"])
+        json!([
+            "Vehicle::Car",
+            "Vehicle::Caravan",
+            "Vehicle::Trailer",
+            "Vehicle::Wheel"
+        ])
     );
     assert!(types(&mut session, "attribute")
         .as_array()
@@ -1085,6 +1092,14 @@ fn diagram_usages_are_typed_by_a_chosen_definition() {
             add("Trailer", "part", "axle", "Vehicle::Wheel")
         ),
         "        part axle : Vehicle::Wheel;\n"
+    );
+    // Caravan inherits that attribute, which captures `Wheel` there too.
+    assert_eq!(
+        inserted(
+            &mut session,
+            add("Caravan", "part", "spare", "Vehicle::Wheel")
+        ),
+        "        part spare : Vehicle::Wheel;\n"
     );
     assert_eq!(
         inserted(

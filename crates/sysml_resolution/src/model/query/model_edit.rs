@@ -939,37 +939,28 @@ impl<D> SemanticModel<D> {
     }
 
     /// How a reference written in the body of `at` spells `end`: its qualified name relative to
-    /// the innermost namespace enclosing `at` that also owns `end`, unless a member of a namespace
-    /// in between has the same first name and would capture the reference; else its full
-    /// qualified name.
+    /// the innermost namespace enclosing `at` that also owns `end`, provided name resolution from
+    /// `at` (owned, inherited and imported names alike) finds `end` and nothing else by it; else
+    /// its full qualified name.
     fn reference_spelling(&self, at: DeclarationId, end: DeclarationId) -> Option<Box<str>> {
         let owner_of = |id: DeclarationId| self.storage.declaration(id).and_then(|d| d.owner);
         let qualified = self.normative_qualified_name(end, 0)?;
-        let mut inner = Vec::new();
+        let ancestors =
+            std::iter::successors(owner_of(end), |id| owner_of(*id)).collect::<Vec<_>>();
         for scope in std::iter::successors(Some(at), |scope| owner_of(*scope)) {
-            // The member of `scope` that `end` is, or lies within.
-            let child = std::iter::successors(Some(end), |id| owner_of(*id))
-                .find(|id| owner_of(*id) == Some(scope));
-            if let Some(child) = child {
-                let captured = self
-                    .effective_name(child)
-                    .and_then(|name| self.storage.symbols.find(name))
-                    .is_none_or(|symbol| {
-                        inner.iter().any(|namespace| {
-                            !self
-                                .direct_names
-                                .candidates(Some(*namespace), symbol)
-                                .is_empty()
-                        })
-                    });
-                if !captured {
-                    let prefix = self.normative_qualified_name(scope, 0)?;
-                    return qualified
-                        .strip_prefix(&format!("{prefix}::"))
-                        .map(Into::into);
-                }
+            if !ancestors.contains(&scope) {
+                continue;
             }
-            inner.push(scope);
+            let prefix = self.normative_qualified_name(scope, 0)?;
+            let Some(relative) = qualified.strip_prefix(&format!("{prefix}::")) else {
+                continue;
+            };
+            if self
+                .resolve_qualifier_scopes(Some(at), relative)
+                .is_ok_and(|found| found == [end])
+            {
+                return Some(relative.into());
+            }
         }
         Some(qualified.into_boxed_str())
     }

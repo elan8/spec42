@@ -1209,7 +1209,7 @@ impl GeneratorModelView {
                 .ok_or_else(|| ModelQueryError::Unresolved("the view's document".into()))?;
             return Ok((
                 document.to_owned(),
-                format!("default:{:?}", diagram_kind(kind)),
+                format!("default:{}", default_view_layout_name(diagram_kind(kind))),
             ));
         }
         let view = self.resolve_handle(handle)?;
@@ -3649,6 +3649,21 @@ fn lower_hex(bytes: &[u8]) -> String {
         let _ = write!(text, "{byte:02x}");
     }
     text
+}
+
+/// The name a default view's layout is filed under: the standard view definition it shows, spelled
+/// here so that the saved files do not depend on how the kind is printed.
+fn default_view_layout_name(kind: DiagramViewKind) -> &'static str {
+    match kind {
+        DiagramViewKind::GeneralView => "GeneralView",
+        DiagramViewKind::InterconnectionView => "InterconnectionView",
+        DiagramViewKind::ActionFlowView => "ActionFlowView",
+        DiagramViewKind::StateTransitionView => "StateTransitionView",
+        DiagramViewKind::SequenceView => "SequenceView",
+        DiagramViewKind::BrowserView => "BrowserView",
+        DiagramViewKind::GridView => "GridView",
+        DiagramViewKind::GeometryView => "GeometryView",
+    }
 }
 
 #[cfg(test)]

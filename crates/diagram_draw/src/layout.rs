@@ -169,9 +169,7 @@ fn with_drawn_parents(mut laid_out: Value) -> Value {
         let attributes = field(node, "attributes");
         let parent = match field(attributes, "containerId") {
             Value::String(container) if !container.is_empty() => Some(container.clone()),
-            _ => field(attributes, "owner")
-                .as_u64()
-                .map(|owner| format!("n:{owner}")),
+            _ => crate::disclosure::owner_of(node),
         }
         .filter(|parent| drawn.contains(parent));
         if let Some(parent) = parent {

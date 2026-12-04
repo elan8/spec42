@@ -113,6 +113,23 @@ pub fn model_edit(
                 .ok_or_else(|| {
                     ModelEditError::new("absent", "The owner's declaration is unavailable.")
                 })?;
+            let insertion = |statement: &str| {
+                match declaration.body_range {
+                    Some(body) => crate::source_edit::last_member_insertion(text, &body, statement)
+                        .map(|(at, text)| (TextRange::new(at, at), text)),
+                    None => {
+                        crate::source_edit::semicolon_body_insertion(text, owner.range, statement)
+                    }
+                }
+                .ok_or_else(|| {
+                    ModelEditError::new(
+                        "absent",
+                        "The owner's body could not be located in the source.",
+                    )
+                })
+            };
+            // Without a value too, so a member is offered only where it can be placed.
+            insertion("")?;
             let replacements = value
                 .map(|name| {
                     let statement = match &member {
@@ -137,23 +154,7 @@ pub fn model_edit(
                             interface: Some(interface),
                         } => format!("interface : {interface} connect {from} to {to};"),
                     };
-                    let (range, text) = match declaration.body_range {
-                        Some(body) => {
-                            crate::source_edit::last_member_insertion(text, &body, &statement)
-                                .map(|(at, text)| (TextRange::new(at, at), text))
-                        }
-                        None => crate::source_edit::semicolon_body_insertion(
-                            text,
-                            owner.range,
-                            &statement,
-                        ),
-                    }
-                    .ok_or_else(|| {
-                        ModelEditError::new(
-                            "unavailable",
-                            "The owner's body could not be located in the source.",
-                        )
-                    })?;
+                    let (range, text) = insertion(&statement)?;
                     Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
                 })
                 .transpose()?
