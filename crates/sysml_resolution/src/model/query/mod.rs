@@ -621,6 +621,32 @@ impl<D> SemanticModel<D> {
         self.resolved_outcome(locations.into_boxed_slice())
     }
 
+    /// The identifier ranges of the references to `target` that spell it as `name`, in location
+    /// order. `None` when a reference cannot be located.
+    pub(crate) fn references_spelled(
+        &self,
+        target: DeclarationId,
+        name: crate::model::NameId,
+    ) -> Option<Box<[SourceLocation]>> {
+        let references = self.reverse_references.references(target);
+        record_visited_index_entries(references.len());
+        let mut locations = Vec::new();
+        for id in references {
+            let reference = self.storage.references.get(id.index())?;
+            let source = self.storage.declaration(reference.source)?;
+            if let Some(range) = self.documents.reference_identifier(*id, name) {
+                locations.push(SourceLocation {
+                    document: self.document_handle(source.document)?,
+                    range,
+                    role: OccurrenceRole::Reference,
+                });
+            }
+        }
+        locations.sort_by(|left, right| self.location_order(left, right));
+        locations.dedup();
+        Some(locations.into_boxed_slice())
+    }
+
     pub(crate) fn prepare_rename(
         &self,
         document: &str,

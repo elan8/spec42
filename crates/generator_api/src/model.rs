@@ -3059,8 +3059,12 @@ fn grid_metadata(
                 metaclass(root),
                 Some(&M::VerificationCaseUsage | &M::VerificationCaseDefinition)
             ),
+            // A requirement is satisfied by a feature: a usage that is not itself a requirement
+            // or the declaration of a drawn relationship.
             (Some(DiagramMatrixRelationship::Satisfaction), true) => {
                 !requirement
+                    && metaclass(root)
+                        .is_some_and(|metaclass| metaclass.as_str().ends_with("Usage"))
                     && !edges.iter().any(|edge| {
                         matches!(edge.kind, DiagramEdgeKind::Relationship(_))
                             && &edge.origin_occurrence == root

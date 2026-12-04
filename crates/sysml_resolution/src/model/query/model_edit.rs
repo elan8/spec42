@@ -5,7 +5,7 @@
 //! only owner of that decision. Where the change goes in the text, and how it is spelled there, is
 //! materialized from the syntax tree by the editor layer, never here.
 
-use crate::model::DeclarationId;
+use crate::model::{DeclarationId, DeclarationKind};
 use crate::{AnnotationForm, NavigationTarget, OccurrenceRole, SourceLocation, SymbolId};
 use source_identity::SourceRole;
 
@@ -53,6 +53,8 @@ pub enum EditRefusal {
     Absent,
     /// Elements outside the target still refer to it, at these locations.
     Referenced(Box<[SourceLocation]>),
+    /// An end of the new relationship is not an element of the kind that end relates.
+    WrongEnd,
 }
 
 impl EditRefusal {
@@ -68,6 +70,7 @@ impl EditRefusal {
             Self::Collision(_) => "collision",
             Self::Absent => "absent",
             Self::Referenced(_) => "referenced",
+            Self::WrongEnd => "wrong-end",
         }
     }
 
@@ -117,6 +120,9 @@ impl EditRefusal {
             (Self::Absent, EditTarget::ShortName(_)) => {
                 "The element has no declared name to place a short name before."
             }
+            (Self::WrongEnd, _) => {
+                "A satisfy relationship relates a requirement to a feature that satisfies it."
+            }
         }
     }
 }
@@ -125,7 +131,10 @@ impl EditRefusal {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditPlan {
     /// The declared name and every reference, as rename computes them.
-    Rename { occurrences: Box<[SourceLocation]> },
+    Rename {
+        declaration: SourceLocation,
+        occurrences: Box<[SourceLocation]>,
+    },
     /// The body of one `doc` comment, between its delimiters.
     DocumentationBody { body: SourceLocation },
     /// One authored value expression.
@@ -138,7 +147,7 @@ pub enum EditPlan {
     /// A whole declaration, removed.
     DeleteDeclaration { declaration: SourceLocation },
     /// The `<id>` of a declaration, written before its name: replaced when `authored`, else
-    /// inserted. References are every occurrence of the element, by name or by short name.
+    /// inserted. References are the identifiers that spell the element by its short name.
     ShortName {
         declaration: SourceLocation,
         name: SourceLocation,
@@ -175,17 +184,20 @@ impl<D> SemanticModel<D> {
                     .declaration_target(declaration)
                     .ok_or(EditRefusal::Absent)?;
                 self.rename_occurrences(target, value)
-                    .map(|occurrences| EditPlan::Rename { occurrences })
+                    .map(|occurrences| EditPlan::Rename {
+                        declaration: target.location,
+                        occurrences,
+                    })
             }
             EditTarget::ShortName(element) => {
                 let declaration = self.editable_declaration(element)?;
-                let authored = match self
+                let short_name = match self
                     .storage
                     .declaration_facts(declaration)
                     .map(|facts| facts.short_name)
                 {
-                    Some(crate::lower::facts::DeclaredName::Resolved(_)) => true,
-                    Some(crate::lower::facts::DeclaredName::Absent) => false,
+                    Some(crate::lower::facts::DeclaredName::Resolved(name)) => Some(name),
+                    Some(crate::lower::facts::DeclaredName::Absent) => None,
                     Some(crate::lower::facts::DeclaredName::Malformed) | None => {
                         return Err(EditRefusal::Incomplete)
                     }
@@ -198,16 +210,19 @@ impl<D> SemanticModel<D> {
                     .declaration_target(declaration)
                     .ok_or(EditRefusal::Absent)?
                     .location;
-                let references = match self.references(element, false).answer {
-                    crate::QueryAnswer::Resolved(references) => references,
-                    _ => return Err(EditRefusal::Incomplete),
+                // References spelled with the short name follow it; by name, they are unaffected.
+                let references = match short_name {
+                    Some(short_name) => self
+                        .references_spelled(declaration, short_name)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    None => Box::default(),
                 };
                 Ok(EditPlan::ShortName {
                     declaration: self
                         .declaration_extent(declaration)
                         .ok_or(EditRefusal::Incomplete)?,
                     name,
-                    authored,
+                    authored: short_name.is_some(),
                     references,
                 })
             }
@@ -237,6 +252,24 @@ impl<D> SemanticModel<D> {
                         .map_err(|_| EditRefusal::Unresolved)
                 });
                 let [requirement, by] = [ends[0].clone()?, ends[1].clone()?];
+                let kind = |id| {
+                    self.storage
+                        .declaration(id)
+                        .map(|declaration| declaration.kind)
+                };
+                let is_requirement = |kind| {
+                    matches!(
+                        kind,
+                        DeclarationKind::RequirementDefinition
+                            | DeclarationKind::RequirementUsage
+                            | DeclarationKind::ObjectiveRequirement
+                    )
+                };
+                if !kind(requirement).is_some_and(is_requirement)
+                    || !kind(by).is_some_and(crate::resolve::is_feature_declaration)
+                {
+                    return Err(EditRefusal::WrongEnd);
+                }
                 let owners = |id: DeclarationId| {
                     std::iter::successors(
                         self.storage.declaration(id).and_then(|d| d.owner),
@@ -406,7 +439,7 @@ impl<D> SemanticModel<D> {
         }
     }
 
-    /// Every occurrence a rename of `target` to `new_name` changes, declaration first.
+    /// Every occurrence a rename of `target` to `new_name` changes, in location order.
     pub(crate) fn rename_occurrences(
         &self,
         target: NavigationTarget,

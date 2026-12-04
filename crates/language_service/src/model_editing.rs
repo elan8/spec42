@@ -67,12 +67,16 @@ pub fn model_edit(
         .edits()
         .plan(target, value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
-    let sources = Sources { workspace, model };
+    let sources = Sources {
+        workspace,
+        model,
+        current: Default::default(),
+    };
     let (anchor, current, replacements) = match plan {
-        EditPlan::Rename { occurrences } => {
-            let declaration = *occurrences
-                .first()
-                .ok_or_else(|| ModelEditError::new("absent", "The element has no name."))?;
+        EditPlan::Rename {
+            declaration,
+            occurrences,
+        } => {
             let current = sources.slice(declaration)?.to_owned();
             let replacements = value
                 .map(|name| {
@@ -164,20 +168,16 @@ pub fn model_edit(
                 Some(value) if value == current => Vec::new(),
                 Some(value) => {
                     // References spelled with the old short name follow it.
-                    let mut replacements = Vec::new();
-                    if !current.is_empty() {
-                        for reference in references.iter() {
-                            if sources.slice(*reference)? == current {
-                                if value.is_empty() {
-                                    return Err(ModelEditError::new(
-                                        "referenced",
-                                        "References use this short name. Change them before removing it.",
-                                    ));
-                                }
-                                replacements.push((*reference, value.to_owned()));
-                            }
-                        }
+                    if value.is_empty() && !references.is_empty() {
+                        return Err(ModelEditError::new(
+                            "referenced",
+                            "References use this short name. Change them before removing it.",
+                        ));
                     }
+                    let mut replacements = references
+                        .iter()
+                        .map(|reference| (*reference, value.to_owned()))
+                        .collect::<Vec<_>>();
                     replacements.push(match found {
                         // `<old> name` loses the whole `<old> ` prefix.
                         Some((delimited, _)) if value.is_empty() => (
@@ -241,6 +241,9 @@ pub fn model_edit(
 struct Sources<'w, W> {
     workspace: &'w W,
     model: &'w PublishedModel,
+    /// Documents whose editor text was already found to be the published text.
+    current:
+        std::cell::RefCell<std::collections::BTreeSet<sysml_query::resolved_slice::DocumentId>>,
 }
 
 impl<W: WorkspaceSnapshot> Sources<'_, W> {
@@ -264,13 +267,15 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
         &self,
         document: sysml_query::resolved_slice::DocumentId,
     ) -> Result<&str, ModelEditError> {
-        let uri = self.uri(document)?;
         let published = self
             .model
             .source_text(document)
             .ok_or_else(ModelEditError::stale)?;
-        if self.workspace.editor_text(&uri) != Some(published) {
-            return Err(ModelEditError::stale());
+        if !self.current.borrow().contains(&document) {
+            if self.workspace.editor_text(&self.uri(document)?) != Some(published) {
+                return Err(ModelEditError::stale());
+            }
+            self.current.borrow_mut().insert(document);
         }
         Ok(published)
     }

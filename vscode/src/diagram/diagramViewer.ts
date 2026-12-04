@@ -738,7 +738,6 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 
   /** Ask the server which table entries it accepts editing, and show the matching actions. */
   private async loadEditAffordances(artifact: RenderedArtifact, viewHandle: string): Promise<void> {
-    if (!artifact.product.elementTable) return;
     try {
       const result = await this.handles.client.sendRequest<{ targets: ModelEditTarget[] }>("spec42/modelEditAffordances", {
         projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle,
@@ -746,7 +745,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       if (artifact !== this.lastArtifact || viewHandle !== this.selectedHandle) return;
       artifact.editTargets = result.targets;
       const kinds = [...new Set(result.targets.map((target) => target.kind))];
-      void this.view?.webview.postMessage({ type: "tableEditAffordances", handle: viewHandle, kinds });
+      void this.view?.webview.postMessage({ type: "tableEditAffordances", handle: viewHandle, digest: artifact.product.modelDigest, kinds });
     } catch {
       // A view the server cannot plan edits for stays read-only.
     }

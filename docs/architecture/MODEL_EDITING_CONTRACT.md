@@ -31,12 +31,12 @@ range, display text or a row index.
 
 | Target | Plan | Notes |
 |---|---|---|
-| `Name(element)` | `Rename { occurrences }` | the editor's rename: same name check, same collisions, every reference |
-| `ShortName(element)` | `ShortName { declaration, name, authored, references }` | changes, inserts or removes `<id>`; references that spell the old short name follow it |
+| `Name(element)` | `Rename { declaration, occurrences }` | the editor's rename: same name check, same collisions, every reference; the declaration anchors the edit |
+| `ShortName(element)` | `ShortName { declaration, name, authored, references }` | changes, inserts or removes `<id>`; references whose identifier spells the old short name, qualified or not, follow it |
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
-| `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace |
+| `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace; refused (`wrong-end`) unless `R` is a requirement and `X` a feature |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
 Further relationship edits (`verify`, `connect`, specialization) are added as further targets and
@@ -59,6 +59,7 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `absent` | the element has no authored site of this kind, such as no `doc` |
 | `referenced` | references outside the element would be left dangling by a delete |
 | `invalid-name`, `collision` | as for rename; a short name is checked like a name |
+| `wrong-end` | an end of a new relationship is not of the kind that end relates |
 
 The materializer adds `referenced` (removing a short name that references still spell),
 `invalid-value` (a value that is not one expression, or documentation that
@@ -98,12 +99,13 @@ cell, and any other matrix kind, is refused: toggling it has no single meaning.
 
 A matrix that selects a relationship lists, on each axis, every exposed element that can take that
 end: requirements at the requirement end, verification cases at a verification's source, and any
-other exposed element at a satisfaction's source. An empty cell is then a relationship that could
+other exposed usage at a satisfaction's source, except the declarations of drawn relationships. An empty cell is then a relationship that could
 be added. `generator_api` resolves it against the projection
 of that publication. A table row carries the element it shows and, per custom cell, the one feature
 the cell shows (`cell_features`). A digest that is not current gives `ContentModified`, and the
 client refreshes the view. The workspace edit carries each document's editor version, so the editor
-rejects an edit planned against text it no longer holds.
+rejects an edit planned against text it no longer holds. A document no open editor holds gets no
+version, as for rename.
 
 ### Editability
 

@@ -358,6 +358,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   }
 
   showLimitations(product, message.selectedHandle);
+  if (!message.error) applyEditAffordances(message.selectedHandle, product.modelDigest);
   const rendering = product.rendering?.status;
   if (rendering && rendering !== "supported") {
     if (!isCurrentRender(generation, signal)) return;
@@ -535,6 +536,15 @@ for (const [kind, id] of Object.entries(tableEditActions)) {
 /** Whether the server accepts toggling cells of the current relationship matrix. */
 let matrixCellsEditable = false;
 
+/** The edits the server last offered, kept so a re-render of the same view and model keeps them. */
+let editAffordances: { handle: string; digest: string; kinds: string[] } | undefined;
+
+function applyEditAffordances(handle: string, digest: string): void {
+  if (editAffordances?.handle !== handle || editAffordances.digest !== digest) return;
+  showTableEditActions(editAffordances.kinds);
+  matrixCellsEditable = editAffordances.kinds.includes("matrixCell");
+}
+
 // Double-clicking a relationship matrix cell adds or removes the relationship it stands for.
 canvas.addEventListener("dblclick", (event) => {
   if (!matrixCellsEditable) return;
@@ -584,11 +594,9 @@ window.addEventListener("message", (event: MessageEvent) => {
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
   } else if (message.type === "tableEditAffordances") {
-    const affordances = message as { handle: string; kinds: string[] };
-    if (affordances.handle === viewSelect.value) {
-      showTableEditActions(affordances.kinds);
-      matrixCellsEditable = affordances.kinds.includes("matrixCell");
-    }
+    editAffordances = message as { handle: string; digest: string; kinds: string[] };
+    // A render still queued applies them once it has drawn this view and model.
+    if (currentProduct) applyEditAffordances(viewSelect.value, currentProduct.modelDigest);
   } else if (message.type === "tableEditor") {
     const edit = message as { id: number; name: string; text: string; kind: string };
     tableEditId = edit.id;

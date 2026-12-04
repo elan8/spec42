@@ -360,7 +360,8 @@ fn table_name_edit_renames_the_element_and_its_references() {
     let path = root.path().join("Requirements.sysml");
     let text = concat!(
         "package Requirements {\n",
-        "    requirement def Speed;\n",
+        "    requirement early : S1;\n",
+        "    requirement def <S1> Speed;\n",
         "    requirement def Range;\n",
         "    requirement top : Speed;\n",
         "    view table : StandardViewDefinitions::GeneralView {\n",
@@ -368,6 +369,7 @@ fn table_name_edit_renames_the_element_and_its_references() {
         "    }\n",
         "}\n",
     );
+    // A reference ahead of the declaration does not stand in for it.
     let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 2);
     let (handle, digest, table) = read_table(&mut session, &uri);
     let rows = table["rows"].as_array().expect("table rows");
@@ -402,8 +404,8 @@ fn table_name_edit_renames_the_element_and_its_references() {
             edit["range"]["start"]["line"].as_u64().unwrap()
         })
         .collect::<Vec<_>>();
-    // The declaration, the typing reference and the exposure.
-    assert_eq!(lines, [1, 3, 5]);
+    // The early reference, the declaration, the typing reference and the exposure.
+    assert_eq!(lines, [1, 2, 4, 6]);
 }
 
 #[test]
@@ -426,6 +428,8 @@ fn table_identifier_edit_changes_inserts_and_removes_short_names() {
         "    requirement def Range;\n",
         "    requirement def <R3> Mass;\n",
         "    requirement top : R1;\n",
+        "    requirement qualified : Requirements::R1;\n",
+        "    requirement named : Speed;\n",
         "    view table : StandardViewDefinitions::GeneralView {\n",
         "        expose Speed; expose Range; expose Mass; render Views::asElementTable;\n",
         "    }\n",
@@ -478,7 +482,8 @@ fn table_identifier_edit_changes_inserts_and_removes_short_names() {
             })
             .collect::<Vec<_>>()
     };
-    // The declaration's short name and the typing reference that spells it.
+    // The declaration's short name and the references that spell it, qualified or not; the
+    // reference by name is unaffected.
     assert_eq!(
         changes(
             &mut session,
@@ -486,7 +491,8 @@ fn table_identifier_edit_changes_inserts_and_removes_short_names() {
         ),
         [
             (1, 21, 23, "REQ_1".to_owned()),
-            (4, 22, 24, "REQ_1".to_owned())
+            (4, 22, 24, "REQ_1".to_owned()),
+            (5, 42, 44, "REQ_1".to_owned())
         ]
     );
     assert_eq!(
@@ -537,6 +543,10 @@ fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
         "    view named : StandardViewDefinitions::GeneralView {\n",
         "        expose Requirements::speed; render Views::asElementTable;\n",
         "    }\n",
+        "    package Later {}\n",
+        "    view empty : StandardViewDefinitions::GeneralView {\n",
+        "        expose Later::*; render Views::asElementTable;\n",
+        "    }\n",
         "}\n",
     );
     let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
@@ -550,7 +560,7 @@ fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
             .unwrap_or_else(|| panic!("view {name} in {views:?}"))["handle"]
             .clone()
     };
-    let (table, named) = (handle("table"), handle("named"));
+    let (table, named, empty) = (handle("table"), handle("named"), handle("empty"));
     let projection = session.request(
         "spec42/diagram",
         json!({ "modelUri": uri, "handle": table, "expectedModelDigest": digest }),
@@ -577,6 +587,11 @@ fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
         .as_array()
         .unwrap()
         .contains(&json!({ "kind": "addRow" })));
+    // A table without rows yet still adds its first.
+    assert_eq!(
+        affordances(&mut session, &empty),
+        json!([{ "kind": "addRow" }])
+    );
 
     let single_edit = |session: &mut TestSession, params: serde_json::Value| {
         let (response, edit) = session.request_with_workspace_edit(method, params);
@@ -641,8 +656,9 @@ fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
         "    part vehicle;\n",
         "    part charger;\n",
         "    satisfy Requirements::speed by vehicle;\n",
+        "    part def Battery;\n",
         "    view matrix : StandardViewDefinitions::GridView {\n",
-        "        expose Requirements::*; expose vehicle; expose charger;\n",
+        "        expose Requirements::*; expose vehicle; expose charger; expose Battery;\n",
         "        render Spec42ViewRenderings::asSatisfactionMatrix;\n",
         "    }\n",
         "}\n",
@@ -690,7 +706,8 @@ fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
             .map(label)
             .collect::<Vec<_>>()
     };
-    // Every exposed element that can take an end is listed, not only those that already do.
+    // Every exposed element that can take an end is listed, not only those that already do; a
+    // definition is not a feature, so it satisfies nothing.
     assert_eq!(axis("rows"), ["speed", "range"]);
     assert_eq!(axis("columns"), ["vehicle", "charger"]);
     let cell =
@@ -723,7 +740,7 @@ fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
     assert_eq!(
         toggle(&mut session, 1, 1),
         json!({
-            "range": { "start": { "line": 12, "character": 0 }, "end": { "line": 12, "character": 0 } },
+            "range": { "start": { "line": 13, "character": 0 }, "end": { "line": 13, "character": 0 } },
             "newText": "    satisfy Requirements::range by charger;\n"
         })
     );

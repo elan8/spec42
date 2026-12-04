@@ -176,40 +176,48 @@ impl Backend {
         params: ViewAddress,
     ) -> Result<ModelEditAffordances> {
         let (state, context) = self.view_context(&params).await?;
-        let snapshot = ServerStateSnapshot::new(&state, false);
-        let cells = context.matrix.iter().flat_map(|matrix| {
-            (0..matrix.rows.len()).flat_map(move |row| {
-                (0..matrix.columns.len())
-                    .map(move |column| ViewEditTarget::MatrixCell { row, column })
-            })
-        });
-        let targets = context
-            .rows
-            .iter()
-            .enumerate()
-            .flat_map(|(row, entry)| {
-                [
-                    ViewEditTarget::Name { row },
-                    ViewEditTarget::ShortName { row },
-                    ViewEditTarget::Documentation { row },
-                    ViewEditTarget::Delete { row },
-                ]
-                .into_iter()
-                .chain(
-                    entry
-                        .cell_features
-                        .keys()
-                        .map(move |&column| ViewEditTarget::FeatureValue { row, column }),
-                )
-            })
-            .chain((!context.rows.is_empty()).then_some(ViewEditTarget::AddRow))
-            .chain(cells)
-            .filter(|target| {
-                context.edit_target(*target).is_ok_and(|target| {
-                    language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
+        // Every offered target is planned and spelled, which is too much work for the runtime.
+        let targets = tokio::task::spawn_blocking(move || {
+            let snapshot = ServerStateSnapshot::new(&state, false);
+            let cells = context.matrix.iter().flat_map(|matrix| {
+                (0..matrix.rows.len()).flat_map(move |row| {
+                    (0..matrix.columns.len())
+                        .map(move |column| ViewEditTarget::MatrixCell { row, column })
                 })
-            })
-            .collect();
+            });
+            context
+                .rows
+                .as_deref()
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+                .flat_map(|(row, entry)| {
+                    [
+                        ViewEditTarget::Name { row },
+                        ViewEditTarget::ShortName { row },
+                        ViewEditTarget::Documentation { row },
+                        ViewEditTarget::Delete { row },
+                    ]
+                    .into_iter()
+                    .chain(
+                        entry
+                            .cell_features
+                            .keys()
+                            .map(move |&column| ViewEditTarget::FeatureValue { row, column }),
+                    )
+                })
+                // A table adds rows even while it has none.
+                .chain(context.rows.is_some().then_some(ViewEditTarget::AddRow))
+                .chain(cells)
+                .filter(|target| {
+                    context.edit_target(*target).is_ok_and(|target| {
+                        language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .await
+        .map_err(|_| Error::internal_error())?;
         Ok(ModelEditAffordances { targets })
     }
 
@@ -249,7 +257,7 @@ impl Backend {
             }
             Ok::<_, Error>(ViewContext {
                 view: model.diagram_view_identity(&handle).map_err(error)?,
-                rows: optional(model.diagram_table_rows(&handle))?.unwrap_or_default(),
+                rows: optional(model.diagram_table_rows(&handle))?,
                 matrix: optional(model.diagram_matrix(&handle))?,
             })
         })
@@ -262,7 +270,8 @@ impl Backend {
 /// What a rendered view addresses: its identity, its table rows and its relationship matrix.
 struct ViewContext {
     view: SymbolId,
-    rows: Box<[DiagramTableRow]>,
+    /// `None` for a view that does not render as an element table.
+    rows: Option<Box<[DiagramTableRow]>>,
     matrix: Option<generator_api::DiagramMatrix>,
 }
 
@@ -272,7 +281,7 @@ impl ViewContext {
         if let ViewEditTarget::MatrixCell { row, column } = target {
             return self.matrix_target(row, column);
         }
-        edit_target(self.view, &self.rows, target)
+        edit_target(self.view, self.rows.as_deref(), target)
     }
 
     /// A toggle of a satisfaction matrix cell: delete the one authored `satisfy` it shows, or add
@@ -322,17 +331,24 @@ impl ViewContext {
 /// The semantic target a view address names.
 fn edit_target(
     view: SymbolId,
-    rows: &[DiagramTableRow],
+    rows: Option<&[DiagramTableRow]>,
     target: ViewEditTarget,
 ) -> Result<EditTarget> {
     let row = |index: usize| {
-        rows.get(index)
+        rows.unwrap_or_default()
+            .get(index)
             .ok_or_else(|| refusal("unresolved", "The selected table row is unavailable."))
     };
     Ok(match target {
         ViewEditTarget::Name { row: index } => EditTarget::Name(row(index)?.element),
         ViewEditTarget::ShortName { row: index } => EditTarget::ShortName(row(index)?.element),
-        ViewEditTarget::AddRow => EditTarget::AddRequirement { view },
+        ViewEditTarget::AddRow if rows.is_some() => EditTarget::AddRequirement { view },
+        ViewEditTarget::AddRow => {
+            return Err(refusal(
+                "unresolved",
+                "The selected view is not an element table.",
+            ))
+        }
         ViewEditTarget::MatrixCell { .. } => {
             return Err(refusal(
                 "unresolved",
