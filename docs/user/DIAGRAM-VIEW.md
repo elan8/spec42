@@ -153,8 +153,10 @@ expose it, its filters exclude it, or the view is a default view. **Expose in Vi
 
 ## Arranging a diagram
 
-Drag elements of a General View to arrange it. A moved element takes the elements drawn inside it
-along, and the lines to it are drawn again. Everything you did not move keeps its automatic place,
+Drag elements of a General View or an Interconnection View to arrange it. A moved element takes the
+elements drawn inside it along, and the lines to it are drawn again. In an Interconnection View a
+part's ports move with it, and connectors leave each port straight out of its side (into the part
+when they connect to something inside it). Everything you did not move keeps its automatic place,
 so elements added to the model later still find a place. **Reset Layout** in the view's toolbar
 menu returns the view to automatic layout.
 

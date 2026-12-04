@@ -140,7 +140,8 @@ pub fn render_svg_with_manual_layout(
 ) -> Result<ManualLayoutDrawing, PipelineError> {
     use crate::json_util::{as_array, as_string, field};
     let draw_input = draw_input_from_payload_with_disclosure(payload, disclosure)?;
-    if as_string(field(&draw_input, "view"), "") != "general-view" {
+    let view = as_string(field(&draw_input, "view"), "");
+    if view != "general-view" && view != "interconnection-view" {
         let svg =
             crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?;
         return Ok(ManualLayoutDrawing {
@@ -181,6 +182,8 @@ pub fn render_svg_with_manual_layout(
     // An empty view keeps the shared empty-state drawing.
     let svg = if scene.nodes.is_empty() {
         crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?
+    } else if view == "interconnection-view" {
+        crate::render_interconnection_view_svg(&scene, theme, width, height)
     } else {
         crate::render_general_view_svg(&scene, theme, width, height)
     };
