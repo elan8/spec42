@@ -106,9 +106,36 @@ pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::L
                 "behaviorLayout": behavior_layout,
             }))
         }
-        "interconnection-view" => layout_interconnection_prepared(prepared),
-        _ => layout_general_prepared(prepared),
+        "interconnection-view" => layout_interconnection_prepared(prepared).map(with_drawn_parents),
+        _ => layout_general_prepared(prepared).map(with_drawn_parents),
     }
+}
+
+/// Record on each laid-out node the node it is drawn inside, when that node is drawn: the part
+/// an interconnection view places it in (`containerId`), or in a general view its owner. Layout
+/// owns this; consumers of the laid-out scene read `parent` instead of re-deriving it.
+fn with_drawn_parents(mut laid_out: Value) -> Value {
+    let Some(nodes) = laid_out.get_mut("nodes").and_then(Value::as_array_mut) else {
+        return laid_out;
+    };
+    let drawn = nodes
+        .iter()
+        .map(|node| as_string(field(node, "id"), ""))
+        .collect::<std::collections::HashSet<_>>();
+    for node in nodes.iter_mut() {
+        let attributes = field(node, "attributes");
+        let parent = match field(attributes, "containerId") {
+            Value::String(container) if !container.is_empty() => Some(container.clone()),
+            _ => field(attributes, "owner")
+                .as_u64()
+                .map(|owner| format!("n:{owner}")),
+        }
+        .filter(|parent| drawn.contains(parent));
+        if let Some(parent) = parent {
+            node["parent"] = json!(parent);
+        }
+    }
+    laid_out
 }
 
 /// The page a diagram is laid out to be readable on, in CSS pixels: the text area of an A4
@@ -3236,6 +3263,7 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                     width: laid_out_width,
                     height: laid_out_height,
                     compartments: None,
+                    parent: None,
                 },
             );
         }

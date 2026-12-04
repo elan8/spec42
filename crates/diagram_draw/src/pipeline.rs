@@ -138,45 +138,52 @@ pub fn render_svg_with_manual_layout(
     disclosure: Option<&DisclosureState>,
     positions: &std::collections::BTreeMap<String, crate::manual_layout::ManualPosition>,
 ) -> Result<ManualLayoutDrawing, PipelineError> {
-    let mut draw_input = draw_input_from_payload_with_disclosure(payload, disclosure)?;
-    let mut frames = std::collections::BTreeMap::new();
-    if crate::json_util::as_string(crate::json_util::field(&draw_input, "view"), "")
-        == "general-view"
-    {
-        // Drawn node ids index the product's nodes.
-        let keys = crate::json_util::as_array(crate::json_util::field(
-            crate::json_util::field(payload, "projection"),
-            "nodes",
-        ))
+    use crate::json_util::{as_array, as_string, field};
+    let draw_input = draw_input_from_payload_with_disclosure(payload, disclosure)?;
+    if as_string(field(&draw_input, "view"), "") != "general-view" {
+        let svg =
+            crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?;
+        return Ok(ManualLayoutDrawing {
+            svg,
+            frames: std::collections::BTreeMap::new(),
+        });
+    }
+    let mut scene: crate::types::LaidOutScene = serde_json::from_value(draw_input.clone())
+        .map_err(|error| PipelineError::InvalidPayload(error.to_string()))?;
+    // Drawn node ids index the product's nodes.
+    let keys = as_array(field(field(payload, "projection"), "nodes"))
         .iter()
         .enumerate()
         .map(|(index, node)| {
             (
                 format!("n:{index}"),
-                crate::json_util::as_string(crate::json_util::field(node, "presentationKey"), ""),
+                as_string(field(node, "presentationKey"), ""),
             )
         })
         .filter(|(_, key)| !key.is_empty())
         .collect::<std::collections::HashMap<_, _>>();
-        let ids = keys
-            .iter()
-            .map(|(id, key)| (key.as_str(), id.clone()))
-            .collect::<std::collections::HashMap<_, _>>();
-        let by_id = positions
-            .iter()
-            .filter_map(|(key, position)| Some((ids.get(key.as_str())?.clone(), *position)))
-            .collect();
-        crate::manual_layout::apply_manual_positions(&mut draw_input, &by_id);
-        frames = crate::manual_layout::node_frames(&draw_input)
-            .into_iter()
-            .filter_map(|(id, mut frame)| {
-                frame.parent = frame.parent.and_then(|parent| keys.get(&parent).cloned());
-                Some((keys.get(&id)?.clone(), frame))
-            })
-            .collect();
-    }
-    let svg =
-        crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?;
+    let ids = keys
+        .iter()
+        .map(|(id, key)| (key.as_str(), id.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
+    let by_id = positions
+        .iter()
+        .filter_map(|(key, position)| Some((ids.get(key.as_str())?.clone(), *position)))
+        .collect();
+    crate::manual_layout::apply_manual_positions(&mut scene, &by_id);
+    let frames = crate::manual_layout::node_frames(&scene)
+        .into_iter()
+        .filter_map(|(id, mut frame)| {
+            frame.parent = frame.parent.and_then(|parent| keys.get(&parent).cloned());
+            Some((keys.get(&id)?.clone(), frame))
+        })
+        .collect();
+    // An empty view keeps the shared empty-state drawing.
+    let svg = if scene.nodes.is_empty() {
+        crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?
+    } else {
+        crate::render_general_view_svg(&scene, theme, width, height)
+    };
     Ok(ManualLayoutDrawing { svg, frames })
 }
 

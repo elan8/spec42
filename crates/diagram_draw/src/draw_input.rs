@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::behavior_common::{BehaviorLayoutResult, PreparedView};
 use crate::theme::{Theme, LIGHT};
-use crate::types::{GeneralViewGraph, InterconnectionViewGraph};
+use crate::types::{InterconnectionViewGraph, LaidOutScene};
 use crate::{
     render_action_flow_view_svg, render_browser_view_svg, render_general_view_svg,
     render_geometry_view_svg, render_grid_view_svg, render_interconnection_view_svg,
@@ -204,7 +204,7 @@ fn render_validated_svg(
                 .into(),
         )),
         "general-view" => {
-            let graph: GeneralViewGraph = decode(input, "general-view draw input")?;
+            let graph: LaidOutScene = decode(input, "general-view draw input")?;
             Ok(render_general_view_svg(&graph, theme, width, height))
         }
         other => Err(DrawError::UnsupportedView(other.to_string())),

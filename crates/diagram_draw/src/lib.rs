@@ -46,7 +46,7 @@ use std::collections::HashMap;
 use behavior_common::{BehaviorLayoutResult, PreparedView};
 use svg::{format_number as n, Element};
 use theme::Theme;
-use types::{GeneralViewGraph, InterconnectionViewGraph, LaidOutNode};
+use types::{InterconnectionViewGraph, LaidOutNode, LaidOutScene};
 
 const DEFAULT_NODE_WIDTH: f64 = 200.0;
 const DEFAULT_NODE_HEIGHT: f64 = 70.0;
@@ -184,7 +184,7 @@ fn render_svg_document(
 /// order -- containers under edges under nodes -- matches the `redrawGeneral` call sequence in
 /// `renderer.ts`).
 pub fn render_general_view_svg(
-    graph: &GeneralViewGraph,
+    graph: &LaidOutScene,
     theme: &Theme,
     width: f64,
     height: f64,

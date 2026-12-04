@@ -70,6 +70,9 @@ pub struct LaidOutNode {
     /// `d.compartments ?? collectCompartments(d)` -- so this must be too.
     #[serde(default)]
     pub compartments: Option<Compartments>,
+    /// The id of the laid-out node this one is drawn inside; `None` at the top level.
+    #[serde(default)]
+    pub parent: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -85,8 +88,11 @@ pub struct LaidOutEdge {
     pub layout: Option<EdgeLayout>,
 }
 
+/// A laid-out view: its nodes with their boxes and drawn parents, and its edges with their
+/// routes. What layout produces and what drawing and manual layout consume (#584). The general
+/// view is the first kind drawn from it.
 #[derive(Debug, Deserialize)]
-pub struct GeneralViewGraph {
+pub struct LaidOutScene {
     pub title: String,
     #[serde(default)]
     pub meta: Value,
