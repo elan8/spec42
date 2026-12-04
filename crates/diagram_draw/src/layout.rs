@@ -85,10 +85,7 @@ pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::L
                 let mut prepared = prepared.clone();
                 prepared["meta"]["layoutDirection"] =
                     json!(if horizontal { "horizontal" } else { "vertical" });
-                return Ok(json!({
-                    "prepared": prepared,
-                    "behaviorLayout": behavior_layout,
-                }));
+                return Ok(behavior_scene(&prepared, &behavior_layout));
             }
             let prepared = &with_pin_sides(prepared, horizontal);
             let mut behavior_layout = if let Some(nested) =
@@ -101,14 +98,60 @@ pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::L
                 layout_behavior_graph(prepared, horizontal, BehaviorMode::Action)?.0
             };
             route_parameter_flows(prepared, &mut behavior_layout, horizontal);
-            Ok(json!({
-                "prepared": prepared,
-                "behaviorLayout": behavior_layout,
-            }))
+            Ok(behavior_scene(prepared, &behavior_layout))
         }
         "interconnection-view" => layout_interconnection_prepared(prepared).map(with_drawn_parents),
         _ => layout_general_prepared(prepared).map(with_drawn_parents),
     }
+}
+
+/// An action flow or state machine's layout as a laid-out scene: each prepared node with the box
+/// layout gave it, each edge with its route section, its label boxes, and whether it shares its
+/// label with another edge of its line.
+fn behavior_scene(prepared: &Value, behavior_layout: &Value) -> Value {
+    let positions = field(behavior_layout, "positions");
+    let sections = field(behavior_layout, "edgeSectionsById");
+    let labels = field(behavior_layout, "edgeLabelsById");
+    let shared = as_array(field(behavior_layout, "sharedLabelEdgeIds"))
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<std::collections::HashSet<_>>();
+    let nodes = as_array(field(prepared, "nodes"))
+        .iter()
+        .map(|node| {
+            let mut out = node.clone();
+            let rect = field(positions, &as_string(field(node, "id"), ""));
+            for key in ["x", "y", "width", "height"] {
+                out[key] = field(rect, key).clone();
+            }
+            out
+        })
+        .collect::<Vec<_>>();
+    let edges = as_array(field(prepared, "edges"))
+        .iter()
+        .map(|edge| {
+            let id = as_string(field(edge, "id"), "");
+            let mut out = edge.clone();
+            let mut layout = serde_json::Map::new();
+            for (key, by_id) in [("sections", sections), ("labels", labels)] {
+                if let Some(value) = by_id.get(&id) {
+                    layout.insert(key.into(), value.clone());
+                }
+            }
+            out["layout"] = Value::Object(layout);
+            if shared.contains(id.as_str()) {
+                out["labelShared"] = json!(true);
+            }
+            out
+        })
+        .collect::<Vec<_>>();
+    with_drawn_parents(json!({
+        "title": field(prepared, "title"),
+        "view": field(prepared, "view"),
+        "meta": field(prepared, "meta"),
+        "nodes": nodes,
+        "edges": edges,
+    }))
 }
 
 /// Record on each laid-out node the node it is drawn inside, when that node is drawn: the part
@@ -3424,6 +3467,7 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                 .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
                 .unwrap_or_default(),
             layout: serde_json::from_value(field(edge, "layout").clone()).ok(),
+            label_shared: false,
             route: Vec::new(),
         };
         edge["route"] = json!(resolve_ibd_route_points(&laid).unwrap_or_default());

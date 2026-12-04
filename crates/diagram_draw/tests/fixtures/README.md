@@ -5,7 +5,7 @@ Prepared and laid-out JSON files are renderer inputs. Their SVG goldens are owne
 Regenerate a changed SVG through the native renderer, for example:
 
 ```sh
-cargo run --offline -p diagram_draw --example render_draw_input -- crates/diagram_draw/tests/fixtures/action-flow-view.prepared.json crates/diagram_draw/tests/fixtures/action-flow-view.rendered.svg
+cargo run --offline -p diagram_draw --example render_draw_input -- crates/diagram_draw/tests/fixtures/action-flow-view.laid-out.json crates/diagram_draw/tests/fixtures/action-flow-view.rendered.svg
 ```
 
 Review the SVG diff and rasterize it with `resvg` for visual inspection before accepting it.

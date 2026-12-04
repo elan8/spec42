@@ -42,7 +42,7 @@ pub mod xml;
 
 use std::collections::HashMap;
 
-use behavior_common::{BehaviorLayoutResult, PreparedView};
+use behavior_common::PreparedView;
 use svg::{format_number as n, Element};
 use theme::Theme;
 use types::{LaidOutNode, LaidOutScene};
@@ -376,12 +376,13 @@ pub fn render_geometry_view_svg(
 
 /// Port of `renderStateTransitionView`'s call site in `renderer.ts`.
 pub fn render_state_transition_view_svg(
-    prepared: &PreparedView,
-    layout: &BehaviorLayoutResult,
+    scene: &LaidOutScene,
     theme: &Theme,
     width: f64,
     height: f64,
 ) -> String {
+    let (prepared, layout) = behavior_common::behavior_parts(scene);
+    let (prepared, layout) = (&prepared, &layout);
     let (root, (min_x, min_y, max_x, max_y)) =
         state_transition::render_state_transition_view(prepared, layout, theme, width, height);
     let bounds = (
@@ -403,12 +404,13 @@ pub fn render_state_transition_view_svg(
 
 /// Port of `renderActionFlowView`'s call site in `renderer.ts`.
 pub fn render_action_flow_view_svg(
-    prepared: &PreparedView,
-    layout: &BehaviorLayoutResult,
+    scene: &LaidOutScene,
     theme: &Theme,
     width: f64,
     height: f64,
 ) -> String {
+    let (prepared, layout) = behavior_common::behavior_parts(scene);
+    let (prepared, layout) = (&prepared, &layout);
     let (root, (min_x, min_y, max_x, max_y)) =
         action_flow::render_action_flow_view(prepared, layout, theme, width, height);
     let bounds = (

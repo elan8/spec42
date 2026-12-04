@@ -326,7 +326,7 @@ fn webshop_action_flow_draws_actions_and_successions() {
         "../../../tests/snapshots/generation/diagram_webshop_action_flow.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed action flow lays out");
-    let prepared = &input["prepared"];
+    let prepared = &input;
     let nodes = prepared["nodes"].as_array().expect("action nodes");
     let edges = prepared["edges"].as_array().expect("action edges");
     assert_eq!(
@@ -382,7 +382,7 @@ fn composite_action_is_a_container_holding_its_own_flow() {
         "../../../tests/snapshots/generation/diagram_composite_action_flow.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed action flow lays out");
-    let prepared = &input["prepared"];
+    let prepared = &input;
     let label_of = |id: &serde_json::Value| {
         prepared["nodes"]
             .as_array()
@@ -432,7 +432,7 @@ fn composite_action_is_a_container_holding_its_own_flow() {
     );
 
     // Every action lies inside the action that owns it, below that action's name compartment.
-    let positions = &input["behaviorLayout"]["positions"];
+    let positions = &geometry_by_id(&input)["positions"];
     let id_of = |label: &str| {
         prepared["nodes"]
             .as_array()
@@ -1030,7 +1030,7 @@ fn an_action_flow_written_with_then_draws_its_whole_flow() {
         "../../../tests/snapshots/generation/diagram_action_flow_then_successions.md"
     ));
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let id_of = |label: &str, kind: &str| {
         nodes
             .iter()
@@ -1056,7 +1056,7 @@ fn an_action_flow_written_with_then_draws_its_whole_flow() {
     let accept = id_of("waitForPayment", "AcceptActionUsage");
     // `then accept ...;` declares an accept action without a name of its own.
     let then_accept = id_of("accept", "AcceptActionUsage");
-    let edges = input["prepared"]["edges"].as_array().expect("edges");
+    let edges = input["edges"].as_array().expect("edges");
     let has = |source: &str, target: &str, flow: bool| {
         edges.iter().any(|edge| {
             edge["source"] == source
@@ -1185,7 +1185,7 @@ fn conditional_successions_carry_their_guards() {
         "../../../tests/snapshots/generation/diagram_action_flow_conditional_successions.md"
     ));
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let id_of = |label: &str, kind: &str| {
         nodes
             .iter()
@@ -1196,7 +1196,7 @@ fn conditional_successions_carry_their_guards() {
             .to_owned()
     };
     let label = |source: &str, target: &str| {
-        input["prepared"]["edges"]
+        input["edges"]
             .as_array()
             .expect("edges")
             .iter()
@@ -1237,7 +1237,7 @@ fn a_state_lists_its_entry_do_and_exit_actions() {
     ));
     let input = draw_input_from_payload(&payload).expect("state machine lays out");
     let state = |label: &str| {
-        input["prepared"]["nodes"]
+        input["nodes"]
             .as_array()
             .expect("nodes")
             .iter()
@@ -1266,7 +1266,7 @@ fn accepting_features_and_referenced_state_actions_are_visible() {
         "../../../tests/snapshots/generation/diagram_state_accepting_features.md"
     ));
     let input = draw_input_from_payload(&payload).unwrap();
-    let nodes = input["prepared"]["nodes"].as_array().unwrap();
+    let nodes = input["nodes"].as_array().unwrap();
     let moving = nodes.iter().find(|node| node["label"] == "moving").unwrap();
     assert_eq!(moving["attributes"]["entry"], "startRun");
     assert_eq!(moving["attributes"]["do"], "rememberLanding");
@@ -1277,7 +1277,7 @@ fn accepting_features_and_referenced_state_actions_are_visible() {
         .unwrap();
     assert_eq!(running["attributes"]["do"], "fullForce");
     assert_eq!(running["attributes"]["entry"], "Behavior::externalStart");
-    let edges = input["prepared"]["edges"].as_array().unwrap();
+    let edges = input["edges"].as_array().unwrap();
     let accepting = edges
         .iter()
         .find(|edge| edge["attributes"]["trigger"] == "InvokeReset")
@@ -1314,7 +1314,7 @@ fn a_state_that_owns_states_shows_them_inside_it() {
         "../../../tests/snapshots/generation/diagram_composite_state.md"
     ));
     let input = draw_input_from_payload(&payload).expect("state machine lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let node = |label: &str| {
         nodes
             .iter()
@@ -1336,7 +1336,7 @@ fn a_state_that_owns_states_shows_them_inside_it() {
     );
     // Each nested state lies within the box of the state that owns it.
     let rect = |id: &str| {
-        let position = &input["behaviorLayout"]["positions"][id];
+        let position = &geometry_by_id(&input)["positions"][id];
         let value = |key: &str| position[key].as_f64().unwrap();
         (
             value("x"),
@@ -1357,13 +1357,13 @@ fn a_state_that_owns_states_shows_them_inside_it() {
     // routed, around the states in its way, and not left to a straight fallback line.
     let fault = node("fault")["id"].as_str().unwrap();
     let ready = node("ready")["id"].as_str().unwrap();
-    let crossing = input["prepared"]["edges"]
+    let crossing = input["edges"]
         .as_array()
         .expect("edges")
         .iter()
         .find(|edge| edge["source"] == ready && edge["target"] == fault)
         .expect("the transition out of the nested state");
-    let sections = &input["behaviorLayout"]["edgeSectionsById"][crossing["id"].as_str().unwrap()];
+    let sections = &geometry_by_id(&input)["edgeSectionsById"][crossing["id"].as_str().unwrap()];
     assert!(sections[0]["startPoint"].is_object(), "{sections}");
     // The containing state is drawn below the transitions, the others above them.
     let svg = render_svg_from_payload(&payload, 1280.0, 900.0).expect("draw state machine");
@@ -2087,4 +2087,33 @@ fn a_connector_from_a_container_port_turns_inward_to_a_moved_nested_part() {
         (before_end.x, before_end.y + 40.0),
         "{route:?}"
     );
+}
+
+/// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
+/// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
+fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
+    let mut positions = serde_json::Map::new();
+    for node in input["nodes"].as_array().into_iter().flatten() {
+        positions.insert(
+            node["id"].as_str().unwrap_or_default().to_owned(),
+            serde_json::json!({
+                "x": node["x"], "y": node["y"], "width": node["width"], "height": node["height"]
+            }),
+        );
+    }
+    let (mut sections, mut labels) = (serde_json::Map::new(), serde_json::Map::new());
+    for edge in input["edges"].as_array().into_iter().flatten() {
+        let id = edge["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(value) = edge["layout"].get("sections") {
+            sections.insert(id.clone(), value.clone());
+        }
+        if let Some(value) = edge["layout"].get("labels") {
+            labels.insert(id, value.clone());
+        }
+    }
+    serde_json::json!({
+        "positions": positions,
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    })
 }

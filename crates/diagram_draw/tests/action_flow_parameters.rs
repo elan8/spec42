@@ -64,7 +64,7 @@ fn point(value: &Value) -> (f64, f64) {
 #[test]
 fn flows_between_parameters_start_and_end_on_their_squares() {
     let input = draw_input_from_payload(&payload()).expect("action flow lays out");
-    let layout = &input["behaviorLayout"];
+    let layout = &geometry_by_id(&input);
     let rect = |id: &str| {
         let rect = &layout["positions"][id];
         (
@@ -168,7 +168,7 @@ fn a_parameter_box_holds_its_direction_and_an_action_flow_draws_no_ports() {
     // The box of an input stands above its action's top edge, touching it; that of an output
     // below its bottom edge.
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let b = &input["behaviorLayout"]["positions"]["n:3"];
+    let b = &geometry_by_id(&input)["positions"]["n:3"];
     let (by, bh) = (b["y"].as_f64().unwrap(), b["height"].as_f64().unwrap());
     let badges = svg
         .split("<g class=\"activity-action")
@@ -209,7 +209,7 @@ fn a_flow_goes_around_the_names_of_other_parameters() {
         json!("out"),
     ));
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let layout = &input["behaviorLayout"];
+    let layout = &geometry_by_id(&input);
     let b = &layout["positions"]["n:3"];
     let (bx, by, bw, bh) = (
         b["x"].as_f64().unwrap(),
@@ -238,4 +238,33 @@ fn a_flow_goes_around_the_names_of_other_parameters() {
         !crosses,
         "flow {points:?} runs through the name at {name:?}"
     );
+}
+
+/// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
+/// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
+fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
+    let mut positions = serde_json::Map::new();
+    for node in input["nodes"].as_array().into_iter().flatten() {
+        positions.insert(
+            node["id"].as_str().unwrap_or_default().to_owned(),
+            serde_json::json!({
+                "x": node["x"], "y": node["y"], "width": node["width"], "height": node["height"]
+            }),
+        );
+    }
+    let (mut sections, mut labels) = (serde_json::Map::new(), serde_json::Map::new());
+    for edge in input["edges"].as_array().into_iter().flatten() {
+        let id = edge["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(value) = edge["layout"].get("sections") {
+            sections.insert(id.clone(), value.clone());
+        }
+        if let Some(value) = edge["layout"].get("labels") {
+            labels.insert(id, value.clone());
+        }
+    }
+    serde_json::json!({
+        "positions": positions,
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    })
 }

@@ -773,6 +773,7 @@ mod tests {
             edge_kind: None,
             attributes: BTreeMap::new(),
             layout: None,
+            label_shared: false,
             route: points,
         }
     }
