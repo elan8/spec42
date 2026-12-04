@@ -432,6 +432,7 @@ mod tests {
             width: 200.0,
             height: 100.0,
             compartments: Some(precomputed),
+            parent: None,
         };
 
         let svg = draw_nodes(std::slice::from_ref(&node), &LIGHT).to_string();

@@ -878,6 +878,7 @@ mod tests {
             width: 120.0,
             height: 30.0,
             compartments: None,
+            parent: None,
         };
         let mut nodes = HashMap::new();
         nodes.insert(part.id.as_str(), &part);
@@ -909,6 +910,7 @@ mod tests {
             width: 400.0,
             height: 300.0,
             compartments: None,
+            parent: None,
         };
         let mut nodes = HashMap::new();
         nodes.insert(container.id.as_str(), &container);

@@ -80,6 +80,7 @@ mod tests {
             width: 240.0,
             height: 160.0,
             compartments: None,
+            parent: None,
         };
         let container = |id: &str| InterconnectionLayoutContainerDto {
             id: id.into(),
