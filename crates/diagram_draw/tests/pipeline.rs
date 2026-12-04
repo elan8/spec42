@@ -1969,3 +1969,122 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
     }
     assert_ne!(moved.svg, laid_out.svg);
 }
+
+#[test]
+fn a_moved_interconnection_part_takes_its_parts_ports_and_connector_ends_along() {
+    use diagram_draw::manual_layout::{apply_manual_positions, ManualPosition};
+    use diagram_draw::pipeline::render_svg_with_manual_layout;
+    use diagram_draw::types::LaidOutScene;
+    use std::collections::{BTreeMap, HashMap};
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let theme = diagram_draw::theme::theme_for_scheme("light");
+    let draw = |positions: &BTreeMap<String, ManualPosition>| {
+        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
+            .expect("drawing")
+    };
+    let laid_out = draw(&BTreeMap::new());
+    let (assembly, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(_, frame)| frame.parent.is_none())
+        .expect("a top-level part");
+    let moved = draw(&BTreeMap::from([(
+        assembly.clone(),
+        ManualPosition {
+            x: frame.x + 300.0,
+            y: frame.y,
+        },
+    )]));
+    for (key, before) in &laid_out.frames {
+        assert_eq!(
+            (moved.frames[key].x, moved.frames[key].y),
+            (before.x + 300.0, before.y),
+            "everything here is inside {assembly}"
+        );
+    }
+    assert_ne!(moved.svg, laid_out.svg);
+
+    // The connectors' ends sit on ports, which moved with their parts.
+    let input =
+        diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let mut scene: LaidOutScene = serde_json::from_value(input).unwrap();
+    let ends = |scene: &LaidOutScene| {
+        scene
+            .edges
+            .iter()
+            .map(|edge| (edge.route[0].x, edge.route.last().unwrap().x))
+            .collect::<Vec<_>>()
+    };
+    let before = ends(&scene);
+    let top = scene
+        .nodes
+        .iter()
+        .find(|node| node.parent.is_none())
+        .unwrap();
+    let (id, position) = (
+        top.id.clone(),
+        ManualPosition {
+            x: top.x + 300.0,
+            y: top.y,
+        },
+    );
+    apply_manual_positions(&mut scene, &HashMap::from([(id, position)]));
+    for ((start, end), (moved_start, moved_end)) in before.iter().zip(ends(&scene)) {
+        assert_eq!((moved_start, moved_end), (start + 300.0, end + 300.0));
+    }
+}
+
+#[test]
+fn a_connector_from_a_container_port_turns_inward_to_a_moved_nested_part() {
+    use diagram_draw::manual_layout::{apply_manual_positions, ManualPosition};
+    use diagram_draw::types::LaidOutScene;
+    use std::collections::HashMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let input =
+        diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let mut scene: LaidOutScene = serde_json::from_value(input).unwrap();
+    let nested = scene
+        .nodes
+        .iter()
+        .find(|node| node.parent.is_some())
+        .unwrap();
+    let (nested_id, container) = (nested.id.clone(), nested.parent.clone().unwrap());
+    let delegation = scene
+        .edges
+        .iter()
+        .position(|edge| edge.source == container && edge.target == nested_id)
+        .expect("a connector from the container's port to the nested part");
+    let start = scene.edges[delegation].route[0];
+    // Down 40 inside the container.
+    let parent = scene
+        .nodes
+        .iter()
+        .find(|node| node.id == container)
+        .unwrap();
+    let position = ManualPosition {
+        x: nested.x - parent.x,
+        y: nested.y - parent.y + 40.0,
+    };
+    let before_end = *scene.edges[delegation].route.last().unwrap();
+    apply_manual_positions(&mut scene, &HashMap::from([(nested_id, position)]));
+    let route = &scene.edges[delegation].route;
+    assert_eq!(
+        (route[0].x, route[0].y),
+        (start.x, start.y),
+        "the container did not move"
+    );
+    assert!(
+        route[1].x > route[0].x,
+        "leaves the container's port inward: {route:?}"
+    );
+    let end = route.last().unwrap();
+    assert_eq!(
+        (end.x, end.y),
+        (before_end.x, before_end.y + 40.0),
+        "{route:?}"
+    );
+}

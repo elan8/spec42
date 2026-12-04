@@ -35,6 +35,11 @@ pub struct NodeFrame {
 const CONTAINER_PADDING: f64 = 16.0;
 /// How far a re-routed line keeps from the boxes it passes.
 const ROUTE_CLEARANCE: f64 = 12.0;
+/// Half the side of a port's square: a connector ends this far outside its part.
+const PORT_HALF_SIZE: f64 = 5.0;
+/// How far a re-routed connector runs straight out of a port before it turns, beyond the
+/// clearance kept from its part.
+const PORT_STUB: f64 = 20.0;
 
 /// Apply `positions`, keyed by node id, to a laid-out scene in place.
 pub fn apply_manual_positions(
@@ -146,7 +151,9 @@ fn parents(scene: &LaidOutScene) -> HashMap<String, String> {
         .collect()
 }
 
-/// Route again every line that touches a moved node.
+/// Route again every line that touches a moved node. A connector between ports leaves each port
+/// straight out of its side, or into its part when the other end lies inside that part, and runs
+/// around the other parts in between; any other line runs between node boxes.
 fn reroute(
     scene: &mut LaidOutScene,
     boxes: &BTreeMap<String, Rect>,
@@ -157,42 +164,110 @@ fn reroute(
         std::iter::successors(parents.get(id).cloned(), |id| parents.get(id).cloned())
             .collect::<Vec<_>>()
     };
+    let ports = scene
+        .ports
+        .iter()
+        .filter_map(|port| {
+            Some((
+                port.id.as_str(),
+                (port.node.as_str(), port.anchor.as_ref()?),
+            ))
+        })
+        .collect::<HashMap<_, _>>();
+    // A port end: its node, the centre of its square, and the direction its side faces.
+    let port = |edge: &crate::types::LaidOutEdge, key: &str| {
+        let (node, anchor) = ports.get(crate::types::attr_str(&edge.attributes, key)?.as_str())?;
+        let &(x, y, ..) = boxes.get(*node)?;
+        let facing = match anchor.side.as_str() {
+            "WEST" => (-1.0, 0.0),
+            "EAST" => (1.0, 0.0),
+            "NORTH" => (0.0, -1.0),
+            _ => (0.0, 1.0),
+        };
+        Some(((*node).to_owned(), (x + anchor.x, y + anchor.y), facing))
+    };
     for edge in &mut scene.edges {
-        let (source, target) = (&edge.source, &edge.target);
-        if !(moved.contains(source) || moved.contains(target)) {
+        let ports = port(edge, "sourcePortId").zip(port(edge, "targetPortId"));
+        let (source, target) = match &ports {
+            Some(((source, ..), (target, ..))) => (source.clone(), target.clone()),
+            None => (edge.source.clone(), edge.target.clone()),
+        };
+        if !(moved.contains(&source) || moved.contains(&target)) {
             continue;
         }
-        let (Some(&from), Some(&to)) = (boxes.get(source), boxes.get(target)) else {
-            continue;
-        };
-        // The containers of either end may be crossed; every other box is avoided.
-        let around = [ancestors(source), ancestors(target)].concat();
+        let (source_ancestors, target_ancestors) = (ancestors(&source), ancestors(&target));
+        // Containers of either end may be crossed. A port connector avoids its own parts too,
+        // unless one holds the other end; a line between boxes may cross its ends.
+        let mut crossable = [source_ancestors.clone(), target_ancestors.clone()].concat();
+        if ports.is_none() {
+            crossable.extend([source.clone(), target.clone()]);
+        }
         let obstacles = boxes
             .iter()
-            .filter(|(id, _)| *id != source && *id != target && !around.contains(id))
+            .filter(|(id, _)| !crossable.contains(id))
             .map(|(_, rect)| *rect)
             .collect::<Vec<_>>();
-        let borders = around
+        let borders = crossable
             .iter()
+            .filter(|id| **id != source && **id != target)
             .filter_map(|id| boxes.get(id).map(|rect| (*rect, 0.0)))
             .collect::<Vec<_>>();
-        let points = ortho_route::route_across(from, to, &obstacles, &borders, ROUTE_CLEARANCE)
-            .unwrap_or_else(|| ortho_route::direct(from, to));
-        let point = |(x, y): (f64, f64)| Point { x, y };
-        let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
-            continue;
+        let route = |from: Rect, to: Rect| {
+            ortho_route::route_across(from, to, &obstacles, &borders, ROUTE_CLEARANCE)
+                .unwrap_or_else(|| ortho_route::direct(from, to))
         };
-        edge.layout = Some(EdgeLayout {
-            sections: vec![EdgeSection {
-                start_point: Some(point(first)),
-                bend_points: points[1..points.len() - 1]
-                    .iter()
-                    .copied()
+        let point = |(x, y): (f64, f64)| Point { x, y };
+        match ports {
+            Some(((_, source_centre, source_facing), (_, target_centre, target_facing))) => {
+                // The end on the side of the port's square, and the turn straight out from it:
+                // inward when the other end lies inside the port's part.
+                let stub = |centre: (f64, f64), facing: (f64, f64), inward: bool| {
+                    let sign = if inward { -1.0 } else { 1.0 };
+                    let (dx, dy) = (facing.0 * sign, facing.1 * sign);
+                    let side = (
+                        centre.0 + facing.0 * PORT_HALF_SIZE,
+                        centre.1 + facing.1 * PORT_HALF_SIZE,
+                    );
+                    (side, (side.0 + dx * PORT_STUB, side.1 + dy * PORT_STUB))
+                };
+                let (source_side, source_turn) = stub(
+                    source_centre,
+                    source_facing,
+                    target_ancestors.contains(&source),
+                );
+                let (target_side, target_turn) = stub(
+                    target_centre,
+                    target_facing,
+                    source_ancestors.contains(&target),
+                );
+                let at = |(x, y): (f64, f64)| (x, y, 0.0, 0.0);
+                edge.route = std::iter::once(source_side)
+                    .chain(route(at(source_turn), at(target_turn)))
+                    .chain(std::iter::once(target_side))
                     .map(point)
-                    .collect(),
-                end_point: Some(point(last)),
-            }],
-            ..EdgeLayout::default()
-        });
+                    .collect();
+            }
+            None => {
+                let (Some(&from), Some(&to)) = (boxes.get(&source), boxes.get(&target)) else {
+                    continue;
+                };
+                let points = route(from, to);
+                let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+                    continue;
+                };
+                edge.layout = Some(EdgeLayout {
+                    sections: vec![EdgeSection {
+                        start_point: Some(point(first)),
+                        bend_points: points[1..points.len() - 1]
+                            .iter()
+                            .copied()
+                            .map(point)
+                            .collect(),
+                        end_point: Some(point(last)),
+                    }],
+                    ..EdgeLayout::default()
+                });
+            }
+        }
     }
 }
