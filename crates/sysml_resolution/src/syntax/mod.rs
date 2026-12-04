@@ -620,10 +620,12 @@ mod closure_targets;
 mod cursor;
 mod imports;
 mod outline;
+mod type_slot;
 
 pub use closure_targets::PackageTargets;
 pub use cursor::{SyntaxToken, SyntaxUnitLiteral};
 pub use sysml_contract::{ImportScope, SyntaxOutlineKind};
+pub use type_slot::{type_slot_before, SyntaxTypeRelation, SyntaxTypeSlot};
 
 /// One `import` as authored: what it names, what it admits, where it is written, and which
 /// package owns it.

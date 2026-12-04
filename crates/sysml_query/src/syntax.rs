@@ -10,11 +10,12 @@ use std::sync::Arc;
 
 pub use sysml_resolution::source::ContentDigest;
 pub use sysml_resolution::syntax::{
-    is_reserved_keyword, reserved_keywords, ImportScope, PackageTargets, ParsedSource,
-    PreparedSyntax, RecoveredShortName, SyntaxClosureFacts, SyntaxDiagnostic,
+    is_reserved_keyword, reserved_keywords, type_slot_before, ImportScope, PackageTargets,
+    ParsedSource, PreparedSyntax, RecoveredShortName, SyntaxClosureFacts, SyntaxDiagnostic,
     SyntaxDiagnosticCategory, SyntaxDiagnosticSeverity, SyntaxFileImport, SyntaxFoldingKind,
     SyntaxFoldingRegion, SyntaxImport, SyntaxOutlineKind, SyntaxOutlineNode, SyntaxRange,
-    SyntaxRecoveryProvenance, SyntaxRole, SyntaxToken, SyntaxUnitLiteral, RESERVED_KEYWORDS,
+    SyntaxRecoveryProvenance, SyntaxRole, SyntaxToken, SyntaxTypeRelation, SyntaxTypeSlot,
+    SyntaxUnitLiteral, RESERVED_KEYWORDS,
 };
 
 use sysml_resolution::syntax::SyntaxAuthority;

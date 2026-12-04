@@ -28,8 +28,7 @@ pub use code_actions::{
     reference_quick_fixes, resolve_completion_import,
 };
 pub use completion::{
-    complete, completion_edit_shape, detect_completion_context, CompletionContext,
-    ATTRIBUTE_TYPE_LOOKUP_KINDS, PART_TYPE_LOOKUP_KINDS, PORT_TYPE_LOOKUP_KINDS,
+    complete, completion_edit_shape, detect_completion_context, slot_type_kinds, CompletionContext,
 };
 pub use dto::{
     CompletionItemDto, CompletionItemKindDto, CompletionResult, DefinitionResult, FoldingRangeDto,

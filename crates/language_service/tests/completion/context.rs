@@ -1,7 +1,13 @@
 use language_service::{
-    completion_edit_shape, detect_completion_context, CompletionContext,
-    ATTRIBUTE_TYPE_LOOKUP_KINDS, PART_TYPE_LOOKUP_KINDS, PORT_TYPE_LOOKUP_KINDS,
+    completion_edit_shape, detect_completion_context, slot_type_kinds, CompletionContext,
 };
+use sysml_query::resolved_slice::ElementKind;
+
+/// The kinds the type-slot rule offers after `<keyword> x :`.
+fn typed_by(keyword: &str) -> Vec<ElementKind> {
+    let text = format!("{keyword} x : ");
+    slot_type_kinds(&sysml_query::syntax::type_slot_before(&text, text.len()).unwrap()).unwrap()
+}
 use sysml_query::resolved_slice::TextPosition;
 
 #[test]
@@ -12,7 +18,7 @@ fn detects_part_type_reference_context() {
         CompletionContext::TypeReference {
             prefix: "La".to_string(),
             qualifier: None,
-            expected_kinds: PART_TYPE_LOOKUP_KINDS,
+            expected_kinds: typed_by("part"),
         }
     );
 }
@@ -25,7 +31,7 @@ fn detects_port_type_reference_context() {
         CompletionContext::TypeReference {
             prefix: "C".to_string(),
             qualifier: None,
-            expected_kinds: PORT_TYPE_LOOKUP_KINDS,
+            expected_kinds: typed_by("port"),
         }
     );
 }
@@ -38,7 +44,7 @@ fn detects_attribute_type_reference_context() {
         CompletionContext::TypeReference {
             prefix: "M".to_string(),
             qualifier: None,
-            expected_kinds: ATTRIBUTE_TYPE_LOOKUP_KINDS,
+            expected_kinds: typed_by("attribute"),
         }
     );
 }
@@ -57,7 +63,7 @@ fn a_just_typed_colon_opens_a_type_reference_with_an_empty_prefix() {
             CompletionContext::TypeReference {
                 prefix: String::new(),
                 qualifier: None,
-                expected_kinds: PART_TYPE_LOOKUP_KINDS,
+                expected_kinds: typed_by("part"),
             },
             "{line:?}"
         );
@@ -83,7 +89,7 @@ fn detects_qualified_reference_context() {
         CompletionContext::TypeReference {
             prefix: "La".to_string(),
             qualifier: Some("Pkg".to_string()),
-            expected_kinds: PART_TYPE_LOOKUP_KINDS,
+            expected_kinds: typed_by("part"),
         }
     );
 }
@@ -146,4 +152,44 @@ fn replacement_range_uses_only_qualified_suffix() {
     let shape = completion_edit_shape(TextPosition::new(0, 7), "Fo");
     assert_eq!(shape.replace_range.start, TextPosition::new(0, 5));
     assert_eq!(shape.replace_range.end, TextPosition::new(0, 7));
+}
+
+#[test]
+fn type_slots_offer_what_the_shared_rule_offers_for_every_usage_keyword() {
+    assert_eq!(typed_by("part"), [ElementKind::PartDefinition]);
+    assert_eq!(typed_by("port"), [ElementKind::PortDefinition]);
+    assert_eq!(typed_by("action"), [ElementKind::ActionDefinition]);
+    assert_eq!(typed_by("use case"), [ElementKind::UseCaseDefinition]);
+    let attribute = typed_by("attribute");
+    for kind in [
+        ElementKind::AttributeDefinition,
+        ElementKind::EnumerationDefinition,
+        ElementKind::DataType,
+    ] {
+        assert!(attribute.contains(&kind), "{kind:?}");
+    }
+    // Past modifiers and line breaks.
+    match detect_completion_context("package P {\n    abstract ref part wheel\n        : Wh") {
+        CompletionContext::TypeReference {
+            prefix,
+            expected_kinds,
+            ..
+        } => {
+            assert_eq!((prefix.as_str(), expected_kinds), ("Wh", typed_by("part")));
+        }
+        other => panic!("{other:?}"),
+    }
+    // A usage's `:>` names usages of its kind; a definition's names definitions.
+    match detect_completion_context("    part front :> ") {
+        CompletionContext::TypeReference { expected_kinds, .. } => {
+            assert_eq!(expected_kinds, [ElementKind::PartUsage]);
+        }
+        other => panic!("{other:?}"),
+    }
+    match detect_completion_context("    part def Car :> ") {
+        CompletionContext::TypeReference { expected_kinds, .. } => {
+            assert_eq!(expected_kinds, [ElementKind::PartDefinition]);
+        }
+        other => panic!("{other:?}"),
+    }
 }

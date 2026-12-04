@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 
 use sysml_query::resolved_slice::{
     EditPlan, EditTarget, NewMember, PublishedModel, SourceLocation, TextPosition, TextRange,
-    UsageKind,
 };
 use url::Url;
 
@@ -119,9 +118,9 @@ pub fn model_edit(
                     let statement = match &member {
                         NewMember::Usage { kind, typed_by } => match typed_by {
                             Some(definition) => {
-                                format!("{} {name} : {definition};", usage_keyword(*kind))
+                                format!("{} {name} : {definition};", kind.keyword())
                             }
-                            None => format!("{} {name};", usage_keyword(*kind)),
+                            None => format!("{} {name};", kind.keyword()),
                         },
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
@@ -427,17 +426,6 @@ fn advance(start: TextPosition, text: &str) -> TextPosition {
             crate::text::utf16_len(last),
         ),
         None => TextPosition::new(start.line, start.character + crate::text::utf16_len(text)),
-    }
-}
-
-/// The keyword that declares a usage of `kind`.
-fn usage_keyword(kind: UsageKind) -> &'static str {
-    match kind {
-        UsageKind::Requirement => "requirement",
-        UsageKind::Part => "part",
-        UsageKind::Port => "port",
-        UsageKind::Attribute => "attribute",
-        UsageKind::Interface => "interface",
     }
 }
 

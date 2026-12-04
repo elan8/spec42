@@ -208,7 +208,8 @@ pub enum EditPlan {
     },
 }
 
-/// The kinds of usage a view can add.
+/// The kinds of usage, by the keyword that declares them: what a view can add, and what decides
+/// which definitions type a usage, for edits and completion alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum UsageKind {
     Requirement,
@@ -217,24 +218,185 @@ pub enum UsageKind {
     Attribute,
     /// An interface usage, which a view adds by connecting two ports.
     Interface,
+    Item,
+    Occurrence,
+    Action,
+    State,
+    Concern,
+    Case,
+    UseCase,
+    Verification,
+    Analysis,
+    Connection,
+    Flow,
+    Allocation,
+    Calculation,
+    Constraint,
+    View,
+    Viewpoint,
+    Rendering,
+    Enumeration,
+    Metadata,
 }
 
+/// Each usage kind's keyword, definition kind and usage kind, in one table.
+const USAGE_KINDS: &[(UsageKind, &str, crate::ElementKind, crate::ElementKind)] = {
+    use crate::ElementKind as K;
+    use UsageKind as U;
+    &[
+        (
+            U::Requirement,
+            "requirement",
+            K::RequirementDefinition,
+            K::RequirementUsage,
+        ),
+        (U::Part, "part", K::PartDefinition, K::PartUsage),
+        (U::Port, "port", K::PortDefinition, K::PortUsage),
+        (
+            U::Attribute,
+            "attribute",
+            K::AttributeDefinition,
+            K::AttributeUsage,
+        ),
+        (
+            U::Interface,
+            "interface",
+            K::InterfaceDefinition,
+            K::InterfaceUsage,
+        ),
+        (U::Item, "item", K::ItemDefinition, K::ItemUsage),
+        (
+            U::Occurrence,
+            "occurrence",
+            K::OccurrenceDefinition,
+            K::OccurrenceUsage,
+        ),
+        (U::Action, "action", K::ActionDefinition, K::ActionUsage),
+        (U::State, "state", K::StateDefinition, K::StateUsage),
+        (U::Concern, "concern", K::ConcernDefinition, K::ConcernUsage),
+        (U::Case, "case", K::CaseDefinition, K::CaseUsage),
+        (
+            U::UseCase,
+            "use case",
+            K::UseCaseDefinition,
+            K::UseCaseUsage,
+        ),
+        (
+            U::Verification,
+            "verification",
+            K::VerificationCaseDefinition,
+            K::VerificationCaseUsage,
+        ),
+        (
+            U::Analysis,
+            "analysis",
+            K::AnalysisCaseDefinition,
+            K::AnalysisCaseUsage,
+        ),
+        (
+            U::Connection,
+            "connection",
+            K::ConnectionDefinition,
+            K::ConnectionUsage,
+        ),
+        (
+            U::Flow,
+            "flow",
+            K::FlowConnectionDefinition,
+            K::FlowConnectionUsage,
+        ),
+        (
+            U::Allocation,
+            "allocation",
+            K::AllocationDefinition,
+            K::AllocationUsage,
+        ),
+        (
+            U::Calculation,
+            "calc",
+            K::CalculationDefinition,
+            K::CalculationUsage,
+        ),
+        (
+            U::Constraint,
+            "constraint",
+            K::ConstraintDefinition,
+            K::ConstraintUsage,
+        ),
+        (U::View, "view", K::ViewDefinition, K::ViewUsage),
+        (
+            U::Viewpoint,
+            "viewpoint",
+            K::ViewpointDefinition,
+            K::ViewpointUsage,
+        ),
+        (
+            U::Rendering,
+            "rendering",
+            K::RenderingDefinition,
+            K::RenderingUsage,
+        ),
+        (
+            U::Enumeration,
+            "enum",
+            K::EnumerationDefinition,
+            K::EnumerationUsage,
+        ),
+        (
+            U::Metadata,
+            "metadata",
+            K::MetadataDefinition,
+            K::MetadataUsage,
+        ),
+    ]
+};
+
 impl UsageKind {
-    /// Whether a definition of `kind` types a usage written with this kind's keyword. A
-    /// specialized definition with a keyword of its own (a `view def` is a `part def`) types
-    /// usages written with that keyword instead, so it is not offered here.
+    /// The usage kind a declaration keyword declares, as written (`use  case` is two words).
+    pub fn from_keyword(keyword: &str) -> Option<Self> {
+        USAGE_KINDS
+            .iter()
+            .find(|(_, word, ..)| word.split(' ').eq(keyword.split_whitespace()))
+            .map(|(kind, ..)| *kind)
+    }
+
+    fn row(
+        self,
+    ) -> &'static (
+        UsageKind,
+        &'static str,
+        crate::ElementKind,
+        crate::ElementKind,
+    ) {
+        USAGE_KINDS
+            .iter()
+            .find(|(kind, ..)| *kind == self)
+            .expect("every usage kind has a row")
+    }
+
+    /// The keyword that declares a usage of this kind.
+    pub fn keyword(self) -> &'static str {
+        self.row().1
+    }
+
+    /// The element kind a usage of this kind is.
+    pub fn usage_kind(self) -> crate::ElementKind {
+        self.row().3
+    }
+
+    /// Whether a definition of `kind` types a usage written with this kind's keyword, and is a
+    /// general a definition of this kind may specialize. A specialized definition with a keyword
+    /// of its own (a `view def` is a `part def`) types usages written with that keyword instead,
+    /// so it is not offered here.
     pub fn typed_by(self, kind: crate::ElementKind) -> bool {
         use crate::ElementKind as K;
         match self {
-            Self::Requirement => kind == K::RequirementDefinition,
-            Self::Part => kind == K::PartDefinition,
-            Self::Port => kind == K::PortDefinition,
-            Self::Interface => kind == K::InterfaceDefinition,
             // Attribute definitions, enumerations and KerML datatypes such as `Real`.
             Self::Attribute => matches!(
                 kind,
                 K::AttributeDefinition | K::EnumerationDefinition | K::DataType
             ),
+            _ => kind == self.row().2,
         }
     }
 
@@ -252,7 +414,6 @@ impl UsageKind {
         );
         let namespace = matches!(owner, K::Package | K::LibraryPackage);
         match self {
-            Self::Requirement | Self::Part | Self::Interface => namespace || structure,
             Self::Port => {
                 structure
                     || matches!(
@@ -280,6 +441,7 @@ impl UsageKind {
                             | K::RequirementUsage
                     )
             }
+            _ => namespace || structure,
         }
     }
 }

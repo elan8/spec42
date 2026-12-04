@@ -36,7 +36,7 @@ fn complete_prioritizes_def_after_part_keyword() {
 }
 
 #[test]
-fn complete_prioritizes_part_type_definitions() {
+fn complete_offers_only_part_definitions_for_a_part_type() {
     let path = "type_context.sysml";
     let content = r#"package P {
     part def Laptop;
@@ -45,22 +45,15 @@ fn complete_prioritizes_part_type_definitions() {
 }"#;
     let workspace = single_doc(path, content);
     let labels = completion_labels(&workspace, path, position_at(3, 19));
-    let laptop_idx = labels.iter().position(|label| label == "Laptop");
-    let label_idx = labels.iter().position(|label| label == "Label");
-    assert!(laptop_idx.is_some(), "expected Laptop in {:?}", labels);
-    assert!(label_idx.is_some(), "expected Label in {:?}", labels);
-    assert!(
-        laptop_idx.unwrap() < label_idx.unwrap(),
-        "part def should outrank attribute def in {:?}",
-        labels
-    );
+    assert!(labels.iter().any(|label| label == "Laptop"), "{labels:?}");
+    assert!(!labels.iter().any(|label| label == "Label"), "{labels:?}");
 }
 
 #[test]
-fn complete_prioritizes_port_types_for_port_usage() {
+fn complete_offers_only_port_definitions_for_a_port_type() {
     let path = "port_context.sysml";
     let content = r#"package P {
-    interface def CommandBus;
+    port def CommandPort;
     part def Controller;
     part system {
         port control: C
@@ -68,26 +61,21 @@ fn complete_prioritizes_port_types_for_port_usage() {
 }"#;
     let workspace = single_doc(path, content);
     let labels = completion_labels(&workspace, path, position_at(4, 23));
-    let command_idx = labels.iter().position(|label| label == "CommandBus");
-    let controller_idx = labels.iter().position(|label| label == "Controller");
-    assert!(command_idx.is_some(), "expected CommandBus in {:?}", labels);
     assert!(
-        controller_idx.is_some(),
-        "expected Controller in {:?}",
-        labels
+        labels.iter().any(|label| label == "CommandPort"),
+        "{labels:?}"
     );
     assert!(
-        command_idx.unwrap() < controller_idx.unwrap(),
-        "port-compatible type should outrank part def in {:?}",
-        labels
+        !labels.iter().any(|label| label == "Controller"),
+        "{labels:?}"
     );
 }
 
 #[test]
-fn complete_prioritizes_attribute_types() {
+fn complete_offers_only_data_types_for_an_attribute_type() {
     let path = "attribute_context.sysml";
     let content = r#"package P {
-    item def MassUnit;
+    attribute def MassValue;
     part def Motor;
     part vehicle {
         attribute mass: M
@@ -95,18 +83,11 @@ fn complete_prioritizes_attribute_types() {
 }"#;
     let workspace = single_doc(path, content);
     let labels = completion_labels(&workspace, path, position_at(4, 25));
-    let mass_idx = labels.iter().position(|label| label == "MassUnit");
-    let motor_idx = labels.iter().position(|label| label == "Motor");
     assert!(
-        mass_idx.is_some() && motor_idx.is_some(),
-        "expected symbols in {:?}",
-        labels
+        labels.iter().any(|label| label == "MassValue"),
+        "{labels:?}"
     );
-    assert!(
-        mass_idx.unwrap() < motor_idx.unwrap(),
-        "attribute-compatible type should outrank part def in {:?}",
-        labels
-    );
+    assert!(!labels.iter().any(|label| label == "Motor"), "{labels:?}");
 }
 
 #[test]
@@ -421,10 +402,11 @@ fn complete_labels_each_symbol_with_its_own_item_kind() {
     part def Lorry;
     attribute def Load;
     action def Launch;
-    part p: L
+    ref p: L
 }"#;
     let workspace = single_doc(path, content);
-    let items = complete(&workspace, path, position_at(4, 13))
+    // `ref p` names no usage keyword, so every definition kind can type it.
+    let items = complete(&workspace, path, position_at(4, 12))
         .map(|result| result.items)
         .unwrap_or_default();
 
@@ -450,4 +432,21 @@ fn complete_labels_each_symbol_with_its_own_item_kind() {
             .any(|item| item.kind != Some(CompletionItemKindDto::Reference)),
         "every model symbol fell through to Reference, which is the bug this test exists for"
     );
+}
+
+#[test]
+fn a_type_slot_offers_the_definitions_that_type_its_usage_keyword() {
+    let path = "kinds.sysml";
+    let content = "package P {\n    action def Drive;\n    part def Engine;\n    state def Idle;\n    abstract action go : \n}";
+    let workspace = single_doc(path, content);
+    let labels = completion_labels(&workspace, path, position_at(4, 25));
+    assert!(labels.iter().any(|label| label == "Drive"), "{labels:?}");
+    assert!(
+        !labels
+            .iter()
+            .any(|label| label == "Engine" || label == "Idle"),
+        "{labels:?}"
+    );
+    // The package a qualified name passes through stays.
+    assert!(labels.iter().any(|label| label == "P"), "{labels:?}");
 }
