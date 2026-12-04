@@ -50,7 +50,14 @@ pub(super) enum ViewEditTarget {
     /// Offered on a node that can be one end of a connection; not an edit itself.
     ConnectFrom { node: String },
     /// A `connect` between the features two diagram nodes show, in their shared context.
-    Connect { from: String, to: String },
+    Connect {
+        from: String,
+        to: String,
+        /// The qualified name of an interface definition, from `spec42/modelEditTypes` with
+        /// `usage: "interface"`; omit for a plain `connect`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        typed_by: Option<String>,
+    },
     /// The name of the element on a table row.
     Name { row: usize },
     /// The short name (identifier) of the element on a table row.
@@ -75,6 +82,8 @@ pub(super) enum NodeUsage {
     Part,
     Port,
     Attribute,
+    /// Only for `spec42/modelEditTypes`: the interface definitions a connection can be typed by.
+    Interface,
 }
 
 impl NodeUsage {
@@ -83,6 +92,7 @@ impl NodeUsage {
             Self::Part => UsageKind::Part,
             Self::Port => UsageKind::Port,
             Self::Attribute => UsageKind::Attribute,
+            Self::Interface => UsageKind::Interface,
         }
     }
 }
@@ -448,10 +458,14 @@ impl ViewContext {
                 });
             }
             ViewEditTarget::DeleteNode { node: key } => return Ok(EditTarget::Delete(node(key)?)),
-            ViewEditTarget::Connect { from, to } => {
+            ViewEditTarget::Connect { from, to, typed_by } => {
                 return Ok(EditTarget::Connect {
                     from: path(from)?,
                     to: path(to)?,
+                    interface: typed_by
+                        .as_deref()
+                        .map(|name| self.resolve(name))
+                        .transpose()?,
                 })
             }
             ViewEditTarget::ConnectFrom { .. } => {

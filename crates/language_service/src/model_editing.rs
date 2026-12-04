@@ -127,7 +127,16 @@ pub fn model_edit(
                             format!("satisfy {requirement} by {by};")
                         }
                         NewMember::Expose { element } => format!("expose {element};"),
-                        NewMember::Connect { from, to } => format!("connect {from} to {to};"),
+                        NewMember::Connect {
+                            from,
+                            to,
+                            interface: None,
+                        } => format!("connect {from} to {to};"),
+                        NewMember::Connect {
+                            from,
+                            to,
+                            interface: Some(interface),
+                        } => format!("interface : {interface} connect {from} to {to};"),
                     };
                     let (range, text) = match declaration.body_range {
                         Some(body) => {
@@ -428,6 +437,7 @@ fn usage_keyword(kind: UsageKind) -> &'static str {
         UsageKind::Part => "part",
         UsageKind::Port => "port",
         UsageKind::Attribute => "attribute",
+        UsageKind::Interface => "interface",
     }
 }
 

@@ -50,7 +50,7 @@ type ModelEditTarget =
   | { kind: "addUsage"; node: string; usage: NodeUsage; typedBy?: string }
   | { kind: "exposeElement"; qualifiedName: string }
   | { kind: "connectFrom"; node: string }
-  | { kind: "connect"; from: string; to: string };
+  | { kind: "connect"; from: string; to: string; typedBy?: string };
 type NodeUsage = "part" | "port" | "attribute";
 /** Where a reader put a node, relative to the node it is drawn inside. */
 type LayoutPosition = { x: number; y: number };
@@ -968,8 +968,11 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       const end = await vscode.window.showQuickPick(ends, { title: `Connect ${name} to`, placeHolder: "Choose the other end" });
       if (!end) return;
       try {
+        const edit = { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect" as const, from: node, to: end.node } };
+        const typedBy = await this.pickInterface(edit);
+        if (typedBy === null) return;
         const result = await this.requestTableEdit(
-          { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect", from: node, to: end.node } }, "");
+          { ...edit, target: typedBy ? { ...edit.target, typedBy } : edit.target }, "");
         if (result.state !== "applied") throw new Error("The connection was not added.");
       } catch (error) {
         void vscode.window.showWarningMessage(this.tableEditError(error));
@@ -1009,6 +1012,28 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
+  }
+
+  /**
+   * Choose whether a connection is a plain `connect` or an interface usage typed by one of the
+   * model's interface definitions. `undefined` is a plain connection; `null` cancels.
+   */
+  private async pickInterface(edit: TableEditTarget): Promise<string | undefined | null> {
+    const { artifact, viewHandle } = edit;
+    const { types } = await this.handles.client.sendRequest<{ types: string[] }>("spec42/modelEditTypes", {
+      projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, usage: "interface",
+    });
+    if (types.length === 0) return undefined;
+    const plain = { label: "Connection", description: "A plain connect" };
+    const choice = await vscode.window.showQuickPick(
+      [plain, ...types.map((name) => {
+        const separator = name.lastIndexOf("::");
+        return { label: separator < 0 ? name : name.slice(separator + 2), description: name };
+      })],
+      { title: "Connect as", placeHolder: "A plain connection or an interface definition", matchOnDescription: true },
+    );
+    if (!choice) return null;
+    return choice === plain ? undefined : choice.description;
   }
 
   /**

@@ -1370,6 +1370,81 @@ fn view_layouts_are_filed_under_the_project_root_and_moved_nodes_are_drawn_there
     assert_eq!(after[key("Car")], before[key("Car")]);
 }
 
+#[test]
+fn ports_are_connected_by_a_chosen_interface_definition() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Plant.sysml");
+    let text = concat!(
+        "package Plant {\n",
+        "    port def Shaft;\n",
+        "    interface def ShaftLink;\n",
+        "    part def Engine { port output : Shaft; }\n",
+        "    part def Gearbox { port input : Shaft; }\n",
+        "    part drive {\n",
+        "        part engine : Engine;\n",
+        "        part gearbox : Gearbox;\n",
+        "    }\n",
+        "    view wiring : StandardViewDefinitions::InterconnectionView {\n",
+        "        expose drive;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "wiring")
+        .expect("wiring view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .clone()
+    };
+    let types = session.request(
+        "spec42/modelEditTypes",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "usage": "interface" }),
+    );
+    assert_eq!(
+        types["result"]["types"],
+        json!(["Plant::ShaftLink"]),
+        "{types}"
+    );
+    let connect = |typed_by: &str| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "value": "",
+            "target": { "kind": "connect", "from": key("output"), "to": key("input"), "typedBy": typed_by },
+        })
+    };
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect("Plant::ShaftLink"));
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
+        "        interface : ShaftLink connect engine.output to gearbox.input;\n"
+    );
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect("Plant::Shaft"));
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "wrong-type");
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");
