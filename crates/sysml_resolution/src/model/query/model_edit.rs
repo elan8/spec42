@@ -39,6 +39,9 @@ pub enum EditTarget {
     Connect {
         from: Box<[SymbolId]>,
         to: Box<[SymbolId]>,
+        /// The interface definition the connection is typed by: an `interface` usage instead of
+        /// a plain `connect`.
+        interface: Option<SymbolId>,
     },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
@@ -203,6 +206,8 @@ pub enum UsageKind {
     Part,
     Port,
     Attribute,
+    /// An interface usage, which a view adds by connecting two ports.
+    Interface,
 }
 
 impl UsageKind {
@@ -215,6 +220,7 @@ impl UsageKind {
             Self::Requirement => kind == K::RequirementDefinition,
             Self::Part => kind == K::PartDefinition,
             Self::Port => kind == K::PortDefinition,
+            Self::Interface => kind == K::InterfaceDefinition,
             // Attribute definitions, enumerations and KerML datatypes such as `Real`.
             Self::Attribute => matches!(
                 kind,
@@ -237,7 +243,7 @@ impl UsageKind {
         );
         let namespace = matches!(owner, K::Package | K::LibraryPackage);
         match self {
-            Self::Requirement | Self::Part => namespace || structure,
+            Self::Requirement | Self::Part | Self::Interface => namespace || structure,
             Self::Port => {
                 structure
                     || matches!(
@@ -282,7 +288,12 @@ pub enum NewMember {
     /// The exposed element, spelled as a reference from the view.
     Expose { element: Box<str> },
     /// The two ends, spelled as feature chains from the owner.
-    Connect { from: Box<str>, to: Box<str> },
+    Connect {
+        from: Box<str>,
+        to: Box<str>,
+        /// The interface definition, spelled from the owner, for an `interface` usage.
+        interface: Option<Box<str>>,
+    },
 }
 
 impl<D> SemanticModel<D> {
@@ -436,7 +447,11 @@ impl<D> SemanticModel<D> {
                     created: None,
                 })
             }
-            EditTarget::Connect { from, to } => {
+            EditTarget::Connect {
+                from,
+                to,
+                interface,
+            } => {
                 let from_path = self.connectable_path(&from)?;
                 let to_path = self.connectable_path(&to)?;
                 let shared = from
@@ -483,7 +498,29 @@ impl<D> SemanticModel<D> {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
-                    member: NewMember::Connect { from, to },
+                    member: NewMember::Connect {
+                        from,
+                        to,
+                        interface: interface
+                            .map(|definition| {
+                                let definition = self
+                                    .single_declaration::<()>(definition)
+                                    .map_err(|_| EditRefusal::Unresolved)?;
+                                let kind = self
+                                    .storage
+                                    .declaration(definition)
+                                    .map(|declaration| {
+                                        crate::model::element_kind::element_kind(declaration.kind)
+                                    })
+                                    .ok_or(EditRefusal::Unresolved)?;
+                                if !UsageKind::Interface.typed_by(kind) {
+                                    return Err(EditRefusal::WrongType);
+                                }
+                                self.reference_spelling(owner, definition)
+                                    .ok_or(EditRefusal::Ambiguous)
+                            })
+                            .transpose()?,
+                    },
                     created: None,
                 })
             }

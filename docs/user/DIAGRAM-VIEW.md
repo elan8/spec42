@@ -137,7 +137,9 @@ The menu shows only the edits the language server accepts for that element:
   A port can be added only to an element that can own one, such as a part or port definition.
 - **Connect to...** on a port or part asks for the other end, from the ports and parts the view
   shows, and adds `connect engine.output to gearbox.input;` to the element both ends are inside,
-  as drawn. A `part drive : Drive;` gets a body for it.
+  as drawn. A `part drive : Drive;` gets a body for it. When the model has interface definitions,
+  you choose between a plain connection and an interface usage typed by one of them:
+  `interface : ShaftLink connect engine.output to gearbox.input;`.
 - Right-click a drawn connection, `satisfy` or other relationship that is declared on its own and
   choose **Delete Connection...** to remove that declaration.
 - **Delete...** removes the element's declaration after you confirm. It is refused while
