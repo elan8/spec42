@@ -23,6 +23,8 @@ pub struct ManualPosition {
 /// A laid-out node's box in diagram coordinates, and the node it is drawn inside.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct NodeFrame {
+    /// The drawn node's id, as the drawing's `data-node-id` carries it.
+    pub id: String,
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -132,6 +134,7 @@ pub fn node_frames(scene: &LaidOutScene) -> BTreeMap<String, NodeFrame> {
             (
                 node.id.clone(),
                 NodeFrame {
+                    id: node.id.clone(),
                     x: node.x,
                     y: node.y,
                     width: node.width,

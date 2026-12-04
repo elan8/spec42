@@ -268,3 +268,62 @@ fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
         "edgeLabelsById": labels,
     })
 }
+
+#[test]
+fn flows_stay_on_their_parameter_squares_when_an_action_is_moved() {
+    use diagram_draw::manual_layout::ManualPosition;
+    use diagram_draw::pipeline::scene_with_manual_layout;
+    use std::collections::BTreeMap;
+    let mut payload = payload();
+    for (index, node) in payload["projection"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        node["presentationKey"] = json!(format!("p:{index}"));
+    }
+    let laid_out = scene_with_manual_layout(&payload, None, &BTreeMap::new())
+        .unwrap()
+        .expect("an action flow takes manual positions");
+    let (a, b) = (&laid_out.frames["p:0"], &laid_out.frames["p:3"]);
+    // `b`, 150 to the right inside `A`.
+    let position = ManualPosition {
+        x: b.x - a.x + 150.0,
+        y: b.y - a.y,
+    };
+    let moved = scene_with_manual_layout(
+        &payload,
+        None,
+        &BTreeMap::from([("p:3".to_owned(), position)]),
+    )
+    .unwrap()
+    .unwrap();
+    let b = &moved.frames["p:3"];
+    assert_eq!(b.x, laid_out.frames["p:3"].x + 150.0);
+    let route = |id: &str| {
+        let edge = moved.scene.edges.iter().find(|edge| edge.id == id).unwrap();
+        let section = &edge.layout.as_ref().unwrap().sections[0];
+        let mut points = vec![section.start_point.unwrap()];
+        points.extend(section.bend_points.iter().copied());
+        points.push(section.end_point.unwrap());
+        points
+            .into_iter()
+            .map(|point| (point.x, point.y))
+            .collect::<Vec<_>>()
+    };
+    const BOX: f64 = 12.0;
+    let across = |x: f64| x > b.x && x < b.x + b.width;
+    // Into the input of `b` on its top edge, and out of its output on its bottom edge, where `b`
+    // now stands.
+    let into_b = *route("e:0").last().unwrap();
+    assert!(
+        into_b.1 == b.y - BOX && across(into_b.0),
+        "{into_b:?} {b:?}"
+    );
+    let out_of_b = route("e:1")[0];
+    assert!(
+        out_of_b.1 == b.y + b.height + BOX && across(out_of_b.0),
+        "{out_of_b:?} {b:?}"
+    );
+}

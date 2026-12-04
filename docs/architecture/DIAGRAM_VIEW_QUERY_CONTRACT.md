@@ -294,8 +294,8 @@ exports independently choose a white (default) or transparent canvas and retain 
 
 ## Saved manual layout
 
-A reader may move nodes of a general or interconnection view. Both are laid out into one typed
-scene (`diagram_draw::types::LaidOutScene`: nodes with their drawn `parent`, ports once each with
+A reader may move nodes of a general, interconnection, action-flow or state-transition view. All
+four are laid out into one typed scene (`diagram_draw::types::LaidOutScene`: nodes with their drawn `parent`, ports once each with
 their node and anchor, edges with their route), which drawing and manual layout read. Layout still
 places every node; a moved node then
 takes its saved position, relative to the top-left corner of the node it is drawn inside (the
@@ -303,7 +303,11 @@ canvas for a top-level node), and carries the nodes drawn inside it along. Conta
 hold what moved into them, and only lines that touch a moved node are routed again
 (`diagram_draw::manual_layout`). A connector between ports is routed from port to port: it leaves
 each port straight out of its side, or into its part when the other end lies inside that part, and
-ends on the side of the port's square. Nodes no one moved keep their automatic place, so an element
+ends on the side of the port's square. An action flow's parameter flows and successions are routed
+again by the layout step that routes them between parameter boxes. A drawn node is the product node
+its id indexes, or for a state vertex the product node it records; a pseudostate draws none and
+keeps its automatic place. Frames carry the drawn node id, so the client finds a dragged node's
+presentation key from its frame. Nodes no one moved keep their automatic place, so an element
 added to the model is placed as before. Other view kinds draw as laid out.
 
 `spec42/draw` takes `positions`, by presentation key, and returns each drawn node's frame (box

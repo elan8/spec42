@@ -2117,3 +2117,59 @@ fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
         "edgeLabelsById": labels,
     })
 }
+
+#[test]
+fn a_moved_state_takes_its_transitions_along() {
+    use diagram_draw::manual_layout::ManualPosition;
+    use diagram_draw::pipeline::scene_with_manual_layout;
+    use std::collections::BTreeMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_state_transition_complete.md"
+    ));
+    let laid_out = scene_with_manual_layout(&product, None, &BTreeMap::new())
+        .unwrap()
+        .expect("a state machine takes manual positions");
+    let id_of = |key: &str| laid_out.frames[key].id.clone();
+    // A state with transitions, moved 200 down from where layout put it.
+    let (key, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(key, _)| {
+            let id = id_of(key);
+            laid_out
+                .scene
+                .edges
+                .iter()
+                .any(|edge| edge.target == id && edge.source != id)
+        })
+        .expect("a state that transitions enter");
+    let parent = frame.parent.as_ref().map(|parent| &laid_out.frames[parent]);
+    let position = ManualPosition {
+        x: frame.x - parent.map_or(0.0, |parent| parent.x),
+        y: frame.y - parent.map_or(0.0, |parent| parent.y) + 200.0,
+    };
+    let moved =
+        scene_with_manual_layout(&product, None, &BTreeMap::from([(key.clone(), position)]))
+            .unwrap()
+            .unwrap();
+    let state = &moved.frames[key];
+    assert_eq!(state.y, frame.y + 200.0);
+    let id = id_of(key);
+    for edge in moved
+        .scene
+        .edges
+        .iter()
+        .filter(|edge| edge.target == id && edge.source != id)
+    {
+        let end = edge.layout.as_ref().unwrap().sections[0].end_point.unwrap();
+        let on_border = (end.x - state.x).abs() < 0.5
+            || (end.x - state.x - state.width).abs() < 0.5
+            || (end.y - state.y).abs() < 0.5
+            || (end.y - state.y - state.height).abs() < 0.5;
+        assert!(
+            on_border,
+            "transition {} ends at {end:?}, not on {state:?}",
+            edge.id
+        );
+    }
+}

@@ -34,7 +34,7 @@ type DrawResponseMessage = {
 };
 
 /** A drawn node's box in diagram coordinates, and the presentation key of the node it is in. */
-type NodeFrame = { x: number; y: number; width: number; height: number; parent: string | null };
+type NodeFrame = { id: string; x: number; y: number; width: number; height: number; parent: string | null };
 
 /** The frames of the drawing on screen, which a dropped node's new place is measured from. */
 let drawnFrames: Record<string, NodeFrame> = {};
@@ -108,15 +108,20 @@ function onDrawResponse(message: DrawResponseMessage | DrawErrorMessage): void {
   pending.settle(message.svg);
 }
 
+/** The presentation key and frame of the drawn node with this id, when it can be moved. */
+function frameOf(nodeId: string): [string, NodeFrame] | undefined {
+  return Object.entries(drawnFrames).find(([, frame]) => frame.id === nodeId);
+}
+
 /** Report where a dragged node was dropped, relative to the node it is drawn inside. */
 function moveNode(nodeId: string, dx: number, dy: number): void {
-  const node = mounted?.product.projection.nodes[Number(nodeId.slice(2))];
-  const frame = node ? drawnFrames[node.presentationKey] : undefined;
-  if (!node || !frame) return;
+  const found = frameOf(nodeId);
+  if (!found) return;
+  const [key, frame] = found;
   const parent = frame.parent ? drawnFrames[frame.parent] : undefined;
   vscode.postMessage({
     type: "moveNode",
-    node: node.presentationKey,
+    node: key,
     x: Math.round(frame.x + dx - (parent?.x ?? 0)),
     y: Math.round(frame.y + dy - (parent?.y ?? 0)),
   });
@@ -228,6 +233,7 @@ async function mountPrepared(
     abortSignal: signal,
     onNodeClick: openSource,
     onNodeMove: moveNode,
+    canMoveNode: (nodeId) => frameOf(nodeId) !== undefined,
     loadBranch: (key) => vscode.postMessage({ type: "loadBranch", key }),
   });
   if (!isCurrentRender(generation, signal)) {

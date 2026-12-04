@@ -3246,6 +3246,8 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                     "range": field(&source, "range"),
                     "attributes": {
                         "semanticSceneId": field(vertex, "id"),
+                        // The product node a state vertex draws; none for a pseudostate.
+                        "productNode": node_of(vertex),
                         "containerId": container_of(vertex),
                         "entry": subaction(vertex, "entry"),
                         "do": subaction(vertex, "do"),
