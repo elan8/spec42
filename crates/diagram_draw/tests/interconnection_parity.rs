@@ -5,7 +5,7 @@ use std::path::Path;
 
 use diagram_draw::render_interconnection_view_svg;
 use diagram_draw::theme::LIGHT;
-use diagram_draw::types::InterconnectionViewGraph;
+use diagram_draw::types::LaidOutScene;
 use diagram_draw::xml;
 
 #[test]
@@ -18,7 +18,7 @@ fn interconnection_view_fidelity_rendered_svg_matches_the_native_golden() {
 
     let fixture_json = std::fs::read_to_string(&fixture_path)
         .unwrap_or_else(|err| panic!("failed to read {}: {err}", fixture_path.display()));
-    let graph: InterconnectionViewGraph =
+    let graph: LaidOutScene =
         serde_json::from_str(&fixture_json).expect("fixture must deserialize");
     let rendered_svg = std::fs::read_to_string(&rendered_path)
         .unwrap_or_else(|err| panic!("failed to read {}: {err}", rendered_path.display()));
@@ -35,7 +35,7 @@ fn interconnection_view_fidelity_rendered_svg_matches_the_native_golden() {
 
 #[test]
 fn interconnection_structural_markers_match_the_native_golden() {
-    let input: InterconnectionViewGraph = serde_json::from_str(include_str!(
+    let input: LaidOutScene = serde_json::from_str(include_str!(
         "fixtures/interconnection-view-fidelity.laid-out.json"
     ))
     .unwrap();

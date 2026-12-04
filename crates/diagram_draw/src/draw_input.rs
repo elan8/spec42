@@ -4,8 +4,10 @@
 //! export instead runs [`crate::pipeline`]: visualization payload → prepare → elkrs layout
 //! (skipped for sequence / browser / grid / geometry) → this dispatcher. The dump shapes are:
 //!
-//! - General View: `{ title, view, meta, nodes, edges }`
-//! - Interconnection View: the General View shape plus `interconnectionLayout`
+//! - General and Interconnection Views: a laid-out scene ([`LaidOutScene`]),
+//!   `{ title, view, meta, nodes, edges, ports }`: each node with its box and drawn `parent`,
+//!   each edge with its `route` (or ELK `layout` sections), each port once with its node and
+//!   anchor
 //! - Sequence / Browser / Grid / Geometry: a `PreparedView` (`{ title, view, nodes, edges, meta }`)
 //! - Action-flow / state-transition: `{ prepared, behaviorLayout }`
 
@@ -14,7 +16,7 @@ use serde_json::Value;
 
 use crate::behavior_common::{BehaviorLayoutResult, PreparedView};
 use crate::theme::{Theme, LIGHT};
-use crate::types::{InterconnectionViewGraph, LaidOutScene};
+use crate::types::LaidOutScene;
 use crate::{
     render_action_flow_view_svg, render_browser_view_svg, render_general_view_svg,
     render_geometry_view_svg, render_grid_view_svg, render_interconnection_view_svg,
@@ -172,7 +174,7 @@ fn render_validated_svg(
 
     match view_of(input) {
         "interconnection-view" => {
-            let graph: InterconnectionViewGraph = decode(input, "interconnection-view draw input")?;
+            let graph: LaidOutScene = decode(input, "interconnection-view draw input")?;
             Ok(render_interconnection_view_svg(
                 &graph, theme, width, height,
             ))

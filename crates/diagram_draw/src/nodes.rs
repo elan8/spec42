@@ -12,8 +12,7 @@ use crate::sysml_node::{
 };
 use crate::theme::{stroke_color_for_node, Theme};
 use crate::types::{
-    attr_bool, InterconnectionLayoutDto, InterconnectionLayoutNodeDto, LaidOutNode, Point,
-    IBD_NODE_HEIGHT, IBD_NODE_WIDTH,
+    attr_bool, InterconnectionLayoutNodeDto, LaidOutNode, Point, IBD_NODE_HEIGHT, IBD_NODE_WIDTH,
 };
 
 const ACTOR_HEAD_TOP: f64 = 5.0;
@@ -293,12 +292,11 @@ fn order_ibd_nodes_for_paint(nodes: &[LaidOutNode]) -> Vec<&LaidOutNode> {
 pub fn draw_ibd_nodes(
     nodes: &[LaidOutNode],
     theme: &Theme,
-    layout: Option<&InterconnectionLayoutDto>,
+    port_index: &[InterconnectionLayoutNodeDto],
 ) -> (Element, Option<Element>) {
     let ordered = order_ibd_nodes_for_paint(nodes);
-    let layout_nodes_by_id: HashMap<&str, &InterconnectionLayoutNodeDto> = layout
-        .map(|l| l.nodes.iter().map(|n| (n.id.as_str(), n)).collect())
-        .unwrap_or_default();
+    let layout_nodes_by_id: HashMap<&str, &InterconnectionLayoutNodeDto> =
+        port_index.iter().map(|n| (n.id.as_str(), n)).collect();
 
     let mut viz_nodes = Element::new("g").attr("class", "viz-nodes");
     let mut overlay_layer = Element::new("g")

@@ -536,15 +536,13 @@ fn unconnected_second_monitor_preserves_first_monitor_connections() {
             .count(),
         1
     );
-    let edges = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("laid out connectors");
+    let edges = input["edges"].as_array().expect("laid out connectors");
     assert_eq!(edges.len(), 3);
-    assert!(edges.iter().all(|edge| edge["routePoints"]
+    assert!(edges.iter().all(|edge| edge["route"]
         .as_array()
         .is_some_and(|points| points.len() >= 2)));
     for edge in edges {
-        let points = edge["routePoints"].as_array().expect("connector route");
+        let points = edge["route"].as_array().expect("connector route");
         let first = points.first().expect("source point");
         let last = points.last().expect("target point");
         let dx = (first["x"].as_f64().unwrap() - last["x"].as_f64().unwrap()).abs();
@@ -580,11 +578,9 @@ fn timer_interconnection_example_retains_its_connectors() {
         .iter()
         .filter(|edge| edge["kind"] == "connector")
         .count();
-    let routed = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("routed connectors");
+    let routed = input["edges"].as_array().expect("routed connectors");
     assert_eq!(routed.len(), projected_connectors);
-    assert!(routed.iter().all(|edge| edge["routePoints"]
+    assert!(routed.iter().all(|edge| edge["route"]
         .as_array()
         .is_some_and(|points| points.len() >= 2)));
     // Expand the scene explicitly: a collapsed root does not exercise a wide canvas.
@@ -1179,9 +1175,7 @@ fn a_flow_between_port_features_runs_between_the_ports() {
         "{flows:?}"
     );
     assert_eq!(flows.len(), 2);
-    let routed = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("routes");
+    let routed = input["edges"].as_array().expect("routes");
     assert_eq!(routed.len(), 2);
 }
 
@@ -1667,9 +1661,9 @@ fn bindings_to_nested_ports_keep_their_exact_boundary_anchors() {
     assert_eq!(edges.len(), 1);
     assert_eq!(edges[0]["source"], root["id"]);
     assert_eq!(edges[0]["attributes"]["sourcePortId"], nested["id"]);
-    let routes = input["interconnectionLayout"]["edges"].as_array().unwrap();
+    let routes = input["edges"].as_array().unwrap();
     assert_eq!(routes.len(), 1);
-    assert!(routes[0]["routePoints"].as_array().unwrap().len() >= 2);
+    assert!(routes[0]["route"].as_array().unwrap().len() >= 2);
     let svg = render_svg_from_payload(&payload, 1000.0, 800.0).expect("draw nested binding");
     assert!(svg.contains("data-port-name=\"bundle.a\""));
     assert!(svg.contains("data-port-name=\"bundle.b\""));
@@ -1700,27 +1694,35 @@ fn ports_stand_on_the_boundary_and_connectors_end_on_their_squares() {
         "../../../tests/snapshots/generation/diagram_office_two_monitors.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed interconnection lays out");
-    let layout = &input["interconnectionLayout"];
+    let boxes = input["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| (node["id"].as_str().unwrap().to_owned(), node.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
     let mut ends = Vec::new();
-    for node in layout["nodes"].as_array().unwrap() {
+    for port in input["ports"].as_array().unwrap() {
+        let node = &boxes[port["node"].as_str().unwrap()];
         let width = node["width"].as_f64().unwrap();
-        for anchor in node["portAnchors"].as_object().unwrap().values() {
-            // SysML 8.2.3.12: a port is a small square on the boundary of its part.
-            let x = anchor["x"].as_f64().unwrap();
-            match anchor["side"].as_str().unwrap() {
-                "WEST" => assert_eq!(x, 0.0, "{anchor}"),
-                "EAST" => assert_eq!(x, width, "{anchor}"),
-                _ => {}
-            }
-            ends.push((
-                node["x"].as_f64().unwrap() + x,
-                node["y"].as_f64().unwrap() + anchor["y"].as_f64().unwrap(),
-            ));
+        let anchor = &port["anchor"];
+        if anchor.is_null() {
+            continue;
         }
+        // SysML 8.2.3.12: a port is a small square on the boundary of its part.
+        let x = anchor["x"].as_f64().unwrap();
+        match anchor["side"].as_str().unwrap() {
+            "WEST" => assert_eq!(x, 0.0, "{anchor}"),
+            "EAST" => assert_eq!(x, width, "{anchor}"),
+            _ => {}
+        }
+        ends.push((
+            node["x"].as_f64().unwrap() + x,
+            node["y"].as_f64().unwrap() + anchor["y"].as_f64().unwrap(),
+        ));
     }
     // A connector ends on the side of a port's 10 px square, not inside it or beyond it.
-    for edge in layout["edges"].as_array().unwrap() {
-        let points = edge["routePoints"].as_array().unwrap();
+    for edge in input["edges"].as_array().unwrap() {
+        let points = edge["route"].as_array().unwrap();
         for point in [points.first().unwrap(), points.last().unwrap()] {
             let (x, y) = (point["x"].as_f64().unwrap(), point["y"].as_f64().unwrap());
             assert!(
