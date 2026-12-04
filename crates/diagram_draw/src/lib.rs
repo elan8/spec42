@@ -14,7 +14,6 @@ pub mod edge_kind;
 mod edges;
 mod graph_normalization;
 mod hit_target;
-mod ibd_containers;
 mod ibd_edges;
 mod ibd_node;
 mod ibd_ports;
@@ -46,7 +45,7 @@ use std::collections::HashMap;
 use behavior_common::{BehaviorLayoutResult, PreparedView};
 use svg::{format_number as n, Element};
 use theme::Theme;
-use types::{InterconnectionViewGraph, LaidOutNode, LaidOutScene};
+use types::{LaidOutNode, LaidOutScene};
 
 const DEFAULT_NODE_WIDTH: f64 = 200.0;
 const DEFAULT_NODE_HEIGHT: f64 = 70.0;
@@ -446,7 +445,7 @@ pub fn render_action_flow_view_svg(
 /// Draw the interconnection content inside the same root-view frame as other standard views.
 /// Ports, labels, containers and routed edges contribute to the enclosing frame bounds.
 pub fn render_interconnection_view_svg(
-    graph: &InterconnectionViewGraph,
+    graph: &LaidOutScene,
     theme: &Theme,
     width: f64,
     height: f64,
@@ -457,43 +456,13 @@ pub fn render_interconnection_view_svg(
         .map(|node| (node.id.as_str(), node))
         .collect();
     let bounds = content_bounds(&graph.nodes);
-    let layout_containers = graph
-        .interconnection_layout
-        .as_ref()
-        .map(|l| l.containers.as_slice())
-        .unwrap_or(&[]);
-    let layout_edges = graph
-        .interconnection_layout
-        .as_ref()
-        .map(|l| l.edges.as_slice())
-        .unwrap_or(&[]);
-    let layout_edges_by_id = layout_edges
-        .iter()
-        .map(|edge| (edge.id.as_str(), edge))
-        .collect();
+    let port_index = types::interconnection_port_index(graph);
 
     let mut root = Element::new("g").attr("class", "viz-root");
-    if let Some(containers_layer) =
-        ibd_containers::draw_interconnection_containers(&graph.nodes, theme, layout_containers)
-    {
-        root = root.child(containers_layer);
-    }
-
-    let (viz_nodes, overlay) =
-        nodes::draw_ibd_nodes(&graph.nodes, theme, graph.interconnection_layout.as_ref());
+    let (viz_nodes, overlay) = nodes::draw_ibd_nodes(&graph.nodes, theme, &port_index);
     root = root.child(viz_nodes);
 
-    for edge_layer in ibd_edges::draw_ibd_edges(
-        &graph.edges,
-        &nodes_by_id,
-        layout_edges,
-        graph
-            .interconnection_layout
-            .as_ref()
-            .map(|layout| layout.nodes.as_slice())
-            .unwrap_or(&[]),
-        theme,
-    ) {
+    for edge_layer in ibd_edges::draw_ibd_edges(&graph.edges, &nodes_by_id, &port_index, theme) {
         root = root.child(edge_layer);
     }
 
@@ -511,11 +480,7 @@ pub fn render_interconnection_view_svg(
             extent.3.max(bottom),
         );
     };
-    for node in graph
-        .interconnection_layout
-        .iter()
-        .flat_map(|layout| &layout.nodes)
-    {
+    for node in &port_index {
         for anchor in node.port_anchors.values() {
             let (x, y) = (node.x + anchor.x, node.y + anchor.y);
             include(x - 6.0, y - 6.0, x + 6.0, y + 6.0);
@@ -530,7 +495,7 @@ pub fn render_interconnection_view_svg(
         graph
             .edges
             .iter()
-            .flat_map(|edge| ibd_edges::route_points_for_edge(edge, &layout_edges_by_id)),
+            .flat_map(ibd_edges::route_points_for_edge),
     );
     // The connector colours' legend sits below the content, inside the view frame.
     if let Some((legend, legend_bottom)) = port_legend::draw_port_family_legend(

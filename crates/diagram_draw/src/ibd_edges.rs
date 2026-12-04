@@ -11,10 +11,7 @@ use crate::ibd_route::resolve_ibd_route_points;
 use crate::svg::{format_number as n, Element};
 use crate::theme::{stroke_color_for_edge, Theme};
 use crate::tooltip::{edge_tooltip_descriptor_interconnection, tooltip_fallback_text};
-use crate::types::{
-    attr_text, InterconnectionLayoutEdgeDto, InterconnectionLayoutNodeDto, LaidOutEdge,
-    LaidOutNode, Point,
-};
+use crate::types::{attr_text, InterconnectionLayoutNodeDto, LaidOutEdge, LaidOutNode, Point};
 
 /// Port of the `isInterconnectionView` branch of `applyEdgeMarker`.
 struct MarkerStyle {
@@ -108,16 +105,11 @@ fn points_to_path_d(points: &[Point]) -> String {
 }
 
 /// Port of `pathForIbdEdge`.
-fn path_for_ibd_edge(
-    edge: &LaidOutEdge,
-    layout_edges_by_id: &HashMap<&str, &InterconnectionLayoutEdgeDto>,
-) -> Option<String> {
-    let layout_edge = layout_edges_by_id.get(edge.id.as_str());
-    let points = match layout_edge {
-        Some(layout_edge) if layout_edge.route_points.len() >= 2 => {
-            layout_edge.route_points.clone()
-        }
-        _ => resolve_ibd_route_points(edge)?,
+fn path_for_ibd_edge(edge: &LaidOutEdge) -> Option<String> {
+    let points = if edge.route.len() >= 2 {
+        edge.route.clone()
+    } else {
+        resolve_ibd_route_points(edge)?
     };
     if points.len() < 2 {
         return None;
@@ -125,15 +117,11 @@ fn path_for_ibd_edge(
     Some(points_to_path_d(&points))
 }
 
-pub(crate) fn route_points_for_edge(
-    edge: &LaidOutEdge,
-    layout_edges_by_id: &HashMap<&str, &InterconnectionLayoutEdgeDto>,
-) -> Vec<Point> {
-    match layout_edges_by_id.get(edge.id.as_str()) {
-        Some(layout_edge) if !layout_edge.route_points.is_empty() => {
-            layout_edge.route_points.clone()
-        }
-        _ => resolve_ibd_route_points(edge).unwrap_or_default(),
+pub(crate) fn route_points_for_edge(edge: &LaidOutEdge) -> Vec<Point> {
+    if edge.route.is_empty() {
+        resolve_ibd_route_points(edge).unwrap_or_default()
+    } else {
+        edge.route.clone()
     }
 }
 
@@ -302,11 +290,8 @@ fn typed_connector_label_anchor(
 }
 
 /// Port of `interconnectionEdgeLabelAnchor`.
-fn interconnection_edge_label_anchor(
-    edge: &LaidOutEdge,
-    layout_edges_by_id: &HashMap<&str, &InterconnectionLayoutEdgeDto>,
-) -> Option<LabelAnchor> {
-    let route_points = route_points_for_edge(edge, layout_edges_by_id);
+fn interconnection_edge_label_anchor(edge: &LaidOutEdge) -> Option<LabelAnchor> {
+    let route_points = route_points_for_edge(edge);
     if route_points.len() < 2 {
         return None;
     }
@@ -447,16 +432,10 @@ pub const PORT_FAMILY_COLOR_COUNT: usize = PORT_FAMILY_COLORS_LIGHT.len();
 pub fn draw_ibd_edges(
     edges: &[LaidOutEdge],
     nodes_by_id: &HashMap<&str, &LaidOutNode>,
-    layout_edges: &[InterconnectionLayoutEdgeDto],
     layout_nodes: &[InterconnectionLayoutNodeDto],
     theme: &Theme,
 ) -> Vec<Element> {
-    let layout_edges_by_id: HashMap<&str, &InterconnectionLayoutEdgeDto> =
-        layout_edges.iter().map(|e| (e.id.as_str(), e)).collect();
-    let all_routes: Vec<Vec<Point>> = edges
-        .iter()
-        .map(|edge| route_points_for_edge(edge, &layout_edges_by_id))
-        .collect();
+    let all_routes: Vec<Vec<Point>> = edges.iter().map(route_points_for_edge).collect();
     let mut typed_labels = HashMap::new();
     // Port labels are painted after connectors, in a separate overlay. Reserve their actual
     // measured boxes before placing connector names, including labels of unrelated ports.
@@ -556,7 +535,7 @@ pub fn draw_ibd_edges(
         ) else {
             continue;
         };
-        let Some(path) = path_for_ibd_edge(edge, &layout_edges_by_id) else {
+        let Some(path) = path_for_ibd_edge(edge) else {
             continue;
         };
         let edge_kind = edge
@@ -653,9 +632,7 @@ pub fn draw_ibd_edges(
                         anchor,
                     });
                 }
-            } else if let Some(anchor) =
-                interconnection_edge_label_anchor(edge, &layout_edges_by_id)
-            {
+            } else if let Some(anchor) = interconnection_edge_label_anchor(edge) {
                 labels.push(PendingLabel {
                     edge_id: edge.id.clone(),
                     edge_kind,
@@ -787,10 +764,8 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
-    fn edge_with_layout_route_points(
-        points: Vec<Point>,
-    ) -> (LaidOutEdge, InterconnectionLayoutEdgeDto) {
-        let edge = LaidOutEdge {
+    fn edge_with_route(points: Vec<Point>) -> LaidOutEdge {
+        LaidOutEdge {
             id: "e".to_string(),
             source: "a".to_string(),
             target: "b".to_string(),
@@ -798,12 +773,8 @@ mod tests {
             edge_kind: None,
             attributes: BTreeMap::new(),
             layout: None,
-        };
-        let layout_edge = InterconnectionLayoutEdgeDto {
-            id: "e".to_string(),
-            route_points: points,
-        };
-        (edge, layout_edge)
+            route: points,
+        }
     }
 
     /// TS's stable descending sort keeps the *first* segment on a length tie; `Iterator::max_by`
@@ -811,16 +782,14 @@ mod tests {
     /// segments must anchor the label on the earlier one.
     #[test]
     fn label_anchor_prefers_the_earliest_segment_on_a_length_tie() {
-        let (edge, layout_edge) = edge_with_layout_route_points(vec![
+        let edge = edge_with_route(vec![
             Point { x: 0.0, y: 0.0 },
             Point { x: 40.0, y: 0.0 },
             Point { x: 40.0, y: 40.0 },
             Point { x: 80.0, y: 40.0 },
         ]);
-        let mut layout_edges_by_id = HashMap::new();
-        layout_edges_by_id.insert(edge.id.as_str(), &layout_edge);
 
-        let anchor = interconnection_edge_label_anchor(&edge, &layout_edges_by_id)
+        let anchor = interconnection_edge_label_anchor(&edge)
             .expect("two-plus route points always resolve an anchor");
         // Midpoint of the *first* horizontal segment (0,0)-(40,0), not the second (40,40)-(80,40).
         assert_eq!(anchor.x, 20.0);
@@ -974,10 +943,7 @@ mod tests {
         }))
         .unwrap();
         let nodes = HashMap::from([("a", &node), ("b", &node)]);
-        let (mut edge, route) = edge_with_layout_route_points(vec![
-            Point { x: 0.0, y: 0.0 },
-            Point { x: 200.0, y: 0.0 },
-        ]);
+        let mut edge = edge_with_route(vec![Point { x: 0.0, y: 0.0 }, Point { x: 200.0, y: 0.0 }]);
         edge.edge_kind = Some("connection".into());
         edge.label = "powerLink".into();
         edge.attributes
@@ -1004,15 +970,21 @@ mod tests {
                     )
                 })
                 .collect();
-            let layout: InterconnectionLayoutNodeDto = serde_json::from_value(json!({
-                "id": "a", "x": node.x, "y": node.y, "width": 30, "height": 30,
-                "portAnchors": anchors
-            }))
-            .unwrap();
+            let layout = InterconnectionLayoutNodeDto {
+                id: "a".into(),
+                x: node.x,
+                y: node.y,
+                width: 30.0,
+                height: 30.0,
+                port_anchors: anchors
+                    .into_iter()
+                    .map(|(name, anchor)| (name, serde_json::from_value(anchor).unwrap()))
+                    .collect(),
+                port_draw_order: None,
+            };
             let layers = draw_ibd_edges(
                 std::slice::from_ref(&edge),
                 &nodes,
-                std::slice::from_ref(&route),
                 &[layout],
                 &crate::theme::LIGHT,
             );

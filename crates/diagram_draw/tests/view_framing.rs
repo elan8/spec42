@@ -206,22 +206,23 @@ fn interconnection_frame_encloses_external_port_labels_and_container_boxes() {
     ))
     .unwrap();
     // Place one port label well outside its owning part. This is renderer geometry, not a model edit.
-    let nodes = input["interconnectionLayout"]["nodes"]
-        .as_array_mut()
+    let port = input["ports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|port| !port["anchor"].is_null())
         .unwrap();
-    let node = nodes
-        .iter_mut()
-        .find(|n| !n["portAnchors"].as_object().unwrap().is_empty())
+    let owner = input["ports"][port]["node"].clone();
+    let node = input["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["id"] == owner)
         .unwrap();
     let x = node["x"].as_f64().unwrap();
     let y = node["y"].as_f64().unwrap();
-    let anchor = node["portAnchors"]
-        .as_object_mut()
-        .unwrap()
-        .values_mut()
-        .next()
-        .unwrap();
-    anchor["label"] = json!({"x":-550,"y":-90,"width":250,"height":14,"text":"external label"});
+    input["ports"][port]["anchor"]["label"] =
+        json!({"x":-550,"y":-90,"width":250,"height":14,"text":"external label"});
     let svg = diagram_draw::render_svg_from_json(&input, 800.0, 600.0).unwrap();
     assert_frame(&svg, input["title"].as_str().unwrap());
     let tree = xml::parse(&svg);
