@@ -86,6 +86,10 @@ pub struct LaidOutEdge {
     #[serde(default)]
     pub attributes: BTreeMap<String, Value>,
     pub layout: Option<EdgeLayout>,
+    /// Whether the edge runs into a line shared with other edges of the same label and target,
+    /// whose label is written once, on another edge of the group.
+    #[serde(rename = "labelShared", default)]
+    pub label_shared: bool,
     /// The route layout chose, as points from source to target; empty where the drawing
     /// resolves it from `layout`.
     #[serde(default)]
@@ -98,6 +102,8 @@ pub struct LaidOutEdge {
 #[derive(Debug, Deserialize)]
 pub struct LaidOutScene {
     pub title: String,
+    #[serde(default)]
+    pub view: String,
     #[serde(default)]
     pub meta: Value,
     pub nodes: Vec<LaidOutNode>,
