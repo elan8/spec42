@@ -21,6 +21,7 @@ mod ibd_ports;
 mod ibd_route;
 mod json_util;
 mod layout;
+pub mod manual_layout;
 mod markers;
 pub mod nesting;
 mod node_notation;

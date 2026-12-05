@@ -1923,3 +1923,47 @@ fn connectors_are_coloured_by_port_family_with_a_column_legend() {
     );
     assert!(entries.iter().all(|(x, _)| *x == entries[0].0));
 }
+
+#[test]
+fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
+    use diagram_draw::manual_layout::ManualPosition;
+    use diagram_draw::pipeline::render_svg_with_manual_layout;
+    use std::collections::BTreeMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_general_packages.md"
+    ));
+    let theme = diagram_draw::theme::theme_for_scheme("light");
+    let draw = |positions: &BTreeMap<String, ManualPosition>| {
+        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
+            .expect("drawing")
+    };
+    let laid_out = draw(&BTreeMap::new());
+    let (container, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(key, frame)| {
+            frame.parent.is_none()
+                && laid_out
+                    .frames
+                    .values()
+                    .any(|child| child.parent.as_deref() == Some(key.as_str()))
+        })
+        .expect("a top-level node that holds another");
+    let moved = draw(&BTreeMap::from([(
+        container.clone(),
+        ManualPosition {
+            x: frame.x + 300.0,
+            y: frame.y,
+        },
+    )]));
+    for (key, before) in &laid_out.frames {
+        let after = &moved.frames[key];
+        let inside = std::iter::successors(Some(key.as_str()), |key| {
+            laid_out.frames[*key].parent.as_deref()
+        })
+        .any(|ancestor| ancestor == container);
+        let shift = if inside { 300.0 } else { 0.0 };
+        assert_eq!((after.x, after.y), (before.x + shift, before.y), "{key}");
+    }
+    assert_ne!(moved.svg, laid_out.svg);
+}

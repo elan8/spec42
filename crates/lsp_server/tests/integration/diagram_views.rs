@@ -754,6 +754,622 @@ fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
     );
 }
 
+#[test]
+fn general_view_nodes_rename_add_usages_and_delete() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine : Engine;\n",
+        "    }\n",
+        "    part def Engine;\n",
+        "    part def Spare;\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle; expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .expect("structure view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("product"),
+    )
+    .unwrap();
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .clone()
+    };
+    let (car, engine, spare, vehicle) = (key("Car"), key("Engine"), key("Spare"), key("Vehicle"));
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    let usage = |node: &serde_json::Value, usage: &str| json!({ "kind": "addUsage", "node": node, "usage": usage });
+    assert!(offered.contains(&usage(&car, "port")), "{affordances}");
+    assert!(offered.contains(&usage(&vehicle, "part")));
+    assert!(!offered.contains(&usage(&vehicle, "port")));
+    assert!(offered.contains(&json!({ "kind": "deleteNode", "node": spare })));
+    assert!(!offered.contains(&json!({ "kind": "deleteNode", "node": engine })));
+
+    let method = "spec42/modelEdit";
+    let edit = |target: serde_json::Value, value: &str| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": target, "value": value,
+        })
+    };
+    let applied = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"].clone()
+    };
+    // Rename is the editor's rename: the typing reference follows.
+    let renamed = applied(
+        &mut session,
+        edit(json!({ "kind": "renameNode", "node": engine }), "Motor"),
+    );
+    assert_eq!(renamed.as_array().unwrap().len(), 2, "{renamed}");
+    assert_eq!(
+        applied(&mut session, edit(usage(&car, "part"), "wheel")),
+        json!([{
+            "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 0 } },
+            "newText": "        part wheel;\n"
+        }])
+    );
+    // A `;` declaration gains a body for its first member.
+    assert_eq!(
+        applied(&mut session, edit(usage(&engine, "port"), "shaft")),
+        json!([{
+            "range": { "start": { "line": 4, "character": 19 }, "end": { "line": 4, "character": 20 } },
+            "newText": " {\n        port shaft;\n    }"
+        }])
+    );
+    assert_eq!(
+        applied(
+            &mut session,
+            edit(json!({ "kind": "deleteNode", "node": spare }), "")
+        ),
+        json!([{
+            "range": { "start": { "line": 5, "character": 0 }, "end": { "line": 6, "character": 0 } },
+            "newText": ""
+        }])
+    );
+    for (target, value, code) in [
+        (usage(&vehicle, "port"), "p", "not-ownable"),
+        (usage(&car, "part"), "engine", "collision"),
+        (
+            json!({ "kind": "deleteNode", "node": engine }),
+            "",
+            "referenced",
+        ),
+    ] {
+        let (response, edit) = session.request_with_workspace_edit(method, edit(target, value));
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+}
+
+#[test]
+fn edits_report_what_they_created_and_views_can_expose_it() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine;\n",
+        "    }\n",
+        "    part def Spare;\n",
+        "    view narrow : StandardViewDefinitions::GeneralView {\n",
+        "        expose Car;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let views = catalog["result"]["views"].as_array().unwrap().clone();
+    let handle = |name: &str| {
+        views
+            .iter()
+            .find(|view| view["name"] == name)
+            .expect("view")["handle"]
+            .clone()
+    };
+    let (narrow, default) = (handle("narrow"), handle("General View"));
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": narrow, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let car = product["projection"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == "Car")
+        .expect("Car node")["presentationKey"]
+        .clone();
+    let params = |handle: &serde_json::Value, target: serde_json::Value, value: Option<&str>| {
+        let mut params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "target": target,
+        });
+        if let Some(value) = value {
+            params["value"] = json!(value);
+        }
+        params
+    };
+    let method = "spec42/modelEdit";
+    let (response, _) = session.request_with_workspace_edit(
+        method,
+        params(
+            &narrow,
+            json!({ "kind": "addUsage", "node": car, "usage": "part" }),
+            Some("wheel"),
+        ),
+    );
+    let target_uri = response["result"]["created"]["location"]["uri"].clone();
+    assert_eq!(
+        response["result"],
+        json!({
+            "state": "applied",
+            "created": {
+                "qualifiedName": "Vehicle::Car::wheel",
+                "location": {
+                    "uri": target_uri,
+                    "range": { "start": { "line": 3, "character": 8 }, "end": { "line": 3, "character": 8 } }
+                }
+            }
+        })
+    );
+
+    let expose = |name: &str| json!({ "kind": "exposeElement", "qualifiedName": name });
+    let ready = session.request(method, params(&narrow, expose("Vehicle::Spare"), None));
+    assert_eq!(ready["result"]["state"], "ready", "{ready}");
+    let (applied, edit) = session
+        .request_with_workspace_edit(method, params(&narrow, expose("Vehicle::Spare"), Some("")));
+    assert_eq!(applied["result"], json!({ "state": "applied" }));
+    assert_eq!(
+        edit.unwrap()["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 7, "character": 0 } },
+            "newText": "        expose Spare;\n"
+        }])
+    );
+    let response = session.request(method, params(&narrow, expose("Vehicle::Car"), None));
+    assert_eq!(refusal_code(&response), "already-exposed");
+    // Edits address the view the client rendered last; a default view has no declaration.
+    let rendered = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": default, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(rendered["result"]["productJson"].as_str().unwrap()).unwrap();
+    let response = session.request(method, params(&default, expose("Vehicle::Spare"), None));
+    assert_eq!(refusal_code(&response), "absent");
+    // Node edits work on a default view as on a declared one.
+    let car = product["projection"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == "Car")
+        .expect("Car node in the default view")["presentationKey"]
+        .clone();
+    let (response, edit) = session.request_with_workspace_edit(
+        method,
+        params(
+            &default,
+            json!({ "kind": "addUsage", "node": car, "usage": "attribute" }),
+            Some("mass"),
+        ),
+    );
+    assert_eq!(
+        response["result"]["created"]["qualifiedName"], "Vehicle::Car::mass",
+        "{response}"
+    );
+    assert!(edit.is_some());
+}
+
+#[test]
+fn diagram_usages_are_typed_by_a_chosen_definition() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Wheel;\n",
+        "    attribute def Mass;\n",
+        "    part def Car {\n",
+        "        part body;\n",
+        "    }\n",
+        "    part def Trailer {\n",
+        "        attribute Wheel;\n",
+        "    }\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .expect("structure view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .clone()
+    };
+    let types = |session: &mut TestSession, usage: &str| {
+        session.request(
+            "spec42/modelEditTypes",
+            json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "usage": usage }),
+        )["result"]["types"]
+            .clone()
+    };
+    assert_eq!(
+        types(&mut session, "part"),
+        json!(["Vehicle::Car", "Vehicle::Trailer", "Vehicle::Wheel"])
+    );
+    assert!(types(&mut session, "attribute")
+        .as_array()
+        .unwrap()
+        .contains(&json!("Vehicle::Mass")));
+
+    let add = |node: &str, usage: &str, name: &str, typed_by: &str| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "addUsage", "node": key(node), "usage": usage, "typedBy": typed_by },
+            "value": name,
+        })
+    };
+    let inserted = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit("spec42/modelEdit", params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0]["newText"].clone()
+    };
+    assert_eq!(
+        inserted(&mut session, add("Car", "part", "front", "Vehicle::Wheel")),
+        "        part front : Wheel;\n"
+    );
+    // Inside Trailer, `Wheel` names Trailer's own attribute, so the type is spelled in full.
+    assert_eq!(
+        inserted(
+            &mut session,
+            add("Trailer", "part", "axle", "Vehicle::Wheel")
+        ),
+        "        part axle : Vehicle::Wheel;\n"
+    );
+    assert_eq!(
+        inserted(
+            &mut session,
+            add("Car", "attribute", "mass", "Vehicle::Mass")
+        ),
+        "        attribute mass : Mass;\n"
+    );
+    let (response, edit) = session.request_with_workspace_edit(
+        "spec42/modelEdit",
+        add("Car", "attribute", "m", "Vehicle::Wheel"),
+    );
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "wrong-type");
+}
+
+#[test]
+fn interconnection_ports_are_connected_in_their_shared_context() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Plant.sysml");
+    let text = concat!(
+        "package Plant {\n",
+        "    port def Shaft;\n",
+        "    part def Engine { port output : Shaft; }\n",
+        "    part def Gearbox { port input : Shaft; }\n",
+        "    part def Drive {\n",
+        "        part engine : Engine;\n",
+        "        part gearbox : Gearbox;\n",
+        "    }\n",
+        "    part drive : Drive;\n",
+        "    view wiring : StandardViewDefinitions::InterconnectionView {\n",
+        "        expose drive;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "wiring")
+        .expect("wiring view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    let key = |name: &str| {
+        nodes
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| {
+                panic!(
+                    "node {name} in {:?}",
+                    nodes.iter().map(|node| &node["name"]).collect::<Vec<_>>()
+                )
+            })["presentationKey"]
+            .clone()
+    };
+    let (output, input, engine, drive) = (key("output"), key("input"), key("engine"), key("drive"));
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    for node in [&output, &input, &engine] {
+        assert!(
+            offered.contains(&json!({ "kind": "connectFrom", "node": node })),
+            "{affordances}"
+        );
+    }
+
+    let connect = |from: &serde_json::Value, to: &serde_json::Value| {
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "connect", "from": from, "to": to }, "value": "",
+        })
+    };
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect(&output, &input));
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    assert_eq!(
+        edit.expect("workspace edit")["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 8, "character": 22 }, "end": { "line": 8, "character": 23 } },
+            "newText": " {\n        connect engine.output to gearbox.input;\n    }"
+        }])
+    );
+    // An end cannot contain the other.
+    let (response, edit) =
+        session.request_with_workspace_edit("spec42/modelEdit", connect(&drive, &output));
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "not-connectable");
+}
+
+#[test]
+fn a_drawn_connection_is_deleted_through_the_usage_that_declares_it() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Plant.sysml");
+    let text = concat!(
+        "package Plant {\n",
+        "    port def Shaft;\n",
+        "    part def Engine { port output : Shaft; }\n",
+        "    part def Gearbox { port input : Shaft; }\n",
+        "    part drive {\n",
+        "        part engine : Engine;\n",
+        "        part gearbox : Gearbox;\n",
+        "        connect engine.output to gearbox.input;\n",
+        "    }\n",
+        "    view wiring : StandardViewDefinitions::InterconnectionView {\n",
+        "        expose drive;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "wiring")
+        .expect("wiring view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    // The edge a connection is drawn as originates at the connection usage, not at an end.
+    let connection = product["projection"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["origin"] != edge["source"] && edge["origin"] != edge["target"])
+        .expect("a declared connection edge");
+    let declared_by =
+        nodes[connection["origin"].as_u64().unwrap() as usize]["presentationKey"].clone();
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let delete = json!({ "kind": "deleteNode", "node": declared_by });
+    assert!(
+        affordances["result"]["targets"]
+            .as_array()
+            .unwrap()
+            .contains(&delete),
+        "{affordances}"
+    );
+    let (response, edit) = session.request_with_workspace_edit(
+        "spec42/modelEdit",
+        json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": delete, "value": "",
+        }),
+    );
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    assert_eq!(
+        edit.expect("workspace edit")["documentChanges"][0]["edits"],
+        json!([{
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 8, "character": 0 } },
+            "newText": ""
+        }])
+    );
+}
+
+#[test]
+fn view_layouts_are_filed_under_the_project_root_and_moved_nodes_are_drawn_there() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let root = tempfile::tempdir().expect("model workspace");
+    std::fs::create_dir_all(root.path().join("structure")).unwrap();
+    let path = root.path().join("structure/Vehicle.sysml");
+    let text = concat!(
+        "package Vehicle {\n",
+        "    part def Car {\n",
+        "        part engine;\n",
+        "    }\n",
+        "    part def Spare;\n",
+        "    view structure : StandardViewDefinitions::GeneralView {\n",
+        "        expose Vehicle::*;\n",
+        "    }\n",
+        "}\n",
+    );
+    std::fs::write(&path, text).unwrap();
+    std::fs::write(
+        root.path().join(".project.json"),
+        r#"{"name":"vehicle","version":"0.1.0","usage":[]}"#,
+    )
+    .unwrap();
+    let uri = url::Url::from_file_path(&path).unwrap().to_string();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
+    session.request("initialize", json!({
+        "processId": null, "rootUri": url::Url::from_directory_path(root.path()).unwrap(),
+        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
+    }));
+    session.notify("initialized", json!({}));
+    session.did_open(&uri, text, 1);
+    session.wait_for_publications(&[&uri]);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "structure")
+        .unwrap_or_else(|| panic!("structure view in {catalog}"))["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let layout = session.request(
+        "spec42/viewLayout",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let layout = &layout["result"];
+    let expected = url::Url::from_file_path(
+        root.path()
+            .canonicalize()
+            .unwrap()
+            .join(".spec42/layout/structure/Vehicle.sysml.json"),
+    )
+    .unwrap();
+    assert_eq!(layout["file"], json!(expected), "{layout}");
+    assert_eq!(layout["hasManifest"], true);
+    assert_eq!(layout["viewKey"], "Vehicle::structure");
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap_or_else(|| panic!("node {name}"))["presentationKey"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(layout["keys"][key("Car")], "Vehicle::Car");
+    assert_eq!(layout["keys"][key("Spare")], "Vehicle::Spare");
+
+    let draw = |session: &mut TestSession, positions: serde_json::Value| {
+        session.request(
+            "spec42/draw",
+            json!({
+                "modelDigest": digest, "viewHandle": handle, "presentationRevision": 1,
+                "product": product, "positions": positions,
+            }),
+        )["result"]["frames"]
+            .clone()
+    };
+    let before = draw(&mut session, json!({}));
+    let spare = key("Spare");
+    let after = draw(
+        &mut session,
+        json!({ spare.clone(): { "x": 700.0, "y": 40.0 } }),
+    );
+    assert_eq!(
+        (after[&spare]["x"].clone(), after[&spare]["y"].clone()),
+        (json!(700.0), json!(40.0)),
+        "{after}"
+    );
+    assert_eq!(after[key("Car")], before[key("Car")]);
+}
+
 fn standard_library_fixture(root: &Path) {
     let systems = root.join("SysML_Systems_Library-2.0.0");
     std::fs::create_dir_all(&systems).expect("standard-library root");

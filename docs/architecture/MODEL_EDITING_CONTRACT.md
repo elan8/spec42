@@ -6,7 +6,8 @@ materialized as source edits against that publication's syntax tree, and applied
 an ordinary versioned workspace edit with its own undo and redo.
 
 This contract covers element tables and relationship matrices (#554) and the General and
-Interconnection views (#555). Behaviour views are out of scope.
+Interconnection views (#555): renaming, deleting, adding typed usages and connecting from a node's
+context menu; persisted layout follows. Behaviour views are out of scope.
 
 ## Layers
 
@@ -36,6 +37,9 @@ range, display text or a row index.
 | `Documentation(element)` | `DocumentationBody { body }` | the element's single authored `doc` |
 | `AddRequirement { view }` | `InsertMember { owner, member }` | a requirement usage named by the value, last in the one namespace the view exposes by wildcard (`ViewExposedElements::namespaces`); none or several is refused |
 | `Delete(element)` | `DeleteDeclaration { declaration }` | refused (`referenced`) while anything outside the declaration refers to it or its members |
+| `AddUsage { owner, kind, typed_by }` | `InsertMember { owner, member: Usage { kind, typed_by } }` | a `part`, `port` or `attribute` usage named by the value, last in the owner, typed by the chosen definition; refused as `not-ownable` where the owner's kind cannot own it and `wrong-type` where the definition cannot type it; a `;` owner gains a body |
+| `Connect { from, to }` | `InsertMember { owner, member: Connect }` | `connect a.p to b.q;` between two port or part usages given as occurrence paths, in the last element the paths share, each end a feature chain from it; with no shared element, in the nearest namespace owning both roots. Refused as `not-connectable` for other ends or when one end contains the other |
+| `AddExpose { view, element }` | `InsertMember { owner: view, member: Expose }` | `expose X;` in the view's body, `X` spelled from the nearest namespace owning both; refused as `filtered` when the view's filters exclude the element, `already-exposed`, or (host) `absent` for a default view |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace; refused (`wrong-end`) unless `R` is a requirement and `X` a feature |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
 
@@ -44,6 +48,18 @@ plans, in the same layers.
 
 `plan(target, None)` answers whether the target can be edited at all. `plan(target, Some(value))`
 also checks the value where the model owns the rule, such as a new name.
+
+### Spelling references
+
+A plan that writes a reference (a type, a `satisfy` end, an exposed element) spells it the way a
+reference written in the insertion owner's body resolves to it: relative to the innermost namespace
+enclosing the owner that also owns the target, unless a member of a namespace in between has the
+same first name and would capture the reference, else in full. The model owns this, since it is
+name resolution.
+
+`UsageKind::typed_by` is the one rule for which definitions type a usage of a kind; the candidate
+list (`usage_types`, served as `spec42/modelEditTypes`) and the planner's check both use it. A
+specialized definition with its own usage keyword (a `view def` is a `part def`) is not offered.
 
 ### Refusals
 
@@ -54,6 +70,7 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `incomplete` | the publication is partial (parse recovery, unsupported syntax, non-convergence) |
 | `unresolved` | the identity names nothing in this publication |
 | `library` | the element is declared in a library document |
+| `not-ownable` | the owner's kind cannot own a usage of the requested kind |
 | `not-authored` | the value is inherited or implied, not written on this element |
 | `ambiguous` | more than one authored site could carry the change, such as two `doc` blocks |
 | `absent` | the element has no authored site of this kind, such as no `doc` |
@@ -80,7 +97,9 @@ touched document differs from that source.
   whole text, so a value can never close the declaration or add a member.
 - Every edited document is reparsed and must parse cleanly.
 
-- An insertion goes last in the owner's braced body, found in the syntax outline. It takes the
+- An insertion goes last in the owner's braced body, found in the syntax outline
+  (`ParsedSource::declaration_starting_at`). An owner written in the `;` form gets a braced body
+  in place of its `;`, holding the new member. It takes the
   indentation of the body's members, through the same `source_edit` helper as the
   create-definition quick fix.
 - A deletion removes the declaration's whole lines when nothing else is written on them, else the
@@ -91,6 +110,10 @@ touched document differs from that source.
 A request names the view handle and model digest of the product the modeller sees, and a view
 address: `{ "kind": "name" | "shortName" | "documentation" | "delete", "row" }`,
 `{ "kind": "featureValue", "row", "column" }`, `{ "kind": "addRow" }`, or
+`{ "kind": "renameNode" | "deleteNode", "node" }` and
+`{ "kind": "addUsage", "node", "usage": "part" | "port" | "attribute", "typedBy"? }` and
+`{ "kind": "connect", "from", "to" }` for diagram nodes, where
+`node` is the node's presentation key (`generator_api::diagram_nodes` maps it to the element), or
 `{ "kind": "matrixCell", "row", "column" }` for a relationship matrix, whose rows and columns
 index the rendered grid's. `generator_api::diagram_matrix` gives a matrix's rows, columns and
 cells in semantic terms. The host maps a satisfaction matrix cell to `AddSatisfy` when the cell
@@ -107,6 +130,11 @@ client refreshes the view. The workspace edit carries each document's editor ver
 rejects an edit planned against text it no longer holds. A document no open editor holds gets no
 version, as for rename.
 
+A node's occurrence path (`generator_api::diagram_nodes`) is how a connection end is addressed:
+the same port in two contexts is two ends. Affordances include `{ "kind": "connectFrom", "node" }`
+for every node whose path ends at a connectable feature (`edits().connectable`); it is not an edit
+itself, but tells the client which nodes the menu offers as ends.
+
 ### Editability
 
 The view product is a read-only projection and does not say what is editable.
@@ -119,7 +147,18 @@ planner without a value. The client offers only those.
 
 - **prepare** (no `value`): `{ "state": "ready", "text", "documentUri" }`, or a refusal.
 - **apply** (with `value`): `{ "state": "applied" }` after the editor applied the workspace edit, or
-  a refusal.
+  a refusal. An insertion that declares a named element adds
+  `"created": { "qualifiedName", "location" }`, with the qualified name in the form view products
+  carry.
+
+### Feedback after an edit
+
+Whether a new element appears in a view depends on the view's exposures and filters, which only
+a publication containing the element can answer, so nothing predicts it. The client reports the
+`created` element's place at once. When the refreshed product draws no node and no table row with
+that qualified name, the client prepares `{ "kind": "exposeElement", "qualifiedName" }` and says
+why: the view does not expose it (and **Expose in View** applies that target), the filters exclude
+it, or a default view does not show it. **Show in Source** opens the `created` location.
 
 A refusal is an LSP error with `data: { code, message }`.
 

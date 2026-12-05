@@ -66,9 +66,9 @@ pub use sysml_resolution::{
     TypeDerivedFactCollection, TypeDerivedFactKind, TypeDerivedFactOutcome,
     TypeDerivedFactPrerequisite, TypeDerivedFactValue, TypeDerivedRelationshipCollection,
     TypeFeaturingCheckKind, TypeFeaturingCheckOutcome, TypeFeaturingCheckPrerequisite,
-    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, ValueKind,
-    VerificationOutcome, VerificationRequirement, ViewExposedElements, ViewExposureObstacle,
-    Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
+    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, UsageKind,
+    ValueKind, VerificationOutcome, VerificationRequirement, ViewExposedElements,
+    ViewExposureObstacle, Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
 };
 
 pub use sysml_resolution::source::RootDigest;
@@ -752,6 +752,16 @@ impl EditQueries<'_> {
         new_name: Option<&str>,
     ) -> RenameOutcome {
         self.model.prepare_rename(document, position, new_name)
+    }
+
+    /// The named definitions a new usage of `kind` may be typed by, by qualified name.
+    pub fn usage_types(&self, kind: UsageKind) -> Box<[SymbolId]> {
+        self.model.usage_types(kind)
+    }
+
+    /// Whether an occurrence path ends at a port or part usage a connection can join.
+    pub fn connectable(&self, path: &[SymbolId]) -> bool {
+        self.model.connectable(path)
     }
 
     /// Plan a model edit a view requested. Without `value`, whether the target can be edited.

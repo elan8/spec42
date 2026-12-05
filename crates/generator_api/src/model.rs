@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -232,6 +232,15 @@ pub struct RequirementVerificationSummary {
 pub enum TypingProvenanceSummary {
     Authored,
     Implied,
+}
+
+/// How an edit addresses a diagram node; see [`GeneratorModelView::diagram_nodes`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramNodeAddress {
+    /// The node's key in the rendered product.
+    pub presentation_key: String,
+    /// The occurrence path from a view root to the element the node shows, which it ends at.
+    pub path: Box<[SymbolId]>,
 }
 
 /// A relationship matrix in semantic terms; see [`GeneratorModelView::diagram_matrix`].
@@ -1138,9 +1147,135 @@ impl GeneratorModelView {
         self.diagram_view_expanding(handle, &[])
     }
 
-    /// The view catalog view `handle` names in this generator's publication.
-    pub fn diagram_view_identity(&self, handle: &str) -> Result<SymbolId, ModelQueryError> {
-        self.resolve_handle(handle)
+    /// The nodes of catalog view `handle`, as the rendered product carries them.
+    pub fn diagram_nodes(&self, handle: &str) -> Result<Vec<DiagramNodeAddress>, ModelQueryError> {
+        Ok(self
+            .semantic_view(handle)?
+            .elements
+            .iter()
+            .map(|element| DiagramNodeAddress {
+                presentation_key: diagram_presentation_key(&element.occurrence_id),
+                path: element.occurrence_id.semantic_path.clone(),
+            })
+            .collect())
+    }
+
+    /// The readable keys a saved layout of catalog view `handle` uses for its nodes, by
+    /// presentation key: the qualified name of the node's view root, then the name of each
+    /// element along its occurrence path, `/`-separated (`Plant::drive/engine/output`). Unlike a
+    /// presentation key, which hashes document identities, it is the same on every machine. A
+    /// node with an unnamed element on its path, or whose key another node shares, has none.
+    pub fn diagram_layout_keys(
+        &self,
+        handle: &str,
+    ) -> Result<BTreeMap<String, String>, ModelQueryError> {
+        let mut keys = BTreeMap::<String, Vec<String>>::new();
+        for element in self.semantic_view(handle)?.elements.iter() {
+            let path = &element.occurrence_id.semantic_path;
+            let key = path.split_first().and_then(|(root, rest)| {
+                let mut key = self.model.qualified_name(*root)?.to_owned();
+                for segment in rest {
+                    key.push('/');
+                    key.push_str(self.model.symbol_name(*segment)?);
+                }
+                Some(key)
+            });
+            if let Some(key) = key {
+                keys.entry(key)
+                    .or_default()
+                    .push(diagram_presentation_key(&element.occurrence_id));
+            }
+        }
+        Ok(keys
+            .into_iter()
+            .filter_map(|(key, nodes)| match nodes.as_slice() {
+                [node] => Some((node.clone(), key)),
+                _ => None,
+            })
+            .collect())
+    }
+
+    /// The document that declares catalog view `handle` and the key its saved layout is filed
+    /// under in that document's layout: the view's qualified name, or `default:` and the view
+    /// kind for a default view.
+    pub fn diagram_view_layout_source(
+        &self,
+        handle: &str,
+    ) -> Result<(String, String), ModelQueryError> {
+        if let Some((document, kind)) = self.default_view(handle) {
+            let document = self
+                .model
+                .document_identity(document)
+                .ok_or_else(|| ModelQueryError::Unresolved("the view's document".into()))?;
+            return Ok((
+                document.to_owned(),
+                format!("default:{:?}", diagram_kind(kind)),
+            ));
+        }
+        let view = self.resolve_handle(handle)?;
+        let entry = self
+            .by_identity
+            .get(&view)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view is absent".into()))?;
+        let document = self
+            .model
+            .document_identity(entry.entry.location.document)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view's document".into()))?;
+        let name = self
+            .model
+            .qualified_name(view)
+            .ok_or_else(|| ModelQueryError::Unresolved("the view has no qualified name".into()))?;
+        Ok((document.to_owned(), name.to_owned()))
+    }
+
+    /// The semantic projection of catalog view `handle`, as its diagram kind projects it.
+    fn semantic_view(
+        &self,
+        handle: &str,
+    ) -> Result<sysml_query::resolved_slice::DiagramViewProjection, ModelQueryError> {
+        if let Some((document, kind)) = self.default_view(handle) {
+            return outcome(
+                self.model.diagrams().default_view(document, kind),
+                "default diagram view",
+            );
+        }
+        let kind = self
+            .diagram_handle_kinds
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
+            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
+        outcome(
+            self.model
+                .diagrams()
+                .view_of_kind(self.resolve_handle(handle)?, kind),
+            "diagram view",
+        )
+    }
+
+    /// The view catalog view `handle` names in this generator's publication; `None` for a
+    /// default view, which the model does not declare.
+    pub fn diagram_view_identity(&self, handle: &str) -> Result<Option<SymbolId>, ModelQueryError> {
+        if self.default_view(handle).is_some() {
+            return Ok(None);
+        }
+        self.resolve_handle(handle).map(Some)
+    }
+
+    /// The document and kind of the default view `handle`, when it names one.
+    fn default_view(
+        &self,
+        handle: &str,
+    ) -> Option<(
+        sysml_query::resolved_slice::DocumentId,
+        sysml_query::resolved_slice::DiagramViewKind,
+    )> {
+        self.default_view_handles
+            .lock()
+            .expect("generator handle index poisoned")
+            .get(handle)
+            .copied()
     }
 
     /// The relationship matrix of catalog view `handle` in semantic terms: its rows and columns in
@@ -1163,19 +1298,7 @@ impl GeneratorModelView {
         else {
             return Err(unsupported());
         };
-        let kind = self
-            .diagram_handle_kinds
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied()
-            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
-        let semantic = outcome(
-            self.model
-                .diagrams()
-                .view_of_kind(self.resolve_handle(handle)?, kind),
-            "diagram view",
-        )?;
+        let semantic = self.semantic_view(handle)?;
         let occurrences = semantic
             .elements
             .iter()
@@ -1235,19 +1358,7 @@ impl GeneratorModelView {
         &self,
         handle: &str,
     ) -> Result<Box<[sysml_query::resolved_slice::DiagramTableRow]>, ModelQueryError> {
-        let kind = self
-            .diagram_handle_kinds
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied()
-            .ok_or_else(|| ModelQueryError::UnknownHandle(handle.to_owned()))?;
-        let identity = self.resolve_handle(handle)?;
-        let projection = outcome(
-            self.model.diagrams().view_of_kind(identity, kind),
-            "diagram view",
-        )?;
-        projection
+        self.semantic_view(handle)?
             .element_table
             .map(|table| table.rows)
             .ok_or_else(|| {
@@ -1263,13 +1374,7 @@ impl GeneratorModelView {
         handle: &str,
         expanded: &[String],
     ) -> Result<DiagramViewProjection, ModelQueryError> {
-        let default_view = self
-            .default_view_handles
-            .lock()
-            .expect("generator handle index poisoned")
-            .get(handle)
-            .copied();
-        if let Some((document, kind)) = default_view {
+        if let Some((document, kind)) = self.default_view(handle) {
             let projection = outcome(
                 self.model.diagrams().default_view(document, kind),
                 "default diagram view",

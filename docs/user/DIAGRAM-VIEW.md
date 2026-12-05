@@ -124,6 +124,45 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
+## Editing from a diagram
+
+Right-click an element in a General or Interconnection view to change the model from the diagram.
+The menu shows only the edits the language server accepts for that element:
+
+- **Rename...** renames the element and every reference to it, like **Rename Symbol**.
+- **Add Part...**, **Add Port...** and **Add Attribute...** add a usage with the name you enter
+  as the last member of the element. Then choose its type from the definitions that fit, in the
+  workspace and libraries, or **No type**: `part front : Wheel;`. The type is written the way it
+  resolves from that place, with its full qualified name where a shorter one would be ambiguous. An element written as `part def Engine;` gets a body.
+  A port can be added only to an element that can own one, such as a part or port definition.
+- **Connect to...** on a port or part asks for the other end, from the ports and parts the view
+  shows, and adds `connect engine.output to gearbox.input;` to the element both ends are inside,
+  as drawn. A `part drive : Drive;` gets a body for it.
+- Right-click a drawn connection, `satisfy` or other relationship that is declared on its own and
+  choose **Delete Connection...** to remove that declaration.
+- **Delete...** removes the element's declaration after you confirm. It is refused while
+  another element still refers to it.
+
+Each edit is a normal text change in the editor, so undo reverts it, and the diagram refreshes
+once analysis of the changed text finishes.
+
+The status bar says where a new element was added. A view shows only what it exposes, so a new
+element can be missing from it after the refresh. Spec42 then tells you why: the view does not
+expose it, its filters exclude it, or the view is a default view. **Expose in View** adds an
+`expose` for the element to the view's declaration, and **Show in Source** opens the new element.
+
+## Arranging a diagram
+
+Drag elements of a General View to arrange it. A moved element takes the elements drawn inside it
+along, and the lines to it are drawn again. Everything you did not move keeps its automatic place,
+so elements added to the model later still find a place. **Reset Layout** in the view's toolbar
+menu returns the view to automatic layout.
+
+The layout is saved in `.spec42/layout/` at the root of the project, in a file named after the
+model file that declares the view, so it can be committed and reviewed with the model. Without a
+`.project.json`, the workspace folder is the root and Spec42 asks once before saving there. For a
+file opened outside any folder, the layout lasts until the window is closed.
+
 ## Editing from an element table
 
 An element table can change the model it shows. Every edit is a normal text change in VS Code:

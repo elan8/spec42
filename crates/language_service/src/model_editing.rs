@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use sysml_query::resolved_slice::{
     EditPlan, EditTarget, NewMember, PublishedModel, SourceLocation, TextPosition, TextRange,
+    UsageKind,
 };
 use url::Url;
 
@@ -25,6 +26,18 @@ pub struct ModelEdit {
     pub document: Url,
     /// Empty when no value was given or the value is unchanged.
     pub edits: Vec<TextEditDto>,
+    /// The element an applied insertion declares, when it is named.
+    pub created: Option<CreatedElement>,
+}
+
+/// A named element an edit declares: what a view looks for after the edit, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreatedElement {
+    /// In the form view products carry (`Package::part`).
+    pub qualified_name: String,
+    pub document: Url,
+    /// Where the new member's text starts.
+    pub at: TextPosition,
 }
 
 /// Why a model edit was not produced, with a stable code and a message for the modeller.
@@ -65,13 +78,14 @@ pub fn model_edit(
         .ok_or_else(ModelEditError::stale)?;
     let plan = model
         .edits()
-        .plan(target, value)
+        .plan(target.clone(), value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
     let sources = Sources {
         workspace,
         model,
         current: Default::default(),
     };
+    let mut created = None;
     let (anchor, current, replacements) = match plan {
         EditPlan::Rename {
             declaration,
@@ -88,40 +102,74 @@ pub fn model_edit(
                 .unwrap_or_default();
             (declaration, current, replacements)
         }
-        EditPlan::InsertMember { owner, member } => {
+        EditPlan::InsertMember {
+            owner,
+            member,
+            created: created_name,
+        } => {
             let parsed = sources.parsed(owner.document)?;
             let text = sources.text(owner.document)?;
-            let body = parsed
+            let declaration = parsed
                 .declaration_starting_at(owner.range.start)
-                .and_then(|node| node.body_range)
                 .ok_or_else(|| {
-                    ModelEditError::new(
-                        "absent",
-                        "The namespace has no braced body to add a member to.",
-                    )
+                    ModelEditError::new("absent", "The owner's declaration is unavailable.")
                 })?;
             let replacements = value
                 .map(|name| {
                     let statement = match &member {
-                        NewMember::RequirementUsage => format!("requirement {name};"),
+                        NewMember::Usage { kind, typed_by } => match typed_by {
+                            Some(definition) => {
+                                format!("{} {name} : {definition};", usage_keyword(*kind))
+                            }
+                            None => format!("{} {name};", usage_keyword(*kind)),
+                        },
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
                         }
+                        NewMember::Expose { element } => format!("expose {element};"),
+                        NewMember::Connect { from, to } => format!("connect {from} to {to};"),
                     };
-                    let (at, statement) =
-                        crate::source_edit::last_member_insertion(text, &body, &statement)
-                            .ok_or_else(ModelEditError::stale)?;
-                    Ok::<_, ModelEditError>((
-                        SourceLocation {
-                            range: TextRange::new(at, at),
-                            ..owner
-                        },
-                        statement,
-                    ))
+                    let (range, text) = match declaration.body_range {
+                        Some(body) => {
+                            crate::source_edit::last_member_insertion(text, &body, &statement)
+                                .map(|(at, text)| (TextRange::new(at, at), text))
+                        }
+                        None => crate::source_edit::semicolon_body_insertion(
+                            text,
+                            owner.range,
+                            &statement,
+                        ),
+                    }
+                    .ok_or_else(|| {
+                        ModelEditError::new(
+                            "unavailable",
+                            "The owner's body could not be located in the source.",
+                        )
+                    })?;
+                    Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
                 })
                 .transpose()?
                 .into_iter()
-                .collect();
+                .collect::<Vec<_>>();
+            if let (Some(qualified_name), Some((location, text)), Some(name)) =
+                (created_name, replacements.first(), value)
+            {
+                // The new member starts at the first non-blank character of the inserted line
+                // that declares it.
+                let declared = [format!(" {name};"), format!(" {name} :")];
+                if let Some(name_at) = declared
+                    .iter()
+                    .find_map(|spelled| text.find(spelled.as_str()))
+                {
+                    let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
+                    let line = &text[line_start..];
+                    let content = line_start + (line.len() - line.trim_start().len());
+                    created = Some((
+                        qualified_name,
+                        advance(location.range.start, &text[..content]),
+                    ));
+                }
+            }
             (owner, String::new(), replacements)
         }
         EditPlan::DeleteDeclaration { declaration } => {
@@ -230,10 +278,18 @@ pub fn model_edit(
     };
     let document = sources.uri(anchor.document)?;
     let edits = sources.text_edits(replacements)?;
+    let created = created.filter(|_| !edits.is_empty()).map(
+        |(qualified_name, at): (Box<str>, TextPosition)| CreatedElement {
+            qualified_name: qualified_name.into(),
+            document: document.clone(),
+            at,
+        },
+    );
     Ok(ModelEdit {
         current,
         document,
         edits,
+        created,
     })
 }
 
@@ -351,6 +407,27 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             );
         }
         Ok(edits)
+    }
+}
+
+/// The position `text` ends at when written from `start`.
+fn advance(start: TextPosition, text: &str) -> TextPosition {
+    match text.rsplit_once('\n') {
+        Some((before, last)) => TextPosition::new(
+            start.line + before.matches('\n').count() as u32 + 1,
+            crate::text::utf16_len(last),
+        ),
+        None => TextPosition::new(start.line, start.character + crate::text::utf16_len(text)),
+    }
+}
+
+/// The keyword that declares a usage of `kind`.
+fn usage_keyword(kind: UsageKind) -> &'static str {
+    match kind {
+        UsageKind::Requirement => "requirement",
+        UsageKind::Part => "part",
+        UsageKind::Port => "port",
+        UsageKind::Attribute => "attribute",
     }
 }
 

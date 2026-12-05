@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod ends;
 mod import_plan;
 mod model_edit;
-pub use model_edit::{EditPlan, EditRefusal, EditTarget, NewMember};
+pub use model_edit::{EditPlan, EditRefusal, EditTarget, NewMember, UsageKind};
 mod redefinition;
 mod repair;
 pub use import_plan::{

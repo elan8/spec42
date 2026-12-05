@@ -138,7 +138,7 @@ pub use model::query::{
     ImportRemainder, ImportRemainderReason, QualificationCandidate, ReferenceRepair,
     ReferenceRepairOutcome, RepairNamespace, RepairSlot,
 };
-pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember};
+pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember, UsageKind};
 pub use namespace_query::{NamespaceDerivedElementCollection, NamespaceImportDerivedElement};
 pub use projection::{
     AdmittedSourceCounts, ContextualEvaluationOutcome, LibraryElementInclusion,
@@ -967,6 +967,17 @@ impl PublishedResolution {
         new_name: Option<&str>,
     ) -> RenameOutcome {
         self.model.prepare_rename(document, position, new_name)
+    }
+
+    /// The named definitions a new usage of `kind` may be typed by; see [`EditTarget::AddUsage`].
+    pub fn usage_types(&self, kind: UsageKind) -> Box<[SymbolId]> {
+        self.model.usage_types(kind)
+    }
+
+    /// Whether the occurrence path ends at a feature a connection can join; see
+    /// [`EditTarget::Connect`].
+    pub fn connectable(&self, path: &[SymbolId]) -> bool {
+        self.model.connectable_path(path).is_ok()
     }
 
     /// Plan a model edit requested from a view; see [`EditTarget`].

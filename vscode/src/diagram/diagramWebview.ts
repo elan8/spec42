@@ -29,7 +29,15 @@ type DrawResponseMessage = {
   viewHandle: string;
   presentationRevision: number;
   svg: string;
+  /** Each drawn node's frame by presentation key, for a view whose nodes can be moved. */
+  frames?: Record<string, NodeFrame>;
 };
+
+/** A drawn node's box in diagram coordinates, and the presentation key of the node it is in. */
+type NodeFrame = { x: number; y: number; width: number; height: number; parent: string | null };
+
+/** The frames of the drawing on screen, which a dropped node's new place is measured from. */
+let drawnFrames: Record<string, NodeFrame> = {};
 
 type DrawErrorMessage = {
   type: "drawError";
@@ -96,7 +104,22 @@ function onDrawResponse(message: DrawResponseMessage | DrawErrorMessage): void {
     pending.settle(null);
     return;
   }
+  drawnFrames = message.frames ?? {};
   pending.settle(message.svg);
+}
+
+/** Report where a dragged node was dropped, relative to the node it is drawn inside. */
+function moveNode(nodeId: string, dx: number, dy: number): void {
+  const node = mounted?.product.projection.nodes[Number(nodeId.slice(2))];
+  const frame = node ? drawnFrames[node.presentationKey] : undefined;
+  if (!node || !frame) return;
+  const parent = frame.parent ? drawnFrames[frame.parent] : undefined;
+  vscode.postMessage({
+    type: "moveNode",
+    node: node.presentationKey,
+    x: Math.round(frame.x + dx - (parent?.x ?? 0)),
+    y: Math.round(frame.y + dy - (parent?.y ?? 0)),
+  });
 }
 
 const canvas = must<HTMLElement>("diagram");
@@ -204,6 +227,7 @@ async function mountPrepared(
     viewport,
     abortSignal: signal,
     onNodeClick: openSource,
+    onNodeMove: moveNode,
     loadBranch: (key) => vscode.postMessage({ type: "loadBranch", key }),
   });
   if (!isCurrentRender(generation, signal)) {
@@ -211,7 +235,55 @@ async function mountPrepared(
     return;
   }
   mounted = { controller: next, product, identity: productIdentity };
+  annotateNodeEdits();
   capturePresentation();
+}
+
+/** The model edits the server accepts on each diagram node, by presentation key. */
+let nodeEdits = new Map<string, Set<string>>();
+
+/**
+ * Give each drawn node the context its VS Code context menu reads: the node's presentation key
+ * and which edits the server accepts on it.
+ */
+function annotateNodeEdits(): void {
+  const nodes = mounted?.product.projection.nodes ?? [];
+  for (const element of canvas.querySelectorAll<SVGElement>("[data-node-id^='n:']")) {
+    const node = nodes[Number(element.getAttribute("data-node-id")?.slice(2))];
+    const edits = node ? nodeEdits.get(node.presentationKey) : undefined;
+    if (!node || !edits?.size) {
+      element.removeAttribute("data-vscode-context");
+      continue;
+    }
+    element.setAttribute("data-vscode-context", JSON.stringify({
+      webviewSection: "diagramNode",
+      preventDefaultContextMenuItems: true,
+      node: node.presentationKey,
+      spec42Rename: edits.has("renameNode"),
+      spec42Delete: edits.has("deleteNode"),
+      spec42AddPart: edits.has("addUsage:part"),
+      spec42AddPort: edits.has("addUsage:port"),
+      spec42AddAttribute: edits.has("addUsage:attribute"),
+      spec42Connect: edits.has("connectFrom"),
+    }));
+  }
+  // An edge whose origin is neither of its ends was declared by its own element (a `connect`, a
+  // `satisfy`, a flow): deleting that element deletes the relationship the edge draws.
+  const edges = mounted?.product.projection.edges ?? [];
+  for (const element of canvas.querySelectorAll<SVGElement>("[data-edge-id^='e:']")) {
+    const edge = edges[Number(element.getAttribute("data-edge-id")?.slice(2))];
+    const origin = edge && edge.origin !== edge.source && edge.origin !== edge.target ? nodes[edge.origin] : undefined;
+    if (!origin || !nodeEdits.get(origin.presentationKey)?.has("deleteNode")) {
+      element.removeAttribute("data-vscode-context");
+      continue;
+    }
+    element.setAttribute("data-vscode-context", JSON.stringify({
+      webviewSection: "diagramEdge",
+      preventDefaultContextMenuItems: true,
+      node: origin.presentationKey,
+      spec42Delete: true,
+    }));
+  }
 }
 
 function populateSelect(views: RenderMessage["views"], selectedHandle: string): void {
@@ -336,6 +408,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   closeTableEditorFor(message.selectedHandle);
   showTableEditActions([]);
   matrixCellsEditable = false;
+  nodeEdits = new Map();
 
   if (message.placeholder) {
     showLimitations();
@@ -537,12 +610,20 @@ for (const [kind, id] of Object.entries(tableEditActions)) {
 let matrixCellsEditable = false;
 
 /** The edits the server last offered, kept so a re-render of the same view and model keeps them. */
-let editAffordances: { handle: string; digest: string; kinds: string[] } | undefined;
+type EditAffordances = { handle: string; digest: string; kinds: string[]; targets: { kind: string; node?: string; usage?: string }[] };
+let editAffordances: EditAffordances | undefined;
 
 function applyEditAffordances(handle: string, digest: string): void {
   if (editAffordances?.handle !== handle || editAffordances.digest !== digest) return;
   showTableEditActions(editAffordances.kinds);
   matrixCellsEditable = editAffordances.kinds.includes("matrixCell");
+  nodeEdits = new Map();
+  for (const target of editAffordances.targets) {
+    if (target.node === undefined) continue;
+    const edits = nodeEdits.get(target.node) ?? new Set<string>();
+    edits.add(target.usage ? `${target.kind}:${target.usage}` : target.kind);
+    nodeEdits.set(target.node, edits);
+  }
 }
 
 // Double-clicking a relationship matrix cell adds or removes the relationship it stands for.
@@ -594,9 +675,12 @@ window.addEventListener("message", (event: MessageEvent) => {
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
   } else if (message.type === "tableEditAffordances") {
-    editAffordances = message as { handle: string; digest: string; kinds: string[] };
+    editAffordances = message as EditAffordances;
     // A render still queued applies them once it has drawn this view and model.
-    if (currentProduct) applyEditAffordances(viewSelect.value, currentProduct.modelDigest);
+    if (currentProduct) {
+      applyEditAffordances(viewSelect.value, currentProduct.modelDigest);
+      annotateNodeEdits();
+    }
   } else if (message.type === "tableEditor") {
     const edit = message as { id: number; name: string; text: string; kind: string };
     tableEditId = edit.id;

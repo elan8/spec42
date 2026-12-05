@@ -12,7 +12,7 @@ use source_identity::SourceRole;
 use crate::model::resolver::SemanticModel;
 
 /// What a view asks to change, addressed by semantic identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum EditTarget {
     /// The element's declared name, and every reference to it.
     Name(SymbolId),
@@ -25,6 +25,21 @@ pub enum EditTarget {
     AddRequirement { view: SymbolId },
     /// The element's whole declaration.
     Delete(SymbolId),
+    /// A new usage of `kind`, named by the value, as the last member of `owner`.
+    AddUsage {
+        owner: SymbolId,
+        kind: UsageKind,
+        /// The definition the usage is typed by, when one was chosen.
+        typed_by: Option<SymbolId>,
+    },
+    /// An `expose` of `element` in `view`, so that the view shows it.
+    AddExpose { view: SymbolId, element: SymbolId },
+    /// A `connect from to to;` member between two features in context. Each end is an occurrence
+    /// path from a view root to the connected port or part, as an interconnection view draws it.
+    Connect {
+        from: Box<[SymbolId]>,
+        to: Box<[SymbolId]>,
+    },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
     /// The value `feature` is given where `owner` declares it. A value written on a definition
@@ -55,6 +70,16 @@ pub enum EditRefusal {
     Referenced(Box<[SourceLocation]>),
     /// An end of the new relationship is not an element of the kind that end relates.
     WrongEnd,
+    /// The owner cannot own a member of the requested kind.
+    NotOwnable,
+    /// The view's filters exclude the element, so exposing it would not show it.
+    Filtered,
+    /// The view already exposes the element.
+    AlreadyExposed,
+    /// The chosen type is not a definition a usage of the requested kind can be typed by.
+    WrongType,
+    /// A connection end is not a port or part usage, or one end contains the other.
+    NotConnectable,
 }
 
 impl EditRefusal {
@@ -71,6 +96,11 @@ impl EditRefusal {
             Self::Absent => "absent",
             Self::Referenced(_) => "referenced",
             Self::WrongEnd => "wrong-end",
+            Self::NotOwnable => "not-ownable",
+            Self::Filtered => "filtered",
+            Self::AlreadyExposed => "already-exposed",
+            Self::WrongType => "wrong-type",
+            Self::NotConnectable => "not-connectable",
         }
     }
 
@@ -107,10 +137,26 @@ impl EditRefusal {
             (Self::Absent, EditTarget::AddRequirement { .. }) => {
                 "The view exposes no package's members (`expose Package::*`), so a new element would not appear in it."
             }
+            (Self::Absent, EditTarget::AddUsage { .. }) => {
+                "The selected element has no declaration to add a member to."
+            }
             (Self::Absent, EditTarget::Delete(_)) => "The element has no declaration to delete.",
             (Self::Absent, EditTarget::AddSatisfy { .. }) => {
                 "The requirement and the element share no namespace to declare the relationship in."
             }
+            (Self::Filtered, _) => "The view's filters exclude the element, so exposing it would not show it.",
+            (Self::AlreadyExposed, _) => "The view already exposes the element.",
+            (Self::Absent, EditTarget::AddExpose { .. }) => {
+                "The view has no declaration in the model to add an exposure to."
+            }
+            (Self::NotConnectable, _) => {
+                "Only two distinct ports or parts, neither inside the other, can be connected."
+            }
+            (Self::Absent, EditTarget::Connect { .. }) => {
+                "The two ends share no element to declare the connection in."
+            }
+            (Self::WrongType, _) => "The chosen type cannot type a usage of that kind.",
+            (Self::NotOwnable, _) => "The selected element cannot own a member of that kind.",
             (Self::Referenced(_), EditTarget::ShortName(_)) => {
                 "References use this short name. Change them before removing it."
             }
@@ -143,6 +189,9 @@ pub enum EditPlan {
     InsertMember {
         owner: SourceLocation,
         member: NewMember,
+        /// The qualified name of the element the insertion declares, when it is named and a
+        /// value was given: how a view finds it after the edit.
+        created: Option<Box<str>>,
     },
     /// A whole declaration, removed.
     DeleteDeclaration { declaration: SourceLocation },
@@ -156,13 +205,93 @@ pub enum EditPlan {
     },
 }
 
+/// The kinds of usage a view can add.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum UsageKind {
+    Requirement,
+    Part,
+    Port,
+    Attribute,
+}
+
+impl UsageKind {
+    /// Whether a definition of `kind` types a usage written with this kind's keyword. A
+    /// specialized definition with a keyword of its own (a `view def` is a `part def`) types
+    /// usages written with that keyword instead, so it is not offered here.
+    pub fn typed_by(self, kind: crate::ElementKind) -> bool {
+        use crate::ElementKind as K;
+        match self {
+            Self::Requirement => kind == K::RequirementDefinition,
+            Self::Part => kind == K::PartDefinition,
+            Self::Port => kind == K::PortDefinition,
+            // Attribute definitions, enumerations and KerML datatypes such as `Real`.
+            Self::Attribute => matches!(
+                kind,
+                K::AttributeDefinition | K::EnumerationDefinition | K::DataType
+            ),
+        }
+    }
+
+    /// Whether an element of `owner` kind can own a usage of this kind.
+    pub fn ownable_by(self, owner: crate::ElementKind) -> bool {
+        use crate::ElementKind as K;
+        let structure = matches!(
+            owner,
+            K::PartDefinition
+                | K::PartUsage
+                | K::ItemDefinition
+                | K::ItemUsage
+                | K::OccurrenceDefinition
+                | K::OccurrenceUsage
+        );
+        let namespace = matches!(owner, K::Package | K::LibraryPackage);
+        match self {
+            Self::Requirement | Self::Part => namespace || structure,
+            Self::Port => {
+                structure
+                    || matches!(
+                        owner,
+                        K::PortDefinition
+                            | K::PortUsage
+                            | K::InterfaceDefinition
+                            | K::InterfaceUsage
+                    )
+            }
+            Self::Attribute => {
+                namespace
+                    || structure
+                    || matches!(
+                        owner,
+                        K::AttributeDefinition
+                            | K::AttributeUsage
+                            | K::PortDefinition
+                            | K::PortUsage
+                            | K::InterfaceDefinition
+                            | K::InterfaceUsage
+                            | K::ConnectionDefinition
+                            | K::ConnectionUsage
+                            | K::RequirementDefinition
+                            | K::RequirementUsage
+                    )
+            }
+        }
+    }
+}
+
 /// What kind of member an insertion declares; its spelling belongs to the materializer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NewMember {
-    /// Named by the edit's value.
-    RequirementUsage,
+    /// A usage of this kind, named by the edit's value, typed by the spelled definition.
+    Usage {
+        kind: UsageKind,
+        typed_by: Option<Box<str>>,
+    },
     /// The two ends, spelled as references from the owner.
     Satisfy { requirement: Box<str>, by: Box<str> },
+    /// The exposed element, spelled as a reference from the view.
+    Expose { element: Box<str> },
+    /// The two ends, spelled as feature chains from the owner.
+    Connect { from: Box<str>, to: Box<str> },
 }
 
 impl<D> SemanticModel<D> {
@@ -243,7 +372,57 @@ impl<D> SemanticModel<D> {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
-                    member: NewMember::RequirementUsage,
+                    member: NewMember::Usage {
+                        kind: UsageKind::Requirement,
+                        typed_by: None,
+                    },
+                    created: self.created_name(owner, value),
+                })
+            }
+            EditTarget::AddUsage {
+                owner,
+                kind,
+                typed_by,
+            } => {
+                let owner = self.editable_declaration(owner)?;
+                let owner_kind = self
+                    .storage
+                    .declaration(owner)
+                    .map(|declaration| crate::model::element_kind::element_kind(declaration.kind))
+                    .ok_or(EditRefusal::Unresolved)?;
+                if !kind.ownable_by(owner_kind) {
+                    return Err(EditRefusal::NotOwnable);
+                }
+                if let Some(name) = value {
+                    self.check_name_in(Some(owner), name, None)?;
+                }
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Usage {
+                        kind,
+                        typed_by: typed_by
+                            .map(|definition| {
+                                let definition = self
+                                    .single_declaration::<()>(definition)
+                                    .map_err(|_| EditRefusal::Unresolved)?;
+                                let definition_kind = self
+                                    .storage
+                                    .declaration(definition)
+                                    .map(|declaration| {
+                                        crate::model::element_kind::element_kind(declaration.kind)
+                                    })
+                                    .ok_or(EditRefusal::Unresolved)?;
+                                if !kind.typed_by(definition_kind) {
+                                    return Err(EditRefusal::WrongType);
+                                }
+                                self.reference_spelling(owner, definition)
+                                    .ok_or(EditRefusal::Ambiguous)
+                            })
+                            .transpose()?,
+                    },
+                    created: self.created_name(owner, value),
                 })
             }
             EditTarget::AddSatisfy { requirement, by } => {
@@ -270,31 +449,109 @@ impl<D> SemanticModel<D> {
                 {
                     return Err(EditRefusal::WrongEnd);
                 }
-                let owners = |id: DeclarationId| {
-                    std::iter::successors(
-                        self.storage.declaration(id).and_then(|d| d.owner),
-                        |owner| self.storage.declaration(*owner).and_then(|d| d.owner),
-                    )
-                };
-                let owner = owners(requirement)
-                    .find(|owner| owners(by).any(|other| other == *owner))
+                let owner = self
+                    .nearest_common_owner(requirement, by)
                     .ok_or(EditRefusal::Absent)?;
                 let owner = self
                     .editable_declaration(self.symbol_id(owner).ok_or(EditRefusal::Unresolved)?)?;
-                let spelling = |end: DeclarationId| {
-                    let owner = self.normative_qualified_name(owner, 0)?;
-                    self.normative_qualified_name(end, 0)?
-                        .strip_prefix(&format!("{owner}::"))
-                        .map(Into::into)
-                };
                 Ok(EditPlan::InsertMember {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
                     member: NewMember::Satisfy {
-                        requirement: spelling(requirement).ok_or(EditRefusal::Ambiguous)?,
-                        by: spelling(by).ok_or(EditRefusal::Ambiguous)?,
+                        requirement: self
+                            .reference_spelling(owner, requirement)
+                            .ok_or(EditRefusal::Ambiguous)?,
+                        by: self
+                            .reference_spelling(owner, by)
+                            .ok_or(EditRefusal::Ambiguous)?,
                     },
+                    created: None,
+                })
+            }
+            EditTarget::Connect { from, to } => {
+                let from_path = self.connectable_path(&from)?;
+                let to_path = self.connectable_path(&to)?;
+                let shared = from
+                    .iter()
+                    .zip(to.iter())
+                    .take_while(|(left, right)| left == right)
+                    .count();
+                if shared == from.len() || shared == to.len() {
+                    return Err(EditRefusal::NotConnectable);
+                }
+                // Within a shared context, each end is a feature chain from it; with none, the
+                // connection goes in the nearest namespace owning both roots.
+                let (owner, from, to) = match shared {
+                    0 => {
+                        let owner = self
+                            .nearest_common_owner(from_path[0], to_path[0])
+                            .ok_or(EditRefusal::Absent)?;
+                        let spell = |path: &[DeclarationId]| {
+                            let root = self.reference_spelling(owner, path[0])?;
+                            let rest = self.feature_chain(&path[1..])?;
+                            Some(if rest.is_empty() {
+                                root
+                            } else {
+                                format!("{root}.{rest}").into_boxed_str()
+                            })
+                        };
+                        (
+                            owner,
+                            spell(&from_path).ok_or(EditRefusal::Ambiguous)?,
+                            spell(&to_path).ok_or(EditRefusal::Ambiguous)?,
+                        )
+                    }
+                    shared => (
+                        from_path[shared - 1],
+                        self.feature_chain(&from_path[shared..])
+                            .ok_or(EditRefusal::Ambiguous)?,
+                        self.feature_chain(&to_path[shared..])
+                            .ok_or(EditRefusal::Ambiguous)?,
+                    ),
+                };
+                let owner = self
+                    .editable_declaration(self.symbol_id(owner).ok_or(EditRefusal::Unresolved)?)?;
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(owner)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Connect { from, to },
+                    created: None,
+                })
+            }
+            EditTarget::AddExpose { view, element } => {
+                let view_declaration = self.editable_declaration(view)?;
+                let element_declaration = self
+                    .single_declaration::<()>(element)
+                    .map_err(|_| EditRefusal::Unresolved)?;
+                let crate::QueryAnswer::Resolved(exposed) = self.view_exposed_elements(view).answer
+                else {
+                    return Err(EditRefusal::Unresolved);
+                };
+                if exposed.elements.contains(&element) {
+                    return Err(EditRefusal::AlreadyExposed);
+                }
+                match self.view_selection(view, element).answer {
+                    crate::QueryAnswer::Resolved(selection) => match selection.outcome {
+                        crate::ViewSelectionOutcome::Included => {}
+                        crate::ViewSelectionOutcome::Excluded => return Err(EditRefusal::Filtered),
+                        crate::ViewSelectionOutcome::Indeterminate(_) => {
+                            return Err(EditRefusal::Incomplete)
+                        }
+                    },
+                    _ => return Err(EditRefusal::Incomplete),
+                }
+                Ok(EditPlan::InsertMember {
+                    owner: self
+                        .declaration_extent(view_declaration)
+                        .ok_or(EditRefusal::Incomplete)?,
+                    member: NewMember::Expose {
+                        element: self
+                            .reference_spelling(view_declaration, element_declaration)
+                            .ok_or(EditRefusal::Ambiguous)?,
+                    },
+                    created: None,
                 })
             }
             EditTarget::Delete(element) => {
@@ -399,6 +656,123 @@ impl<D> SemanticModel<D> {
                 Err(EditRefusal::Library)
             }
         }
+    }
+
+    /// The declarations along an occurrence path whose last element is a port or part usage, the
+    /// features a connection can join.
+    pub(crate) fn connectable_path(
+        &self,
+        path: &[SymbolId],
+    ) -> Result<Vec<DeclarationId>, EditRefusal> {
+        let declarations = path
+            .iter()
+            .map(|symbol| {
+                self.single_declaration::<()>(*symbol)
+                    .map_err(|_| EditRefusal::Unresolved)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let end = declarations
+            .last()
+            .and_then(|end| self.storage.declaration(*end))
+            .map(|end| crate::model::element_kind::element_kind(end.kind))
+            .ok_or(EditRefusal::Unresolved)?;
+        if matches!(
+            end,
+            crate::ElementKind::PortUsage | crate::ElementKind::PartUsage
+        ) {
+            Ok(declarations)
+        } else {
+            Err(EditRefusal::NotConnectable)
+        }
+    }
+
+    /// The `.`-joined escaped names of a feature chain.
+    fn feature_chain(&self, features: &[DeclarationId]) -> Option<Box<str>> {
+        Some(
+            features
+                .iter()
+                .map(|feature| self.escaped_name(*feature))
+                .collect::<Option<Vec<_>>>()?
+                .join(".")
+                .into_boxed_str(),
+        )
+    }
+
+    /// The named definitions a usage of `kind` may be typed by, in the workspace and its
+    /// libraries, ordered by qualified name.
+    pub(crate) fn usage_types(&self, kind: UsageKind) -> Box<[SymbolId]> {
+        let mut types = self
+            .storage
+            .declarations
+            .iter()
+            .enumerate()
+            .filter(|(_, declaration)| {
+                declaration.name.resolved().is_some()
+                    && kind.typed_by(crate::model::element_kind::element_kind(declaration.kind))
+            })
+            .filter_map(|(index, _)| self.symbol_id(DeclarationId::from_index(index).ok()?))
+            .filter_map(|symbol| Some((self.symbol_qualified_name(symbol)?, symbol)))
+            .collect::<Vec<_>>();
+        types.sort();
+        types.dedup_by(|left, right| left.0 == right.0);
+        types.into_iter().map(|(_, symbol)| symbol).collect()
+    }
+
+    /// The qualified name a member called `name` of `owner` has, in the form views carry.
+    fn created_name(&self, owner: DeclarationId, name: Option<&str>) -> Option<Box<str>> {
+        let owner = self.symbol_qualified_name(self.symbol_id(owner)?)?;
+        name.map(|name| format!("{owner}::{name}").into_boxed_str())
+    }
+
+    /// The innermost namespace that owns both `left` and `right`, neither of them itself.
+    fn nearest_common_owner(
+        &self,
+        left: DeclarationId,
+        right: DeclarationId,
+    ) -> Option<DeclarationId> {
+        let owners = |id: DeclarationId| {
+            std::iter::successors(
+                self.storage.declaration(id).and_then(|d| d.owner),
+                |owner| self.storage.declaration(*owner).and_then(|d| d.owner),
+            )
+        };
+        owners(left).find(|owner| owners(right).any(|other| other == *owner))
+    }
+
+    /// How a reference written in the body of `at` spells `end`: its qualified name relative to
+    /// the innermost namespace enclosing `at` that also owns `end`, unless a member of a namespace
+    /// in between has the same first name and would capture the reference; else its full
+    /// qualified name.
+    fn reference_spelling(&self, at: DeclarationId, end: DeclarationId) -> Option<Box<str>> {
+        let owner_of = |id: DeclarationId| self.storage.declaration(id).and_then(|d| d.owner);
+        let qualified = self.normative_qualified_name(end, 0)?;
+        let mut inner = Vec::new();
+        for scope in std::iter::successors(Some(at), |scope| owner_of(*scope)) {
+            // The member of `scope` that `end` is, or lies within.
+            let child = std::iter::successors(Some(end), |id| owner_of(*id))
+                .find(|id| owner_of(*id) == Some(scope));
+            if let Some(child) = child {
+                let captured = self
+                    .effective_name(child)
+                    .and_then(|name| self.storage.symbols.find(name))
+                    .is_none_or(|symbol| {
+                        inner.iter().any(|namespace| {
+                            !self
+                                .direct_names
+                                .candidates(Some(*namespace), symbol)
+                                .is_empty()
+                        })
+                    });
+                if !captured {
+                    let prefix = self.normative_qualified_name(scope, 0)?;
+                    return qualified
+                        .strip_prefix(&format!("{prefix}::"))
+                        .map(Into::into);
+                }
+            }
+            inner.push(scope);
+        }
+        Some(qualified.into_boxed_str())
     }
 
     /// Whether `id` may be called `name`: a valid identifier no other member of its namespace
