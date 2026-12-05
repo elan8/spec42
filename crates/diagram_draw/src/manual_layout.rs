@@ -132,6 +132,29 @@ pub fn apply_manual_positions(
             boxes.insert(id.clone(), rect);
         }
     }
+    // A grown part keeps its east and south ports, and their labels, on its sides.
+    for port in &mut scene.ports {
+        let (Some(node), Some(anchor)) = (
+            scene.nodes.iter().find(|node| node.id == port.node),
+            port.anchor.as_mut(),
+        ) else {
+            continue;
+        };
+        let Some(&(_, _, width, height)) = boxes.get(&port.node) else {
+            continue;
+        };
+        let (dx, dy) = match anchor.side.as_str() {
+            "EAST" => (width - node.width, 0.0),
+            "SOUTH" => (0.0, height - node.height),
+            _ => (0.0, 0.0),
+        };
+        anchor.x += dx;
+        anchor.y += dy;
+        if let Some(label) = anchor.label.as_mut() {
+            label.x += dx;
+            label.y += dy;
+        }
+    }
     for node in &mut scene.nodes {
         if let Some(&(x, y, width, height)) = boxes.get(&node.id) {
             (node.x, node.y, node.width, node.height) = (x, y, width, height);
@@ -178,8 +201,10 @@ fn reroute(
     parents: &HashMap<String, String>,
     moved: &[String],
 ) {
+    // Bounded, so a cycle of parents cannot run on.
     let ancestors = |id: &str| {
         std::iter::successors(parents.get(id).cloned(), |id| parents.get(id).cloned())
+            .take(parents.len())
             .collect::<Vec<_>>()
     };
     let ports = scene
@@ -237,11 +262,12 @@ fn reroute(
         let point = |(x, y): (f64, f64)| Point { x, y };
         match ports {
             Some(((_, source_centre, source_facing), (_, target_centre, target_facing))) => {
-                // The end on the side of the port's square, and the turn straight out from it:
-                // inward when the other end lies inside the port's part.
+                // The end on the side of the port's square the line leaves by, and the turn straight
+                // out from it: inward when the other end lies inside the port's part.
                 let stub = |centre: (f64, f64), facing: (f64, f64), inward: bool| {
                     let sign = if inward { -1.0 } else { 1.0 };
                     let (dx, dy) = (facing.0 * sign, facing.1 * sign);
+                    // On the outer side either way, as layout ends connectors on ports.
                     let side = (
                         centre.0 + facing.0 * PORT_HALF_SIZE,
                         centre.1 + facing.1 * PORT_HALF_SIZE,
@@ -291,6 +317,10 @@ fn reroute(
                         ..label
                     })
                     .collect();
+                // A line layout gave a route is drawn from that route.
+                if !edge.route.is_empty() {
+                    edge.route = points.iter().copied().map(point).collect();
+                }
                 edge.layout = Some(EdgeLayout {
                     labels,
                     sections: vec![EdgeSection {

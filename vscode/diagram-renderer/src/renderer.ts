@@ -219,9 +219,11 @@ async function renderNativeSvgView(
       // A general view nests a node in its owner; an interconnection view in its container part.
       const owned = prepared.nodes.filter((node) => {
         const attributes = (node as { attributes?: { owner?: unknown; containerId?: unknown } }).attributes;
-        return attributes?.containerId === id
-          || (typeof attributes?.owner === "number" && `n:${attributes.owner}` === id)
-          || (typeof attributes?.owner === "string" && attributes.owner === id);
+        // As layout reads it: the container when one is named, else the owner.
+        const container = typeof attributes?.containerId === "string" && attributes.containerId !== "" ? attributes.containerId : undefined;
+        const owner = typeof attributes?.owner === "number" ? `n:${attributes.owner}`
+          : typeof attributes?.owner === "string" && attributes.owner !== "" ? attributes.owner : undefined;
+        return (container ?? owner) === id;
       }).map((node) => node.id);
       return [id, ...owned.flatMap(inside)];
     };

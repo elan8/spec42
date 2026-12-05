@@ -64,7 +64,8 @@ fn port_tooltip_id(detail: &Value) -> String {
         .to_string()
 }
 
-fn sanitize_port_name(name: &str) -> String {
+/// A port name as layout names its ports: characters outside `[A-Za-z0-9_.-]` replaced.
+pub(crate) fn sanitize_port_name(name: &str) -> String {
     name.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') {

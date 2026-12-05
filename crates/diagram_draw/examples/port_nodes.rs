@@ -327,9 +327,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         out.join("port-nodes.layout.json"),
         serde_json::to_string_pretty(&layout)?,
     )?;
-    let baseline_routes: Vec<_> = array(&baseline["interconnectionLayout"]["edges"])
+    let baseline_routes: Vec<_> = array(&baseline["edges"])
         .iter()
-        .map(|e| array(&e["routePoints"]).iter().map(point).collect())
+        .map(|e| array(&e["route"]).iter().map(point).collect())
         .collect();
     let (old_count, old_length) = overlap(&baseline_routes);
     let (new_count, new_length) = overlap(&routes(&layout));
