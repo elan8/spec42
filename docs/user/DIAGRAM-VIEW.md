@@ -51,6 +51,28 @@ the only place a view is defined.
 The panel shows an empty state only when the model declares no view and has no named
 top-level element to draw.
 
+### Creating a view of an element
+
+Put the cursor on the name of a package, part, state, action or use case and choose
+**Create View...** from the editor's context menu, or from the light bulb. Right-click an element
+in a diagram for the same menu. Spec42 offers the views that fit the element:
+
+| Element | Views |
+| --- | --- |
+| Package that holds requirements | Requirements table; a satisfaction matrix when `Spec42ViewRenderings` is one of your libraries |
+| Package | General View of its contents |
+| Part definition or usage | Interconnection View; General View of its structure |
+| State definition or usage | State Transition View |
+| Action definition or usage | Action Flow View |
+| Use case | General View of the use case with its actors and subject |
+
+The new view is declared right after the element, named after it (`carConnections`,
+`requirementsTable`), and opens in the Views panel. It is plain SysML that you can edit like any
+other view. Where a view already shows the element that way, **Open View** opens it instead.
+
+A model that declares no view yet lists a few of its main elements above the drawing. Choose one
+to create a view of it.
+
 ### Views that cannot be drawn
 
 A view is drawn as the standard view definition that types it, directly or through

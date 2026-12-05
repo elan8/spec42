@@ -42,6 +42,7 @@ range, display text or a row index.
 | `AddExpose { view, element }` | `InsertMember { owner: view, member: Expose }` | `expose X;` in the view's body, `X` spelled from the nearest namespace owning both; refused as `filtered` when the view's filters exclude the element, `already-exposed`, or (host) `absent` for a default view |
 | `AddSatisfy { requirement, by }` | `InsertMember { owner, member: Satisfy }` | `satisfy R by X;`, last in the nearest namespace that owns both ends, each spelled by its qualified name relative to that namespace; refused (`wrong-end`) unless `R` is a requirement and `X` a feature |
 | `FeatureValue { owner, feature }` | `Expression { expression }` | a value written on `owner` itself; an inherited value is refused |
+| `AddView { subject, view }` | `InsertAfter { sibling, member: View }` | a `view` of one `SuggestedView` right after the subject, in its namespace, named by the value or `<subject><Suffix>` (numbered when taken); refused as `not-suggested` when the view does not fit the subject's kind or has nothing to show, and `view-exists` when an equivalent view exists |
 
 Further relationship edits (`verify`, `connect`, specialization) are added as further targets and
 plans, in the same layers.
@@ -77,6 +78,7 @@ The planner returns at most one refusal, with a stable `code()` and a `message()
 | `referenced` | references outside the element would be left dangling by a delete |
 | `invalid-name`, `collision` | as for rename; a short name is checked like a name |
 | `wrong-end` | an end of a new relationship is not of the kind that end relates |
+| `not-suggested`, `view-exists` | a view that does not fit its subject, or one that already exists |
 
 The materializer adds `referenced` (removing a short name that references still spell),
 `invalid-value` (a value that is not one expression, or documentation that
@@ -102,8 +104,40 @@ touched document differs from that source.
   in place of its `;`, holding the new member. It takes the
   indentation of the body's members, through the same `source_edit` helper as the
   create-definition quick fix.
+- An insertion after a sibling goes on the line after the sibling's declaration, at the
+  indentation of the line the sibling starts on. A statement of several lines, such as a view,
+  is indented line by line.
 - A deletion removes the declaration's whole lines when nothing else is written on them, else the
   declaration and the blanks after it.
+
+### Creating views
+
+`edits().view_suggestions(subject)` names the standard views that fit an element, each with the
+authored view that already shows it that way:
+
+| Subject | `SuggestedView` | View |
+|---|---|---|
+| Package holding requirements | `RequirementsTable` | General View, `expose P::*`, `render Views::asElementTable` |
+| Package holding requirements, with `Spec42ViewRenderings` a library | `SatisfactionMatrix` | Grid View, `expose P::**`, `render Spec42ViewRenderings::asSatisfactionMatrix` |
+| Package | `PackageContents` | General View, `expose P::*` |
+| Use case definition or usage | `UseCase` | General View, `expose U::**` |
+| Part definition or usage | `PartInterconnection`, `PartStructure` | Interconnection View, `expose X`; General View, `expose X::**` |
+| State definition or usage | `StateMachine` | State Transition View, `expose S` |
+| Action definition or usage | `ActionFlow` | Action Flow View, `expose A` |
+
+A view is equivalent when it is typed by the same standard view definition, renders the same
+rendering (or none), and has an `expose` of the subject in the same form. Only standard SysML is
+written; a definition or rendering the libraries do not declare is not suggested. A view of a
+package goes beside the package, not into it: inside, `expose P::*` would make the view one of the
+members it shows.
+
+The editor offers each view as a `refactor.spec42.createView` code action on the subject's
+declared name: **Create View** applies the `AddView` edit, then runs `spec42.diagram.showView` with
+the new view's qualified name; **Open View** runs only that command. A diagram node's affordances
+include `{ "kind": "createView", "node" }` where views fit its element, and the client requests the
+same code action at the node's source. `spec42/viewSuggestions` (`{ projectUri }`) lists up to six
+top-level elements, and members of top-level packages, that a view fits and none shows yet, with
+the range of each one's name, for the Views panel of a model without authored views.
 
 ### View addressing and staleness
 
