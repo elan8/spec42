@@ -240,26 +240,17 @@ pub fn interconnection_port_index(scene: &LaidOutScene) -> Vec<InterconnectionLa
                 height: node.map_or(0.0, |node| node.height),
                 port_anchors: ports
                     .clone()
-                    .filter_map(|port| Some((anchor_key(&port.name), port.anchor.clone()?)))
+                    .filter_map(|port| {
+                        Some((
+                            crate::ibd_ports::sanitize_port_name(&port.name),
+                            port.anchor.clone()?,
+                        ))
+                    })
                     .collect(),
                 port_draw_order: Some(InterconnectionLayoutPortDrawOrder {
                     west: names("west"),
                     east: names("east"),
                 }),
-            }
-        })
-        .collect()
-}
-
-/// The key a port's anchor is found under: its name with characters outside `[A-Za-z0-9_.-]`
-/// replaced, as layout names its ports.
-fn anchor_key(name: &str) -> String {
-    name.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') {
-                c
-            } else {
-                '_'
             }
         })
         .collect()

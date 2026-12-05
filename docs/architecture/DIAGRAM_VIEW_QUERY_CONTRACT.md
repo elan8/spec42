@@ -299,9 +299,11 @@ four are laid out into one typed scene (`diagram_draw::types::LaidOutScene`: nod
 their node and anchor, edges with their route), which drawing and manual layout read. Layout still
 places every node; a moved node then
 takes its saved position, relative to the top-left corner of the node it is drawn inside (the
-canvas for a top-level node), and carries the nodes drawn inside it along. Containers grow to
-hold what moved into them, and only lines that touch a moved node are routed again
-(`diagram_draw::manual_layout`). A connector between ports is routed from port to port: it leaves
+canvas for a top-level node), and carries the nodes drawn inside it along. A moved node is kept at
+or past where layout started its container's content, so containers grow only right and down to
+hold what moved into them, and the corner a saved position is relative to stays put. Only lines
+that touch a moved node are routed again (`diagram_draw::manual_layout`); a re-routed line keeps
+its label boxes, centred on its middle run. A connector between ports is routed from port to port: it leaves
 each port straight out of its side, or into its part when the other end lies inside that part, and
 ends on the side of the port's square. An action flow's parameter flows and successions are routed
 again by the layout step that routes them between parameter boxes. A drawn node is the product node
@@ -322,8 +324,9 @@ layout key and cannot be saved.
 Layouts are saved under the project root (the folder of the nearest `.project.json`, else the
 editor's workspace folder), in `.spec42/layout/` mirroring the declaring document's path:
 `structure/Vehicle.sysml` saves to `.spec42/layout/structure/Vehicle.sysml.json`. A document
-outside every root keeps moved positions for the session only. Without a manifest, the editor asks
-once per folder before saving there. The file, written with sorted keys and whole-pixel
+outside every root keeps moved positions for the session only, per project and view. Without a
+manifest, the editor asks before saving there: "Save Here" is remembered for the workspace, and
+"Not Now" keeps positions for the session until the window closes. The file, written with sorted keys and whole-pixel
 coordinates so that it diffs cleanly:
 
 ```json

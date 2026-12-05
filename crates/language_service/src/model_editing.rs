@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 
 use sysml_query::resolved_slice::{
     EditPlan, EditTarget, NewMember, PublishedModel, SourceLocation, TextPosition, TextRange,
-    UsageKind,
 };
 use url::Url;
 
@@ -114,38 +113,48 @@ pub fn model_edit(
                 .ok_or_else(|| {
                     ModelEditError::new("absent", "The owner's declaration is unavailable.")
                 })?;
+            let insertion = |statement: &str| {
+                match declaration.body_range {
+                    Some(body) => crate::source_edit::last_member_insertion(text, &body, statement)
+                        .map(|(at, text)| (TextRange::new(at, at), text)),
+                    None => {
+                        crate::source_edit::semicolon_body_insertion(text, owner.range, statement)
+                    }
+                }
+                .ok_or_else(|| {
+                    ModelEditError::new(
+                        "absent",
+                        "The owner's body could not be located in the source.",
+                    )
+                })
+            };
+            // Without a value too, so a member is offered only where it can be placed.
+            insertion("")?;
             let replacements = value
                 .map(|name| {
                     let statement = match &member {
                         NewMember::Usage { kind, typed_by } => match typed_by {
                             Some(definition) => {
-                                format!("{} {name} : {definition};", usage_keyword(*kind))
+                                format!("{} {name} : {definition};", kind.keyword())
                             }
-                            None => format!("{} {name};", usage_keyword(*kind)),
+                            None => format!("{} {name};", kind.keyword()),
                         },
                         NewMember::Satisfy { requirement, by } => {
                             format!("satisfy {requirement} by {by};")
                         }
                         NewMember::Expose { element } => format!("expose {element};"),
-                        NewMember::Connect { from, to } => format!("connect {from} to {to};"),
+                        NewMember::Connect {
+                            from,
+                            to,
+                            interface: None,
+                        } => format!("connect {from} to {to};"),
+                        NewMember::Connect {
+                            from,
+                            to,
+                            interface: Some(interface),
+                        } => format!("interface : {interface} connect {from} to {to};"),
                     };
-                    let (range, text) = match declaration.body_range {
-                        Some(body) => {
-                            crate::source_edit::last_member_insertion(text, &body, &statement)
-                                .map(|(at, text)| (TextRange::new(at, at), text))
-                        }
-                        None => crate::source_edit::semicolon_body_insertion(
-                            text,
-                            owner.range,
-                            &statement,
-                        ),
-                    }
-                    .ok_or_else(|| {
-                        ModelEditError::new(
-                            "unavailable",
-                            "The owner's body could not be located in the source.",
-                        )
-                    })?;
+                    let (range, text) = insertion(&statement)?;
                     Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
                 })
                 .transpose()?
@@ -418,16 +427,6 @@ fn advance(start: TextPosition, text: &str) -> TextPosition {
             crate::text::utf16_len(last),
         ),
         None => TextPosition::new(start.line, start.character + crate::text::utf16_len(text)),
-    }
-}
-
-/// The keyword that declares a usage of `kind`.
-fn usage_keyword(kind: UsageKind) -> &'static str {
-    match kind {
-        UsageKind::Requirement => "requirement",
-        UsageKind::Part => "part",
-        UsageKind::Port => "port",
-        UsageKind::Attribute => "attribute",
     }
 }
 

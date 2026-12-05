@@ -50,7 +50,7 @@ type ModelEditTarget =
   | { kind: "addUsage"; node: string; usage: NodeUsage; typedBy?: string }
   | { kind: "exposeElement"; qualifiedName: string }
   | { kind: "connectFrom"; node: string }
-  | { kind: "connect"; from: string; to: string };
+  | { kind: "connect"; from: string; to: string; typedBy?: string };
 type NodeUsage = "part" | "port" | "attribute";
 /** Where a reader put a node, relative to the node it is drawn inside. */
 type LayoutPosition = { x: number; y: number };
@@ -62,6 +62,8 @@ type ViewLayout = {
   file?: vscode.Uri;
   hasManifest: boolean;
   viewKey: string;
+  /** Where positions not saved to a file are kept for the session: the view in its project. */
+  sessionKey: string;
   /** Layout key by presentation key. */
   keys: Record<string, string>;
   /** Position by layout key. */
@@ -131,6 +133,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private layout: ViewLayout | undefined;
   /** Positions of views in loose documents, which have no layout file, by view key. */
   private readonly sessionLayouts = new Map<string, Record<string, LayoutPosition>>();
+  /** Folders without a manifest whose layouts the reader chose not to save, this session. */
+  private readonly unsavedLayoutFolders = new Set<string>();
   /** An element an edit created, until the refreshed view shows whether it appears. */
   private pendingCreated: { created: CreatedElement; viewHandle: string; modelDigest: string } | undefined;
   private tableEdit: (TableEditTarget & { document: vscode.TextDocument; version: number }) | undefined;
@@ -788,10 +792,13 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
         file: string | null; hasManifest: boolean; viewKey: string; keys: Record<string, string>;
       }>("spec42/viewLayout", { projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle });
       const file = answer.file ? vscode.Uri.parse(answer.file) : undefined;
-      const positions = file ? (await readLayoutFile(file)).views[answer.viewKey]?.nodes ?? {}
-        : this.sessionLayouts.get(answer.viewKey) ?? {};
+      // A default view's key names only its kind, so the session keeps it per project.
+      const sessionKey = `${artifact.projectUri}\n${answer.viewKey}`;
+      // Positions kept for the session were not written to the file, so they are the newer.
+      const positions = this.sessionLayouts.get(sessionKey)
+        ?? (file ? (await readLayoutFile(file)).views[answer.viewKey]?.nodes ?? {} : {});
       this.layout = { viewHandle, modelDigest: artifact.product.modelDigest, file, hasManifest: answer.hasManifest,
-        viewKey: answer.viewKey, keys: answer.keys, positions };
+        viewKey: answer.viewKey, sessionKey, keys: answer.keys, positions };
       void vscode.commands.executeCommand("setContext", "spec42.diagram.hasManualLayout", Object.keys(positions).length > 0);
     } catch {
       // A view whose layout cannot be located is drawn as laid out.
@@ -837,29 +844,27 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 
   private async saveLayout(layout: ViewLayout): Promise<void> {
     void vscode.commands.executeCommand("setContext", "spec42.diagram.hasManualLayout", Object.keys(layout.positions).length > 0);
-    if (!layout.file) {
-      this.sessionLayouts.set(layout.viewKey, layout.positions);
-      return;
-    }
-    if (!layout.hasManifest && !(await this.confirmLayoutFolder(layout.file))) {
-      this.sessionLayouts.set(layout.viewKey, layout.positions);
+    if (!layout.file || (!layout.hasManifest && !(await this.confirmLayoutFolder(layout.file)))) {
+      this.sessionLayouts.set(layout.sessionKey, layout.positions);
       return;
     }
     try {
       await writeLayoutView(layout.file, layout.viewKey, layout.positions);
+      this.sessionLayouts.delete(layout.sessionKey);
     } catch (error) {
       void vscode.window.showWarningMessage(`Could not save the view layout: ${describeError(error)}`);
     }
   }
 
   /**
-   * In a folder without a `.project.json`, ask once per folder whether layouts may be saved
-   * there: the folder is only the root because it was opened as one.
+   * In a folder without a `.project.json`, ask whether layouts may be saved there: the folder is
+   * only the root because it was opened as one. "Save Here" is remembered for the workspace;
+   * "Not Now" until the window closes.
    */
   private async confirmLayoutFolder(file: vscode.Uri): Promise<boolean> {
     const folder = vscode.Uri.joinPath(file, "..").toString().split("/.spec42/")[0];
-    const remembered = this.context.workspaceState.get<boolean>(`spec42.layoutFolder:${folder}`);
-    if (remembered !== undefined) return remembered;
+    if (this.context.workspaceState.get<boolean>(`spec42.layoutFolder:${folder}`)) return true;
+    if (this.unsavedLayoutFolders.has(folder)) return false;
     const save = "Save Here";
     const choice = await vscode.window.showInformationMessage(
       `Save diagram layout in ${vscode.workspace.asRelativePath(vscode.Uri.parse(folder))}/.spec42/? ` +
@@ -867,9 +872,12 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       "Adding a .project.json keeps it with the model wherever it is opened.",
       save, "Not Now",
     );
-    const allowed = choice === save;
-    if (choice) await this.context.workspaceState.update(`spec42.layoutFolder:${folder}`, allowed);
-    return allowed;
+    if (choice !== save) {
+      this.unsavedLayoutFolders.add(folder);
+      return false;
+    }
+    await this.context.workspaceState.update(`spec42.layoutFolder:${folder}`, true);
+    return true;
   }
 
   /** Ask the server which table entries it accepts editing, and show the matching actions. */
@@ -968,8 +976,13 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       const end = await vscode.window.showQuickPick(ends, { title: `Connect ${name} to`, placeHolder: "Choose the other end" });
       if (!end) return;
       try {
+        const edit = { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect" as const, from: node, to: end.node } };
+        // An interface connects ports; between parts the connection is a plain one.
+        const isPort = (key: string) => nodes.find((candidate) => candidate.presentationKey === key)?.metaclass === "PortUsage";
+        const typedBy = isPort(node) && isPort(end.node) ? await this.pickInterface(edit) : undefined;
+        if (typedBy === null) return;
         const result = await this.requestTableEdit(
-          { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect", from: node, to: end.node } }, "");
+          { ...edit, target: typedBy ? { ...edit.target, typedBy } : edit.target }, "");
         if (result.state !== "applied") throw new Error("The connection was not added.");
       } catch (error) {
         void vscode.window.showWarningMessage(this.tableEditError(error));
@@ -1009,6 +1022,29 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
+  }
+
+  /**
+   * Choose whether a connection is a plain `connect` or an interface usage typed by one of the
+   * model's interface definitions. `undefined` is a plain connection; `null` cancels.
+   */
+  private async pickInterface(edit: TableEditTarget): Promise<string | undefined | null> {
+    const { artifact, viewHandle } = edit;
+    // Without the list, the connection is still added as a plain one.
+    const types = await this.handles.client.sendRequest<{ types: string[] }>("spec42/modelEditTypes", {
+      projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, usage: "interface",
+    }).then((result) => result.types, () => []);
+    if (types.length === 0) return undefined;
+    const plain = { label: "Connection", description: "A plain connect" };
+    const choice = await vscode.window.showQuickPick(
+      [plain, ...types.map((name) => {
+        const separator = name.lastIndexOf("::");
+        return { label: separator < 0 ? name : name.slice(separator + 2), description: name };
+      })],
+      { title: "Connect as", placeHolder: "A plain connection or an interface definition", matchOnDescription: true },
+    );
+    if (!choice) return null;
+    return choice === plain ? undefined : choice.description;
   }
 
   /**

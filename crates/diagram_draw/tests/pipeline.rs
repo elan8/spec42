@@ -2089,6 +2089,49 @@ fn a_connector_from_a_container_port_turns_inward_to_a_moved_nested_part() {
     );
 }
 
+#[test]
+fn a_child_dropped_past_its_containers_corner_stays_inside_without_moving_the_corner() {
+    use diagram_draw::manual_layout::{apply_manual_positions, ManualPosition};
+    use diagram_draw::types::LaidOutScene;
+    use std::collections::HashMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let input =
+        diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let fresh = || serde_json::from_value::<LaidOutScene>(input.clone()).unwrap();
+    let laid_out = fresh();
+    let nested = laid_out
+        .nodes
+        .iter()
+        .find(|node| node.parent.is_some())
+        .unwrap();
+    let container = nested.parent.clone().unwrap();
+    let at = |scene: &LaidOutScene, id: &str| {
+        let node = scene.nodes.iter().find(|node| node.id == id).unwrap();
+        (node.x, node.y)
+    };
+    let corner = at(&laid_out, &container);
+    // Up and left of the container's corner, as a drop outside it gives.
+    let mut scene = fresh();
+    let position = ManualPosition { x: -50.0, y: -50.0 };
+    apply_manual_positions(&mut scene, &HashMap::from([(nested.id.clone(), position)]));
+    assert_eq!(at(&scene, &container), corner, "the corner stays");
+    let placed = at(&scene, &nested.id);
+    assert!(
+        placed.0 > corner.0 && placed.1 > corner.1,
+        "kept inside: {placed:?} in {corner:?}"
+    );
+    // Saving where it was drawn and drawing again places it at the same spot.
+    let again = ManualPosition {
+        x: placed.0 - corner.0,
+        y: placed.1 - corner.1,
+    };
+    let mut redrawn = fresh();
+    apply_manual_positions(&mut redrawn, &HashMap::from([(nested.id.clone(), again)]));
+    assert_eq!(at(&redrawn, &nested.id), placed);
+}
+
 /// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
 /// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
 fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {

@@ -95,7 +95,7 @@ fn completion_prioritizes_def_after_part_keyword() {
 }
 
 #[test]
-fn completion_prioritizes_part_type_definitions() {
+fn completion_offers_only_part_definitions_for_a_part_type() {
     let mut session = TestSession::new();
     let uri = "file:///c:/spec42-lsp-tests/type_context.sysml";
     let content = r#"package P {
@@ -109,23 +109,16 @@ fn completion_prioritizes_part_type_definitions() {
     session.barrier();
 
     let labels = completion_labels(&mut session, uri, 3, 19);
-    let laptop_idx = labels.iter().position(|label| label == "Laptop");
-    let label_idx = labels.iter().position(|label| label == "Label");
-    assert!(laptop_idx.is_some(), "expected Laptop in {:?}", labels);
-    assert!(label_idx.is_some(), "expected Label in {:?}", labels);
-    assert!(
-        laptop_idx.unwrap() < label_idx.unwrap(),
-        "part definition should outrank attribute definition in {:?}",
-        labels
-    );
+    assert!(labels.iter().any(|label| label == "Laptop"), "{labels:?}");
+    assert!(!labels.iter().any(|label| label == "Label"), "{labels:?}");
 }
 
 #[test]
-fn completion_prioritizes_port_types_for_port_usage() {
+fn completion_offers_only_port_definitions_for_a_port_type() {
     let mut session = TestSession::new();
     let uri = "file:///c:/spec42-lsp-tests/port_context.sysml";
     let content = r#"package P {
-    interface def CommandBus;
+    port def CommandPort;
     part def Controller;
     part system {
         port control: C
@@ -137,27 +130,22 @@ fn completion_prioritizes_port_types_for_port_usage() {
     session.barrier();
 
     let labels = completion_labels(&mut session, uri, 4, 23);
-    let command_idx = labels.iter().position(|label| label == "CommandBus");
-    let controller_idx = labels.iter().position(|label| label == "Controller");
-    assert!(command_idx.is_some(), "expected CommandBus in {:?}", labels);
     assert!(
-        controller_idx.is_some(),
-        "expected Controller in {:?}",
-        labels
+        labels.iter().any(|label| label == "CommandPort"),
+        "{labels:?}"
     );
     assert!(
-        command_idx.unwrap() < controller_idx.unwrap(),
-        "port-compatible definitions should outrank unrelated part definitions in {:?}",
-        labels
+        !labels.iter().any(|label| label == "Controller"),
+        "{labels:?}"
     );
 }
 
 #[test]
-fn completion_prioritizes_attribute_types() {
+fn completion_offers_only_data_types_for_an_attribute_type() {
     let mut session = TestSession::new();
     let uri = "file:///c:/spec42-lsp-tests/attribute_context.sysml";
     let content = r#"package P {
-    item def MassUnit;
+    attribute def MassValue;
     part def Motor;
     part vehicle {
         attribute mass: M
@@ -169,15 +157,11 @@ fn completion_prioritizes_attribute_types() {
     session.barrier();
 
     let labels = completion_labels(&mut session, uri, 4, 25);
-    let mass_idx = labels.iter().position(|label| label == "MassUnit");
-    let motor_idx = labels.iter().position(|label| label == "Motor");
-    assert!(mass_idx.is_some(), "expected MassUnit in {:?}", labels);
-    assert!(motor_idx.is_some(), "expected Motor in {:?}", labels);
     assert!(
-        mass_idx.unwrap() < motor_idx.unwrap(),
-        "attribute-compatible definitions should outrank part defs in {:?}",
-        labels
+        labels.iter().any(|label| label == "MassValue"),
+        "{labels:?}"
     );
+    assert!(!labels.iter().any(|label| label == "Motor"), "{labels:?}");
 }
 
 #[test]
@@ -455,5 +439,29 @@ fn completion_survives_incomplete_syntax() {
         !labels.is_empty(),
         "expected non-empty completion in {:?}",
         labels
+    );
+}
+
+#[test]
+fn completion_offers_to_create_a_definition_nothing_fits() {
+    let mut session = TestSession::new();
+    let uri = "file:///c:/spec42-lsp-tests/create_context.sysml";
+    let content = "package P {\n    part def Engine;\n    part wheel : Wheelz\n}\n";
+    session.initialize_default("test");
+    session.did_open(uri, content, 1);
+    session.barrier();
+
+    let items = completion_items(&mut session, uri, 2, 23);
+    let create = items
+        .iter()
+        .find(|item| item["label"] == "Create part def Wheelz")
+        .unwrap_or_else(|| panic!("a create item in {items:?}"));
+    assert_eq!(create["textEdit"]["newText"], "Wheelz");
+    assert_eq!(
+        create["additionalTextEdits"],
+        serde_json::json!([{
+            "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 0 } },
+            "newText": "    part def Wheelz;\n"
+        }])
     );
 }

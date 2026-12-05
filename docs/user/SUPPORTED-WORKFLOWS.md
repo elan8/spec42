@@ -11,6 +11,10 @@ These workflows are actively hardened and treated as release-gating:
 - Hover on keywords and indexed symbols
 - Go to definition within a file and across indexed workspace files
 - Find references across indexed workspace files
+- Type completion: after `:`, `:>` or `redefines`, completion offers only what fits the
+  declaration's keyword (part definitions for a `part`, port definitions for a `port`, data
+  types for an `attribute`, and so on for every SysML usage keyword), and offers to declare
+  the definition in the enclosing package when nothing fits
 - Rename for indexed symbols
 - Document symbols and workspace symbol search
 - Formatting

@@ -35,7 +35,7 @@ pub struct SectionState {
     pub expanded: bool,
 }
 
-fn owner_of(node: &Value) -> Option<String> {
+pub(crate) fn owner_of(node: &Value) -> Option<String> {
     match field(field(node, "attributes"), "owner") {
         Value::Number(number) => number
             .as_u64()

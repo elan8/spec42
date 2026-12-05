@@ -66,6 +66,7 @@ fn dto_roundtrip_serde_extended() {
             resolve_detail: None,
             resolve_documentation: None,
             import: None,
+            additional_edits: Vec::new(),
         }],
         is_incomplete: false,
     };

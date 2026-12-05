@@ -32,23 +32,6 @@ pub const DEFAULT_TYPE_LOOKUP_KINDS: &[ElementKind] = &[
     ElementKind::Structure,
     ElementKind::DataType,
 ];
-pub const PART_TYPE_LOOKUP_KINDS: &[ElementKind] = &[ElementKind::PartDefinition];
-pub const PORT_TYPE_LOOKUP_KINDS: &[ElementKind] = &[
-    ElementKind::PortDefinition,
-    ElementKind::InterfaceDefinition,
-];
-pub const ATTRIBUTE_TYPE_LOOKUP_KINDS: &[ElementKind] = &[
-    ElementKind::AttributeDefinition,
-    ElementKind::ItemDefinition,
-    ElementKind::EnumerationDefinition,
-    ElementKind::OccurrenceDefinition,
-    // What the former `"kermlDecl"` string stood for. The KerML declaration kinds are now
-    // distinct metaclasses, so name the ones that can actually type an attribute.
-    ElementKind::DataType,
-    ElementKind::Classifier,
-    ElementKind::Class,
-    ElementKind::Structure,
-];
 const TIER_CONTEXTUAL_SNIPPET: i32 = 7000;
 const TIER_EXACT_SEMANTIC: i32 = 6000;
 const TIER_CONTEXT_COMPATIBLE_SAME_SCOPE: i32 = 5000;
@@ -66,7 +49,13 @@ pub enum CompletionContext {
     TypeReference {
         prefix: String,
         qualifier: Option<String>,
-        expected_kinds: &'static [ElementKind],
+        expected_kinds: Vec<ElementKind>,
+        /// Whether only `expected_kinds` (and packages) are offered: set where the slot's
+        /// declaration names its kind. Otherwise they are only ranked first.
+        only_expected: bool,
+        /// The keyword of the definition a "create" item declares when nothing fits: set for a
+        /// usage's type and a definition's specialization.
+        creates: Option<&'static str>,
     },
     QualifiedReference {
         prefix: String,
@@ -149,12 +138,22 @@ pub fn complete_with_imports(
     let editor_text = workspace.editor_text(&uri).unwrap_or(published_text);
     let predates_source = editor_text != published_text;
     let semantic_position = position_in_previous_revision(published_text, editor_text, position);
-    let line_prefix = line_prefix_at_position(editor_text, position.line, position.character);
-    let context = refine_completion_context(detect_completion_context(&line_prefix));
+    let text_before =
+        crate::text::position_to_byte_offset(editor_text, position.line, position.character)
+            .and_then(|offset| editor_text.get(..offset))
+            .map(std::borrow::Cow::Borrowed)
+            .unwrap_or_else(|| {
+                std::borrow::Cow::Owned(line_prefix_at_position(
+                    editor_text,
+                    position.line,
+                    position.character,
+                ))
+            });
+    let context = refine_completion_context(detect_completion_context(&text_before));
     let hints = completion_semantic_hints(workspace, &uri, &context);
     let edit_shape = completion_edit_shape(position, context.prefix());
     let mut imports_truncated = false;
-    let items = rank_completion_candidates(collect_completion_candidates(
+    let mut items = rank_completion_candidates(collect_completion_candidates(
         workspace,
         &uri,
         semantic_position,
@@ -162,6 +161,14 @@ pub fn complete_with_imports(
         &hints,
         &edit_shape,
         (include_imports && !predates_source).then_some(&mut imports_truncated),
+    ));
+    items.extend(create_definition_item(
+        workspace,
+        &uri,
+        editor_text,
+        &context,
+        &edit_shape,
+        &items,
     ));
     let mut semantic_status = workspace
         .published_model()
@@ -177,7 +184,168 @@ pub fn complete_with_imports(
     })
 }
 
-pub fn detect_completion_context(line_prefix: &str) -> CompletionContext {
+/// When nothing offered fits the name typed in a type position, an item that keeps the name and
+/// declares the missing definition as the last member of the enclosing package (or at the end of
+/// the document), placed by the same rule as the create-definition quick fix.
+fn create_definition_item(
+    workspace: &impl WorkspaceSnapshot,
+    uri: &Url,
+    editor_text: &str,
+    context: &CompletionContext,
+    edit_shape: &CompletionEditShape,
+    offered: &[CompletionItemDto],
+) -> Option<CompletionItemDto> {
+    let CompletionContext::TypeReference {
+        prefix,
+        qualifier: None,
+        creates: Some(keyword),
+        ..
+    } = context
+    else {
+        return None;
+    };
+    let mut characters = prefix.chars();
+    let valid = characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_')
+        && characters.all(|ch| ch.is_alphanumeric() || ch == '_')
+        && !sysml_query::syntax::is_reserved_keyword(prefix);
+    let lowered = prefix.to_lowercase();
+    if !valid
+        || offered
+            .iter()
+            .any(|item| item.label.to_lowercase().starts_with(&lowered))
+    {
+        return None;
+    }
+    let declaration = format!("{keyword} def {prefix};");
+    let language = workspace
+        .parsed(uri)
+        .map(|parsed| parsed.language())
+        .unwrap_or_default();
+    let parsed =
+        sysml_query::syntax::SyntaxService::new().parse_text_with_language(editor_text, language);
+    let cursor = edit_shape.replace_range.start.line;
+    let outline = parsed.outline();
+    let package = innermost_package(&outline, cursor);
+    // Not where a member of that namespace already has the name, of whatever kind.
+    let members = package
+        .as_ref()
+        .map_or(outline.as_slice(), |package| package.children.as_slice());
+    if members.iter().any(|member| {
+        member.name == *prefix || member.short_name.as_deref() == Some(prefix.as_str())
+    }) {
+        return None;
+    }
+    let (at, text) = match package.and_then(|package| package.body_range) {
+        Some(body) => crate::source_edit::last_member_insertion(editor_text, &body, &declaration)?,
+        None => {
+            let end = crate::text::document_end(editor_text);
+            let separator = if editor_text.ends_with('\n') || editor_text.is_empty() {
+                ""
+            } else {
+                "\n"
+            };
+            (end, format!("{separator}{declaration}\n"))
+        }
+    };
+    Some(CompletionItemDto {
+        label: format!("Create {keyword} def {prefix}"),
+        kind: Some(CompletionItemKindDto::Snippet),
+        detail: Some(format!("Declare `{keyword} def {prefix}` and use it here")),
+        documentation: None,
+        documentation_is_markdown: false,
+        label_details: None,
+        filter_text: Some(prefix.clone()),
+        text_edit: Some(CompletionTextEditDto {
+            range: edit_shape.replace_range,
+            new_text: prefix.clone(),
+        }),
+        insert_text_format_snippet: false,
+        // Last: it is offered only when nothing else fits.
+        sort_text: Some("zzzz_create".to_owned()),
+        preselect: false,
+        deprecated: false,
+        resolve_detail: None,
+        resolve_documentation: None,
+        import: None,
+        additional_edits: vec![crate::dto::TextEditDto {
+            path: workspace.path_for_uri(uri),
+            range: TextRange::new(at, at),
+            replacement: text,
+        }],
+    })
+}
+
+/// The innermost package or library package whose declaration spans `line`.
+fn innermost_package(
+    nodes: &[sysml_query::syntax::SyntaxOutlineNode],
+    line: u32,
+) -> Option<sysml_query::syntax::SyntaxOutlineNode> {
+    use sysml_query::syntax::SyntaxOutlineKind;
+    nodes
+        .iter()
+        .filter(|node| {
+            matches!(
+                node.kind,
+                SyntaxOutlineKind::Package | SyntaxOutlineKind::LibraryPackage
+            ) && node.range.start_line <= line
+                && line <= node.range.end_line
+        })
+        .map(|node| innermost_package(&node.children, line).unwrap_or_else(|| node.clone()))
+        .next()
+}
+
+/// The kinds of element that may fill a type position: what types a usage of its keyword, or
+/// what a definition of it specializes; for a usage's `:>` or `redefines`, usages of its kind.
+/// `None` where no usage kind owns the keyword.
+pub fn slot_type_kinds(slot: &sysml_query::syntax::SyntaxTypeSlot) -> Option<Vec<ElementKind>> {
+    use sysml_query::resolved_slice::UsageKind;
+    use sysml_query::syntax::SyntaxTypeRelation as Relation;
+    let kind = UsageKind::from_keyword(slot.keyword)?;
+    match (slot.definition, slot.relation) {
+        (_, Relation::Typing) | (true, Relation::Specialization) => Some(
+            ElementKind::ALL
+                .iter()
+                .copied()
+                .filter(|candidate| kind.typed_by(*candidate))
+                .collect(),
+        ),
+        (false, _) => Some(vec![kind.usage_kind()]),
+        (true, Relation::Redefinition) => None,
+    }
+}
+
+/// The completion context at the end of `text_before`: the editor text up to the cursor, or the
+/// cursor's line up to it.
+pub fn detect_completion_context(text_before: &str) -> CompletionContext {
+    // A type position names the kinds that fill it, whatever modifiers or line breaks precede it.
+    if let Some(slot) = sysml_query::syntax::type_slot_before(text_before, text_before.len()) {
+        if let Some(expected_kinds) = slot_type_kinds(&slot) {
+            let (qualifier, prefix) = match slot.prefix.rsplit_once("::") {
+                Some((qualifier, prefix)) => {
+                    (Some(qualifier.trim().to_owned()), prefix.trim().to_owned())
+                }
+                None => (None, slot.prefix.to_owned()),
+            };
+            let creates = match (slot.definition, slot.relation) {
+                (_, sysml_query::syntax::SyntaxTypeRelation::Typing)
+                | (true, sysml_query::syntax::SyntaxTypeRelation::Specialization) => {
+                    sysml_query::resolved_slice::UsageKind::from_keyword(slot.keyword)
+                        .map(|kind| kind.keyword())
+                }
+                _ => None,
+            };
+            return CompletionContext::TypeReference {
+                prefix,
+                qualifier,
+                expected_kinds,
+                only_expected: true,
+                creates,
+            };
+        }
+    }
+    let line_prefix = text_before.rsplit('\n').next().unwrap_or(text_before);
     if let Some(keyword) = detect_trailing_keyword_modifier_context(line_prefix) {
         return CompletionContext::DeclarationModifier {
             prefix: String::new(),
@@ -213,6 +381,8 @@ pub fn detect_completion_context(line_prefix: &str) -> CompletionContext {
             prefix,
             qualifier,
             expected_kinds,
+            only_expected: false,
+            creates: None,
         };
     }
 
@@ -287,30 +457,22 @@ fn completion_token(trimmed_line_prefix: &str) -> (usize, &str) {
     (start, trimmed_line_prefix.get(start..).unwrap_or(""))
 }
 
+/// A `:` after a declaration the type-slot rule does not cover (`subject s :`) still asks for a
+/// type, of any definition kind.
 fn detect_type_reference_context(
     before_token: &str,
     raw_token: &str,
-) -> Option<(&'static [ElementKind], Option<String>, String)> {
+) -> Option<(Vec<ElementKind>, Option<String>, String)> {
     let before_trimmed = before_token.trim_end();
     if !before_trimmed.ends_with(':') || before_trimmed.ends_with("::") {
         return None;
     }
-
-    let declaration_prefix = before_trimmed.strip_suffix(':')?.trim_end();
-    let expected_kinds = match typed_declaration_keyword(declaration_prefix)? {
-        "part" => PART_TYPE_LOOKUP_KINDS,
-        "port" => PORT_TYPE_LOOKUP_KINDS,
-        "attribute" => ATTRIBUTE_TYPE_LOOKUP_KINDS,
-        _ => DEFAULT_TYPE_LOOKUP_KINDS,
-    };
-
     let (qualifier, prefix) = if let Some((qualifier, prefix)) = raw_token.rsplit_once("::") {
         (Some(qualifier.to_string()), prefix.to_string())
     } else {
         (None, raw_token.to_string())
     };
-
-    Some((expected_kinds, qualifier, prefix))
+    Some((DEFAULT_TYPE_LOOKUP_KINDS.to_vec(), qualifier, prefix))
 }
 
 fn detect_declaration_modifier_context(
@@ -347,13 +509,6 @@ fn declaration_keyword(prefix: &str) -> Option<&str> {
         "package" | "part" | "port" | "attribute" | "action" | "def"
     )
     .then_some(trimmed)
-}
-
-fn typed_declaration_keyword(prefix: &str) -> Option<&str> {
-    prefix
-        .split_whitespace()
-        .next()
-        .filter(|keyword| matches!(*keyword, "part" | "port" | "attribute"))
 }
 
 fn refine_completion_context(context: CompletionContext) -> CompletionContext {
@@ -425,6 +580,20 @@ fn collect_completion_candidates(
         *imports_truncated =
             collect_import_candidates(workspace, uri, context, edit_shape, &mut candidates);
     }
+    // A type position offers only what can fill it, and the namespaces a qualified name passes.
+    if let CompletionContext::TypeReference {
+        expected_kinds,
+        only_expected: true,
+        ..
+    } = context
+    {
+        candidates.retain(|candidate| {
+            candidate.element_kind.is_some_and(|kind| {
+                expected_kinds.contains(&kind)
+                    || matches!(kind, ElementKind::Package | ElementKind::LibraryPackage)
+            })
+        });
+    }
     rank_candidates_in_place(context, hints, &mut candidates);
     dedupe_completion_candidates(candidates)
 }
@@ -442,7 +611,8 @@ fn collect_import_candidates(
             prefix,
             qualifier: None,
             expected_kinds,
-        } => (prefix, expected_kinds),
+            ..
+        } => (prefix, expected_kinds.as_slice()),
         // Inline packages/comments can leave the line-prefix recovery in General. The canonical
         // query still requires an authored typing/specialization slot and owns its kind filter.
         CompletionContext::General { prefix } | CompletionContext::BodyStatement { prefix } => {
@@ -516,6 +686,7 @@ fn collect_import_candidates(
                     target_token: token.as_str().to_owned(),
                     position: choice.range.start,
                 }),
+                additional_edits: Vec::new(),
             },
         });
     }
@@ -650,6 +821,7 @@ fn snippet_candidate(
             resolve_detail: Some(detail),
             resolve_documentation: Some(documentation),
             import: None,
+            additional_edits: Vec::new(),
         },
         tier: TIER_CONTEXTUAL_SNIPPET,
         score: 0,
@@ -691,6 +863,7 @@ fn collect_keyword_candidates(
                 resolve_detail: None,
                 resolve_documentation: None,
                 import: None,
+                additional_edits: Vec::new(),
             },
             tier: TIER_KEYWORD_FALLBACK,
             score: 0,
@@ -800,6 +973,7 @@ fn collect_symbol_candidates(
                 resolve_detail: detail,
                 resolve_documentation: documentation,
                 import: None,
+                additional_edits: Vec::new(),
             },
             tier: if qualifier.is_some() {
                 TIER_CONTEXT_COMPATIBLE_SAME_SCOPE

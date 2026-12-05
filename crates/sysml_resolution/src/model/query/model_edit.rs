@@ -39,6 +39,9 @@ pub enum EditTarget {
     Connect {
         from: Box<[SymbolId]>,
         to: Box<[SymbolId]>,
+        /// The interface definition the connection is typed by: an `interface` usage instead of
+        /// a plain `connect`.
+        interface: Option<SymbolId>,
     },
     /// A `satisfy requirement by by;` member, in the nearest namespace that owns both ends.
     AddSatisfy { requirement: SymbolId, by: SymbolId },
@@ -149,6 +152,13 @@ impl EditRefusal {
             (Self::Absent, EditTarget::AddExpose { .. }) => {
                 "The view has no declaration in the model to add an exposure to."
             }
+            (
+                Self::NotConnectable,
+                EditTarget::Connect {
+                    interface: Some(_),
+                    ..
+                },
+            ) => "An interface connects two ports.",
             (Self::NotConnectable, _) => {
                 "Only two distinct ports or parts, neither inside the other, can be connected."
             }
@@ -205,30 +215,195 @@ pub enum EditPlan {
     },
 }
 
-/// The kinds of usage a view can add.
+/// The kinds of usage, by the keyword that declares them: what a view can add, and what decides
+/// which definitions type a usage, for edits and completion alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum UsageKind {
     Requirement,
     Part,
     Port,
     Attribute,
+    /// An interface usage, which a view adds by connecting two ports.
+    Interface,
+    Item,
+    Occurrence,
+    Action,
+    State,
+    Concern,
+    Case,
+    UseCase,
+    Verification,
+    Analysis,
+    Connection,
+    Flow,
+    Allocation,
+    Calculation,
+    Constraint,
+    View,
+    Viewpoint,
+    Rendering,
+    Enumeration,
+    Metadata,
 }
 
+/// Each usage kind's keyword, definition kind and usage kind, in one table.
+const USAGE_KINDS: &[(UsageKind, &str, crate::ElementKind, crate::ElementKind)] = {
+    use crate::ElementKind as K;
+    use UsageKind as U;
+    &[
+        (
+            U::Requirement,
+            "requirement",
+            K::RequirementDefinition,
+            K::RequirementUsage,
+        ),
+        (U::Part, "part", K::PartDefinition, K::PartUsage),
+        (U::Port, "port", K::PortDefinition, K::PortUsage),
+        (
+            U::Attribute,
+            "attribute",
+            K::AttributeDefinition,
+            K::AttributeUsage,
+        ),
+        (
+            U::Interface,
+            "interface",
+            K::InterfaceDefinition,
+            K::InterfaceUsage,
+        ),
+        (U::Item, "item", K::ItemDefinition, K::ItemUsage),
+        (
+            U::Occurrence,
+            "occurrence",
+            K::OccurrenceDefinition,
+            K::OccurrenceUsage,
+        ),
+        (U::Action, "action", K::ActionDefinition, K::ActionUsage),
+        (U::State, "state", K::StateDefinition, K::StateUsage),
+        (U::Concern, "concern", K::ConcernDefinition, K::ConcernUsage),
+        (U::Case, "case", K::CaseDefinition, K::CaseUsage),
+        (
+            U::UseCase,
+            "use case",
+            K::UseCaseDefinition,
+            K::UseCaseUsage,
+        ),
+        (
+            U::Verification,
+            "verification",
+            K::VerificationCaseDefinition,
+            K::VerificationCaseUsage,
+        ),
+        (
+            U::Analysis,
+            "analysis",
+            K::AnalysisCaseDefinition,
+            K::AnalysisCaseUsage,
+        ),
+        (
+            U::Connection,
+            "connection",
+            K::ConnectionDefinition,
+            K::ConnectionUsage,
+        ),
+        (
+            U::Flow,
+            "flow",
+            K::FlowConnectionDefinition,
+            K::FlowConnectionUsage,
+        ),
+        (
+            U::Allocation,
+            "allocation",
+            K::AllocationDefinition,
+            K::AllocationUsage,
+        ),
+        (
+            U::Calculation,
+            "calc",
+            K::CalculationDefinition,
+            K::CalculationUsage,
+        ),
+        (
+            U::Constraint,
+            "constraint",
+            K::ConstraintDefinition,
+            K::ConstraintUsage,
+        ),
+        (U::View, "view", K::ViewDefinition, K::ViewUsage),
+        (
+            U::Viewpoint,
+            "viewpoint",
+            K::ViewpointDefinition,
+            K::ViewpointUsage,
+        ),
+        (
+            U::Rendering,
+            "rendering",
+            K::RenderingDefinition,
+            K::RenderingUsage,
+        ),
+        (
+            U::Enumeration,
+            "enum",
+            K::EnumerationDefinition,
+            K::EnumerationUsage,
+        ),
+        (
+            U::Metadata,
+            "metadata",
+            K::MetadataDefinition,
+            K::MetadataUsage,
+        ),
+    ]
+};
+
 impl UsageKind {
-    /// Whether a definition of `kind` types a usage written with this kind's keyword. A
-    /// specialized definition with a keyword of its own (a `view def` is a `part def`) types
-    /// usages written with that keyword instead, so it is not offered here.
+    /// The usage kind a declaration keyword declares, as written (`use  case` is two words).
+    pub fn from_keyword(keyword: &str) -> Option<Self> {
+        USAGE_KINDS
+            .iter()
+            .find(|(_, word, ..)| word.split(' ').eq(keyword.split_whitespace()))
+            .map(|(kind, ..)| *kind)
+    }
+
+    fn row(
+        self,
+    ) -> &'static (
+        UsageKind,
+        &'static str,
+        crate::ElementKind,
+        crate::ElementKind,
+    ) {
+        USAGE_KINDS
+            .iter()
+            .find(|(kind, ..)| *kind == self)
+            .expect("every usage kind has a row")
+    }
+
+    /// The keyword that declares a usage of this kind.
+    pub fn keyword(self) -> &'static str {
+        self.row().1
+    }
+
+    /// The element kind a usage of this kind is.
+    pub fn usage_kind(self) -> crate::ElementKind {
+        self.row().3
+    }
+
+    /// Whether a definition of `kind` types a usage written with this kind's keyword, and is a
+    /// general a definition of this kind may specialize. A specialized definition with a keyword
+    /// of its own (a `view def` is a `part def`) types usages written with that keyword instead,
+    /// so it is not offered here.
     pub fn typed_by(self, kind: crate::ElementKind) -> bool {
         use crate::ElementKind as K;
         match self {
-            Self::Requirement => kind == K::RequirementDefinition,
-            Self::Part => kind == K::PartDefinition,
-            Self::Port => kind == K::PortDefinition,
             // Attribute definitions, enumerations and KerML datatypes such as `Real`.
             Self::Attribute => matches!(
                 kind,
                 K::AttributeDefinition | K::EnumerationDefinition | K::DataType
             ),
+            _ => kind == self.row().2,
         }
     }
 
@@ -246,7 +421,6 @@ impl UsageKind {
         );
         let namespace = matches!(owner, K::Package | K::LibraryPackage);
         match self {
-            Self::Requirement | Self::Part => namespace || structure,
             Self::Port => {
                 structure
                     || matches!(
@@ -274,6 +448,7 @@ impl UsageKind {
                             | K::RequirementUsage
                     )
             }
+            _ => namespace || structure,
         }
     }
 }
@@ -291,7 +466,12 @@ pub enum NewMember {
     /// The exposed element, spelled as a reference from the view.
     Expose { element: Box<str> },
     /// The two ends, spelled as feature chains from the owner.
-    Connect { from: Box<str>, to: Box<str> },
+    Connect {
+        from: Box<str>,
+        to: Box<str>,
+        /// The interface definition, spelled from the owner, for an `interface` usage.
+        interface: Option<Box<str>>,
+    },
 }
 
 impl<D> SemanticModel<D> {
@@ -469,9 +649,22 @@ impl<D> SemanticModel<D> {
                     created: None,
                 })
             }
-            EditTarget::Connect { from, to } => {
+            EditTarget::Connect {
+                from,
+                to,
+                interface,
+            } => {
                 let from_path = self.connectable_path(&from)?;
                 let to_path = self.connectable_path(&to)?;
+                // An interface connects ports only.
+                let is_port = |path: &[DeclarationId]| {
+                    path.last()
+                        .and_then(|end| self.storage.declaration(*end))
+                        .is_some_and(|end| end.kind == DeclarationKind::PortUsage)
+                };
+                if interface.is_some() && !(is_port(&from_path) && is_port(&to_path)) {
+                    return Err(EditRefusal::NotConnectable);
+                }
                 let shared = from
                     .iter()
                     .zip(to.iter())
@@ -516,7 +709,29 @@ impl<D> SemanticModel<D> {
                     owner: self
                         .declaration_extent(owner)
                         .ok_or(EditRefusal::Incomplete)?,
-                    member: NewMember::Connect { from, to },
+                    member: NewMember::Connect {
+                        from,
+                        to,
+                        interface: interface
+                            .map(|definition| {
+                                let definition = self
+                                    .single_declaration::<()>(definition)
+                                    .map_err(|_| EditRefusal::Unresolved)?;
+                                let kind = self
+                                    .storage
+                                    .declaration(definition)
+                                    .map(|declaration| {
+                                        crate::model::element_kind::element_kind(declaration.kind)
+                                    })
+                                    .ok_or(EditRefusal::Unresolved)?;
+                                if !UsageKind::Interface.typed_by(kind) {
+                                    return Err(EditRefusal::WrongType);
+                                }
+                                self.reference_spelling(owner, definition)
+                                    .ok_or(EditRefusal::Ambiguous)
+                            })
+                            .transpose()?,
+                    },
                     created: None,
                 })
             }
@@ -740,37 +955,28 @@ impl<D> SemanticModel<D> {
     }
 
     /// How a reference written in the body of `at` spells `end`: its qualified name relative to
-    /// the innermost namespace enclosing `at` that also owns `end`, unless a member of a namespace
-    /// in between has the same first name and would capture the reference; else its full
-    /// qualified name.
+    /// the innermost namespace enclosing `at` that also owns `end`, provided name resolution from
+    /// `at` (owned, inherited and imported names alike) finds `end` and nothing else by it; else
+    /// its full qualified name.
     fn reference_spelling(&self, at: DeclarationId, end: DeclarationId) -> Option<Box<str>> {
         let owner_of = |id: DeclarationId| self.storage.declaration(id).and_then(|d| d.owner);
         let qualified = self.normative_qualified_name(end, 0)?;
-        let mut inner = Vec::new();
+        let ancestors =
+            std::iter::successors(owner_of(end), |id| owner_of(*id)).collect::<Vec<_>>();
         for scope in std::iter::successors(Some(at), |scope| owner_of(*scope)) {
-            // The member of `scope` that `end` is, or lies within.
-            let child = std::iter::successors(Some(end), |id| owner_of(*id))
-                .find(|id| owner_of(*id) == Some(scope));
-            if let Some(child) = child {
-                let captured = self
-                    .effective_name(child)
-                    .and_then(|name| self.storage.symbols.find(name))
-                    .is_none_or(|symbol| {
-                        inner.iter().any(|namespace| {
-                            !self
-                                .direct_names
-                                .candidates(Some(*namespace), symbol)
-                                .is_empty()
-                        })
-                    });
-                if !captured {
-                    let prefix = self.normative_qualified_name(scope, 0)?;
-                    return qualified
-                        .strip_prefix(&format!("{prefix}::"))
-                        .map(Into::into);
-                }
+            if !ancestors.contains(&scope) {
+                continue;
             }
-            inner.push(scope);
+            let prefix = self.normative_qualified_name(scope, 0)?;
+            let Some(relative) = qualified.strip_prefix(&format!("{prefix}::")) else {
+                continue;
+            };
+            if self
+                .resolve_qualifier_scopes(Some(at), relative)
+                .is_ok_and(|found| found == [end])
+            {
+                return Some(relative.into());
+            }
         }
         Some(qualified.into_boxed_str())
     }

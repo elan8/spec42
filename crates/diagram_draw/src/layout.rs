@@ -116,19 +116,30 @@ fn behavior_scene(prepared: &Value, behavior_layout: &Value) -> Value {
         .iter()
         .filter_map(Value::as_str)
         .collect::<std::collections::HashSet<_>>();
+    // A node layout gave no place, such as one in a cycle of containers, is not drawn.
     let nodes = as_array(field(prepared, "nodes"))
         .iter()
-        .map(|node| {
+        .filter_map(|node| {
+            let rect = positions.get(as_string(field(node, "id"), ""))?;
             let mut out = node.clone();
-            let rect = field(positions, &as_string(field(node, "id"), ""));
             for key in ["x", "y", "width", "height"] {
                 out[key] = field(rect, key).clone();
             }
-            out
+            Some(out)
         })
         .collect::<Vec<_>>();
+    let unplaced = as_array(field(prepared, "nodes"))
+        .iter()
+        .map(|node| as_string(field(node, "id"), ""))
+        .filter(|id| positions.get(id).is_none())
+        .collect::<std::collections::HashSet<_>>();
+    // Nor is a line to or from such a node.
     let edges = as_array(field(prepared, "edges"))
         .iter()
+        .filter(|edge| {
+            !unplaced.contains(&as_string(field(edge, "source"), ""))
+                && !unplaced.contains(&as_string(field(edge, "target"), ""))
+        })
         .map(|edge| {
             let id = as_string(field(edge, "id"), "");
             let mut out = edge.clone();
@@ -165,16 +176,33 @@ fn with_drawn_parents(mut laid_out: Value) -> Value {
         .iter()
         .map(|node| as_string(field(node, "id"), ""))
         .collect::<std::collections::HashSet<_>>();
+    let mut parents = nodes
+        .iter()
+        .filter_map(|node| {
+            let attributes = field(node, "attributes");
+            let parent = match field(attributes, "containerId") {
+                Value::String(container) if !container.is_empty() => Some(container.clone()),
+                _ => crate::disclosure::owner_of(node),
+            }
+            .filter(|parent| drawn.contains(parent))?;
+            Some((as_string(field(node, "id"), ""), parent))
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+    // A node on a cycle of containers is drawn at the top level.
+    let cyclic = parents
+        .keys()
+        .filter(|id| {
+            std::iter::successors(parents.get(*id), |id| parents.get(*id))
+                .take(parents.len())
+                .any(|ancestor| ancestor == *id)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    for id in cyclic {
+        parents.remove(&id);
+    }
     for node in nodes.iter_mut() {
-        let attributes = field(node, "attributes");
-        let parent = match field(attributes, "containerId") {
-            Value::String(container) if !container.is_empty() => Some(container.clone()),
-            _ => field(attributes, "owner")
-                .as_u64()
-                .map(|owner| format!("n:{owner}")),
-        }
-        .filter(|parent| drawn.contains(parent));
-        if let Some(parent) = parent {
+        if let Some(parent) = parents.get(&as_string(field(node, "id"), "")) {
             node["parent"] = json!(parent);
         }
     }
@@ -1200,17 +1228,13 @@ fn with_pin_sides(prepared: &Value, horizontal: bool) -> Value {
     prepared
 }
 
-/// Draws each flow between two parameters from the box of one to the box of the other,
-/// around the actions and control nodes on its way (SysML v2 8.2.3.17). A flow leaves and enters
-/// an action outwards, on the side its parameter is drawn on; on an action that holds the flow it
-/// leaves and enters inwards. Layout placed the actions with the flows drawn between their boxes;
-/// this replaces those routes. A flow with an end that is not a parameter keeps its route.
-/// A succession that layout ran through a parameter or its name is rerouted around them too.
 /// Route an action flow's parameter flows and successions again from its nodes' current boxes,
 /// as layout routes them: after a reader moved nodes, a flow still runs between the boxes of the
 /// parameters it connects.
 pub(crate) fn reroute_action_flow_scene(scene: &mut crate::types::LaidOutScene) {
-    let horizontal = scene.meta["layoutDirection"] == "horizontal";
+    let horizontal = scene.meta["layoutDirection"]
+        .as_str()
+        .is_some_and(|direction| direction.eq_ignore_ascii_case("horizontal"));
     let point = |point: &Point| json!({ "x": point.x, "y": point.y });
     let prepared = json!({
         "nodes": scene.nodes.iter().map(|node| json!({
@@ -1272,6 +1296,12 @@ pub(crate) fn reroute_action_flow_scene(scene: &mut crate::types::LaidOutScene) 
     }
 }
 
+/// Draws each flow between two parameters from the box of one to the box of the other,
+/// around the actions and control nodes on its way (SysML v2 8.2.3.17). A flow leaves and enters
+/// an action outwards, on the side its parameter is drawn on; on an action that holds the flow it
+/// leaves and enters inwards. Layout placed the actions with the flows drawn between their boxes;
+/// this replaces those routes. A flow with an end that is not a parameter keeps its route.
+/// A succession that layout ran through a parameter or its name is rerouted around them too.
 fn route_parameter_flows(prepared: &Value, layout: &mut Value, horizontal: bool) {
     use crate::ortho_route::{pin_route, Heading};
     let nodes = as_array(field(prepared, "nodes"));
@@ -2690,18 +2720,7 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
             roots.push(node.clone());
         }
     }
-    let sanitize_id = |value: &str| {
-        value
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect::<String>()
-    };
+    let sanitize_id = crate::ibd_ports::sanitize_port_name;
     let mut prepared_id_for_elk_id = HashMap::new();
     let mut register_elk_id = |prepared_id: &str| {
         let elk_id = sanitize_id(prepared_id);
@@ -3929,5 +3948,47 @@ mod facing_side_tests {
             "endPoint": { "x": 30.0, "y": 40.0 },
         }] }] });
         assert_eq!(connector_length(&laid_out), 70.0);
+    }
+}
+
+#[cfg(test)]
+mod drawn_scene_tests {
+    use super::*;
+
+    #[test]
+    fn a_cycle_of_containers_is_drawn_at_the_top_level() {
+        let scene = with_drawn_parents(json!({ "nodes": [
+            { "id": "a", "attributes": { "containerId": "b" } },
+            { "id": "b", "attributes": { "containerId": "a" } },
+            { "id": "c", "attributes": { "containerId": "a" } },
+        ] }));
+        let parents = as_array(field(&scene, "nodes"))
+            .iter()
+            .map(|node| node.get("parent").and_then(Value::as_str))
+            .collect::<Vec<_>>();
+        assert_eq!(parents, [None, None, Some("a")]);
+    }
+
+    #[test]
+    fn a_behaviour_node_layout_gave_no_place_is_not_drawn() {
+        let prepared = json!({
+            "title": "t", "view": "action-flow-view", "meta": {},
+            "nodes": [
+                { "id": "placed", "label": "p", "kind": "action" },
+                { "id": "unplaced", "label": "u", "kind": "action" },
+            ],
+            "edges": [{ "id": "e", "source": "placed", "target": "unplaced", "kind": "succession" }],
+        });
+        let layout = json!({ "positions": {
+            "placed": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 }
+        } });
+        let scene = behavior_scene(&prepared, &layout);
+        let ids = as_array(field(&scene, "nodes"))
+            .iter()
+            .map(|node| as_string(field(node, "id"), ""))
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["placed"]);
+        assert!(as_array(field(&scene, "edges")).is_empty());
+        serde_json::from_value::<crate::types::LaidOutScene>(scene).expect("a decodable scene");
     }
 }
