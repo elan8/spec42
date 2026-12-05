@@ -258,6 +258,16 @@
         "category": "Spec42"
       },
       {
+        "command": "spec42.diagram.createView",
+        "title": "Create View...",
+        "category": "Spec42"
+      },
+      {
+        "command": "spec42.createView",
+        "title": "Create View...",
+        "category": "Spec42"
+      },
+      {
         "command": "spec42.diagram.resetLayout",
         "title": "Reset Layout",
         "category": "Spec42",
@@ -395,6 +405,13 @@
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "spec42.createView",
+          "when": "editorLangId == sysml",
+          "group": "1_modification@9"
+        }
+      ],
       "view/title": [
         { "command": "spec42.elan8Tools.refresh", "when": "view == spec42Elan8Tools", "group": "navigation" },
         {
@@ -468,6 +485,11 @@
           "command": "spec42.diagram.deleteElement",
           "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42Delete",
           "group": "3_delete@1"
+        },
+        {
+          "command": "spec42.diagram.createView",
+          "when": "webviewId == 'spec42DiagramView' && webviewSection == 'diagramNode' && spec42CreateView",
+          "group": "4_view@1"
         }
       ],
       "view/item/context": [
@@ -481,6 +503,14 @@
         {
           "command": "spec42.diagram.renameElement",
           "when": "false"
+        },
+        {
+          "command": "spec42.diagram.createView",
+          "when": "false"
+        },
+        {
+          "command": "spec42.createView",
+          "when": "editorLangId == sysml"
         },
         {
           "command": "spec42.diagram.addPart",

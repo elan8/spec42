@@ -130,56 +130,32 @@ pub fn model_edit(
             };
             // Without a value too, so a member is offered only where it can be placed.
             insertion("")?;
-            let replacements = value
-                .map(|name| {
-                    let statement = match &member {
-                        NewMember::Usage { kind, typed_by } => match typed_by {
-                            Some(definition) => {
-                                format!("{} {name} : {definition};", kind.keyword())
-                            }
-                            None => format!("{} {name};", kind.keyword()),
-                        },
-                        NewMember::Satisfy { requirement, by } => {
-                            format!("satisfy {requirement} by {by};")
-                        }
-                        NewMember::Expose { element } => format!("expose {element};"),
-                        NewMember::Connect {
-                            from,
-                            to,
-                            interface: None,
-                        } => format!("connect {from} to {to};"),
-                        NewMember::Connect {
-                            from,
-                            to,
-                            interface: Some(interface),
-                        } => format!("interface : {interface} connect {from} to {to};"),
-                    };
-                    let (range, text) = insertion(&statement)?;
-                    Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
-                })
-                .transpose()?
-                .into_iter()
-                .collect::<Vec<_>>();
-            if let (Some(qualified_name), Some((location, text)), Some(name)) =
-                (created_name, replacements.first(), value)
-            {
-                // The new member starts at the first non-blank character of the inserted line
-                // that declares it.
-                let declared = [format!(" {name};"), format!(" {name} :")];
-                if let Some(name_at) = declared
-                    .iter()
-                    .find_map(|spelled| text.find(spelled.as_str()))
-                {
-                    let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
-                    let line = &text[line_start..];
-                    let content = line_start + (line.len() - line.trim_start().len());
-                    created = Some((
-                        qualified_name,
-                        advance(location.range.start, &text[..content]),
-                    ));
-                }
-            }
-            (owner, String::new(), replacements)
+            let (replacements, declared) = insert(&member, value, |statement| {
+                let (range, text) = insertion(statement)?;
+                Ok((SourceLocation { range, ..owner }, text))
+            })?;
+            created = declared.and_then(|at| Some((created_name?, at)));
+            (owner, default_name(&member), replacements)
+        }
+        EditPlan::InsertAfter {
+            sibling,
+            member,
+            created: created_name,
+        } => {
+            let text = sources.text(sibling.document)?;
+            let (replacements, declared) = insert(&member, value, |statement| {
+                let (at, text) =
+                    crate::source_edit::after_declaration_insertion(text, sibling.range, statement);
+                Ok((
+                    SourceLocation {
+                        range: TextRange::new(at, at),
+                        ..sibling
+                    },
+                    text,
+                ))
+            })?;
+            created = declared.and_then(|at| Some((created_name?, at)));
+            (sibling, default_name(&member), replacements)
         }
         EditPlan::DeleteDeclaration { declaration } => {
             let current = sources.slice(declaration)?.to_owned();
@@ -420,6 +396,85 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
 }
 
 /// The position `text` ends at when written from `start`.
+/// What a prepared insertion shows to edit: a view's default name, else nothing.
+fn default_name(member: &NewMember) -> String {
+    match member {
+        NewMember::View { name, .. } => name.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The source text that declares `member`, named `name` where it is named.
+fn member_statement(member: &NewMember, name: &str) -> String {
+    match member {
+        NewMember::Usage {
+            kind,
+            typed_by: Some(definition),
+        } => format!("{} {name} : {definition};", kind.keyword()),
+        NewMember::Usage {
+            kind,
+            typed_by: None,
+        } => format!("{} {name};", kind.keyword()),
+        NewMember::Satisfy { requirement, by } => format!("satisfy {requirement} by {by};"),
+        NewMember::Expose { element } => format!("expose {element};"),
+        NewMember::Connect {
+            from,
+            to,
+            interface: None,
+        } => format!("connect {from} to {to};"),
+        NewMember::Connect {
+            from,
+            to,
+            interface: Some(interface),
+        } => format!("interface : {interface} connect {from} to {to};"),
+        NewMember::View {
+            definition,
+            expose,
+            rendering,
+            ..
+        } => {
+            let mut statement = format!("view {name} : {definition} {{\n    expose {expose};\n");
+            if let Some(rendering) = rendering {
+                statement.push_str(&format!("    render {rendering};\n"));
+            }
+            statement.push('}');
+            statement
+        }
+    }
+}
+
+/// The replacement that inserts `member`, placed by `place`, and where the member it declares
+/// starts. Nothing without a value; a view given an empty one takes its default name.
+#[allow(clippy::type_complexity)]
+fn insert(
+    member: &NewMember,
+    value: Option<&str>,
+    place: impl Fn(&str) -> Result<(SourceLocation, String), ModelEditError>,
+) -> Result<(Vec<(SourceLocation, String)>, Option<TextPosition>), ModelEditError> {
+    let Some(value) = value else {
+        return Ok((Vec::new(), None));
+    };
+    let name = match member {
+        NewMember::View { name, .. } if value.is_empty() => name.as_ref(),
+        _ => value,
+    };
+    let (location, text) = place(&member_statement(member, name))?;
+    // The new member starts at the first non-blank character of the inserted line that
+    // declares it.
+    let declared = [format!(" {name};"), format!(" {name} :")];
+    let at = declared
+        .iter()
+        .find_map(|spelled| text.find(spelled.as_str()))
+        .filter(|_| !name.is_empty())
+        .map(|name_at| {
+            let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
+            let line = &text[line_start..];
+            let content = line_start + (line.len() - line.trim_start().len());
+            advance(location.range.start, &text[..content])
+        });
+    Ok((vec![(location, text)], at))
+}
+
 fn advance(start: TextPosition, text: &str) -> TextPosition {
     match text.rsplit_once('\n') {
         Some((before, last)) => TextPosition::new(

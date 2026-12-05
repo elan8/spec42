@@ -138,7 +138,9 @@ pub use model::query::{
     ImportRemainder, ImportRemainderReason, QualificationCandidate, ReferenceRepair,
     ReferenceRepairOutcome, RepairNamespace, RepairSlot,
 };
-pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember, UsageKind};
+pub use model::query::{
+    EditPlan, EditRefusal, EditTarget, NewMember, SuggestedView, UsageKind, ViewSuggestion,
+};
 pub use namespace_query::{NamespaceDerivedElementCollection, NamespaceImportDerivedElement};
 pub use projection::{
     AdmittedSourceCounts, ContextualEvaluationOutcome, LibraryElementInclusion,
@@ -978,6 +980,18 @@ impl PublishedResolution {
     /// [`EditTarget::Connect`].
     pub fn connectable(&self, path: &[SymbolId]) -> bool {
         self.model.connectable_path(path).is_ok()
+    }
+
+    /// The standard views that fit `subject`, each with the authored view that already shows it
+    /// that way; see [`EditTarget::AddView`].
+    pub fn view_suggestions(&self, subject: SymbolId) -> Box<[ViewSuggestion]> {
+        self.model.view_suggestions(subject)
+    }
+
+    /// Up to `limit` elements to suggest views of in a model without them, each with where its
+    /// name is declared.
+    pub fn suggested_view_subjects(&self, limit: usize) -> Box<[(SymbolId, SourceLocation)]> {
+        self.model.suggested_view_subjects(limit)
     }
 
     /// Plan a model edit requested from a view; see [`EditTarget`].

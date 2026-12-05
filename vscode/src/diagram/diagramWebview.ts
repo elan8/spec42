@@ -271,6 +271,7 @@ function annotateNodeEdits(): void {
       spec42AddPort: edits.has("addUsage:port"),
       spec42AddAttribute: edits.has("addUsage:attribute"),
       spec42Connect: edits.has("connectFrom"),
+      spec42CreateView: edits.has("createView"),
     }));
   }
   // An edge whose origin is neither of its ends was declared by its own element (a `connect`, a
@@ -612,6 +613,29 @@ for (const [kind, id] of Object.entries(tableEditActions)) {
   must<HTMLButtonElement>(id).addEventListener("click", () => vscode.postMessage({ type: "editTable", kind }));
 }
 
+type ViewSubject = { name: string; uri: string; range: { start: { line: number; character: number } }; views: string[] };
+
+/** A model without authored views offers views of its main elements, one button each. */
+function showViewSuggestions(subjects: readonly ViewSubject[]): void {
+  const host = must<HTMLElement>("view-suggestions");
+  host.replaceChildren();
+  host.hidden = subjects.length === 0;
+  if (subjects.length === 0) return;
+  const intro = document.createElement("span");
+  intro.textContent = "This model declares no views yet. Create a view of:";
+  host.appendChild(intro);
+  for (const subject of subjects) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = subject.name;
+    button.title = subject.views.join(", ");
+    button.addEventListener("click", () => vscode.postMessage({
+      type: "createViewAt", uri: subject.uri, line: subject.range.start.line, character: subject.range.start.character,
+    }));
+    host.appendChild(button);
+  }
+}
+
 /** Whether the server accepts toggling cells of the current relationship matrix. */
 let matrixCellsEditable = false;
 
@@ -680,6 +704,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
+  } else if (message.type === "viewSuggestions") {
+    showViewSuggestions((message as { subjects: ViewSubject[] }).subjects);
   } else if (message.type === "tableEditAffordances") {
     editAffordances = message as EditAffordances;
     // A render still queued applies them once it has drawn this view and model.

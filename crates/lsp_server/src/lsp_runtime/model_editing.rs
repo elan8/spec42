@@ -49,6 +49,9 @@ pub(super) enum ViewEditTarget {
     DeleteNode { node: String },
     /// Offered on a node that can be one end of a connection; not an edit itself.
     ConnectFrom { node: String },
+    /// Offered on a node whose element standard views fit; not an edit itself: the views are the
+    /// Create View refactorings at the element's declaration.
+    CreateView { node: String },
     /// A `connect` between the features two diagram nodes show, in their shared context.
     Connect {
         from: String,
@@ -111,6 +114,32 @@ pub(super) struct ModelEditTypes {
     /// Qualified names, in the form view products carry, ordered by them.
     types: Vec<String>,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ViewSuggestionsParams {
+    project_uri: Url,
+}
+
+/// `spec42/viewSuggestions`: elements of a model to suggest views of, each where Create View is
+/// offered for it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ViewSuggestions {
+    subjects: Vec<ViewSubject>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ViewSubject {
+    name: String,
+    uri: Url,
+    range: tower_lsp::lsp_types::Range,
+    views: Vec<&'static str>,
+}
+
+/// At most this many elements are suggested, so the suggestions stay a short list of buttons.
+const SUGGESTED_SUBJECTS: usize = 6;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -275,6 +304,35 @@ impl Backend {
         })
     }
 
+    pub(super) async fn spec42_view_suggestions(
+        &self,
+        params: ViewSuggestionsParams,
+    ) -> Result<ViewSuggestions> {
+        let owner = self
+            .projects
+            .query_handle_for_uri(&params.project_uri, None)
+            .map_err(Error::invalid_params)?;
+        let state = owner.snapshot();
+        require_current_analysis(&state)?;
+        let subjects = tokio::task::spawn_blocking(move || {
+            let snapshot = ServerStateSnapshot::new(&state, false);
+            language_service::view_actions::suggested_subjects(&snapshot, SUGGESTED_SUBJECTS)
+        })
+        .await
+        .map_err(|_| Error::internal_error())?;
+        Ok(ViewSuggestions {
+            subjects: subjects
+                .into_iter()
+                .map(|subject| ViewSubject {
+                    name: subject.name,
+                    uri: subject.uri,
+                    range: to_lsp_range(subject.range),
+                    views: subject.views,
+                })
+                .collect(),
+        })
+    }
+
     pub(super) async fn spec42_model_edit_affordances(
         &self,
         params: ViewAddress,
@@ -317,6 +375,22 @@ impl Backend {
                     node: node.presentation_key.clone(),
                 })
                 .collect::<Vec<_>>();
+            let viewable = context
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.path.last().is_some_and(|element| {
+                        !context
+                            .publication
+                            .edits()
+                            .view_suggestions(*element)
+                            .is_empty()
+                    })
+                })
+                .map(|node| ViewEditTarget::CreateView {
+                    node: node.presentation_key.clone(),
+                })
+                .collect::<Vec<_>>();
             context
                 .rows
                 .as_deref()
@@ -348,6 +422,7 @@ impl Backend {
                     })
                 })
                 .chain(connectable)
+                .chain(viewable)
                 .collect::<Vec<_>>()
         })
         .await
@@ -474,6 +549,12 @@ impl ViewContext {
                     "Choose the other end of the connection.",
                 ))
             }
+            ViewEditTarget::CreateView { .. } => {
+                return Err(refusal(
+                    "unsupported",
+                    "Create a view with the Create View refactoring at the element's declaration.",
+                ))
+            }
             ViewEditTarget::AddUsage {
                 node: key,
                 usage,
@@ -566,6 +647,7 @@ fn edit_target(
         | ViewEditTarget::DeleteNode { .. }
         | ViewEditTarget::Connect { .. }
         | ViewEditTarget::ConnectFrom { .. }
+        | ViewEditTarget::CreateView { .. }
         | ViewEditTarget::AddUsage { .. } => {
             return Err(refusal(
                 "unresolved",

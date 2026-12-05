@@ -194,9 +194,16 @@ pub(crate) fn workspace_symbol(
 /// requests it by this kind.
 pub(crate) const ADD_DEFAULT_VIEW_KIND: &str = "source.spec42.addDefaultView";
 
+/// The refactoring that declares a view of the element at the cursor, or opens the one that
+/// shows it; the diagram view requests it by this kind.
+pub(crate) const CREATE_VIEW_KIND: &str = "refactor.spec42.createView";
+/// The client command that selects a view, by qualified name, in the diagram panel.
+const SHOW_VIEW_COMMAND: &str = "spec42.diagram.showView";
+
 pub(crate) fn code_action(
     state: &ServerState,
     uri: Url,
+    range: tower_lsp::lsp_types::Range,
     diagnostics: &[Diagnostic],
     perf_logging_enabled: bool,
     versioned_edits: bool,
@@ -239,6 +246,22 @@ pub(crate) fn code_action(
             action.kind = Some(CodeActionKind::new(ADD_DEFAULT_VIEW_KIND));
             action.diagnostics = None;
             actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+    }
+    if versioned_edits && version.is_some() && wanted(CREATE_VIEW_KIND) {
+        let line_ending = state
+            .index
+            .get(&uri_norm)
+            .map(|entry| entry.document.line_ending().as_str())
+            .unwrap_or("\n");
+        let position = to_core_position(range.start);
+        for action in language_service::view_actions::view_actions(&snapshot, &path, position) {
+            actions.push(CodeActionOrCommand::CodeAction(view_code_action(
+                action,
+                &uri,
+                version,
+                line_ending,
+            )));
         }
     }
     if !wanted(CodeActionKind::QUICKFIX.as_str()) {
@@ -292,4 +315,55 @@ pub(crate) fn formatting(
         None => return Ok(None),
     };
     Ok(Some(format_document(&text, &options)))
+}
+
+/// A view action as a code action: creating one applies the edit and then shows the new view.
+fn view_code_action(
+    action: language_service::view_actions::ViewAction,
+    uri: &Url,
+    version: Option<i32>,
+    line_ending: &str,
+) -> CodeAction {
+    use language_service::view_actions::ViewAction;
+    let show = |view: String| tower_lsp::lsp_types::Command {
+        title: "Show View".to_owned(),
+        command: SHOW_VIEW_COMMAND.to_owned(),
+        arguments: Some(vec![serde_json::Value::String(view)]),
+    };
+    match action {
+        ViewAction::Open { title, view } => CodeAction {
+            title,
+            kind: Some(CodeActionKind::new(CREATE_VIEW_KIND)),
+            command: Some(show(view)),
+            ..CodeAction::default()
+        },
+        ViewAction::Create { title, edit } => {
+            let edits = edit
+                .edits
+                .into_iter()
+                .map(|edit| {
+                    OneOf::Left(TextEdit {
+                        range: to_lsp_range(edit.range),
+                        new_text: edit.replacement.replace('\n', line_ending),
+                    })
+                })
+                .collect();
+            CodeAction {
+                title,
+                kind: Some(CodeActionKind::new(CREATE_VIEW_KIND)),
+                edit: Some(WorkspaceEdit {
+                    document_changes: Some(DocumentChanges::Edits(vec![TextDocumentEdit {
+                        text_document: OptionalVersionedTextDocumentIdentifier {
+                            uri: uri.clone(),
+                            version,
+                        },
+                        edits,
+                    }])),
+                    ..WorkspaceEdit::default()
+                }),
+                command: edit.created.map(|created| show(created.qualified_name)),
+                ..CodeAction::default()
+            }
+        }
+    }
 }

@@ -20,6 +20,7 @@ mod source_edit;
 pub mod symbol;
 pub mod text;
 pub mod uri;
+pub mod view_actions;
 pub mod workspace;
 pub mod workspace_symbols;
 

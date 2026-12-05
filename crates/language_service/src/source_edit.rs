@@ -33,9 +33,10 @@ pub(crate) fn last_member_insertion(
     let closing = line(text, body.end_line);
     let offset = crate::text::position_to_byte_offset(closing, 0, close)?;
     if body.end_line > body.start_line && closing[..offset].chars().all(char::is_whitespace) {
+        let indent = member_indent(text, body);
         Some((
             TextPosition::new(body.end_line, 0),
-            format!("{}{statement}\n", member_indent(text, body)),
+            format!("{indent}{}\n", indented(statement, &indent)),
         ))
     } else {
         Some((
@@ -60,8 +61,37 @@ pub(crate) fn semicolon_body_insertion(
     let offset = crate::text::position_to_byte_offset(last, 0, close.character)?;
     (last.get(offset..offset + 1)? == ";").then_some(())?;
     let indent = indent(text, declaration.start.line);
+    let statement = indented(statement, &format!("{indent}    "));
     Some((
         TextRange::new(close, declaration.end),
         format!(" {{\n{indent}    {statement}\n{indent}}}"),
     ))
+}
+
+/// Where and how to write `statement` on its own line right after the declaration that ends at
+/// `declaration`, at the indentation of the line that declaration starts on.
+pub(crate) fn after_declaration_insertion(
+    text: &str,
+    declaration: TextRange,
+    statement: &str,
+) -> (TextPosition, String) {
+    let indent = indent(text, declaration.start.line).to_owned();
+    let statement = indented(statement, &indent);
+    if (declaration.end.line as usize) + 1 < text.lines().count() || text.ends_with('\n') {
+        (
+            TextPosition::new(declaration.end.line + 1, 0),
+            format!("{indent}{statement}\n"),
+        )
+    } else {
+        // The declaration ends the document's last line.
+        (
+            crate::text::document_end(text),
+            format!("\n{indent}{statement}"),
+        )
+    }
+}
+
+/// `statement` with each line after its first indented by `indent` as well.
+fn indented(statement: &str, indent: &str) -> String {
+    statement.replace('\n', &format!("\n{indent}"))
 }

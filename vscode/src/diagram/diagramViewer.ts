@@ -7,6 +7,7 @@ import { DIAGRAM_PRESENTATION_METHOD } from "../generated/diagram-presentation";
 import { DiagramRefreshQueue } from "./diagramRefreshQueue";
 import { LSPErrorCodes, ResponseError, State } from "vscode-languageclient/node";
 import type { LspClientHandles } from "../activation/lspClient";
+import { createViewAt, createViewInEditor } from "./createView";
 import { isPerformanceLoggingEnabled, logPerfEvent } from "../logger";
 import { RenderMeasurementTracker, type RenderMeasurementIdentity } from "./diagramPerformance";
 import {
@@ -50,8 +51,11 @@ type ModelEditTarget =
   | { kind: "addUsage"; node: string; usage: NodeUsage; typedBy?: string }
   | { kind: "exposeElement"; qualifiedName: string }
   | { kind: "connectFrom"; node: string }
+  | { kind: "createView"; node: string }
   | { kind: "connect"; from: string; to: string; typedBy?: string };
 type NodeUsage = "part" | "port" | "attribute";
+/** `spec42/viewSuggestions`: an element to suggest views of, where Create View is offered. */
+type ViewSubject = { name: string; uri: string; range: { start: { line: number; character: number } }; views: string[] };
 /** Where a reader put a node, relative to the node it is drawn inside. */
 type LayoutPosition = { x: number; y: number };
 /** The saved layout of the view on screen: `spec42/viewLayout`'s answer and its positions. */
@@ -152,7 +156,8 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private readonly renderMeasurements = new RenderMeasurementTracker();
   private actionContext: { hasFrame: boolean; canGoToDefinition: boolean; canAddView: boolean } | undefined;
   /** A view Add View to Model declared, to select once a publication lists it. */
-  private pendingAddedView: { uri: string; line: number; refreshes: number } | undefined;
+  /** A view to select once a publication lists it: declared at a line, or named. */
+  private pendingAddedView: ({ uri: string; line: number } | { qualifiedName: string }) & { refreshes: number } | undefined;
 
   private logPerformance(event: string, fields: Record<string, unknown>): void {
     logPerfEvent(`view:${event}`, { ...fields, extensionHostMs: performance.now() });
@@ -272,6 +277,24 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     this.requestRefresh();
   }
 
+  /** Show the authored view with this qualified name: at once when listed, else once a
+   * publication lists it, as after Create View declared it. */
+  async showView(qualifiedName: unknown): Promise<void> {
+    if (typeof qualifiedName !== "string") return;
+    await vscode.commands.executeCommand(`${DIAGRAM_VIEW_ID}.focus`);
+    const listed = this.catalog?.views.find((view) =>
+      view.reference.kind === "qualified-name" && view.reference.qualifiedName === qualifiedName);
+    if (listed) {
+      this.selection = { kind: listed.kind, reference: listed.reference };
+      this.selectedHandle = listed.handle;
+      this.knownProduct = null;
+      this.expandedBranches.clear();
+    } else {
+      this.pendingAddedView = { qualifiedName, refreshes: 0 };
+    }
+    this.requestRefresh();
+  }
+
   /** View title action: fit and center the whole drawing. */
   home(): void {
     void this.view?.webview.postMessage({ type: "resetView" });
@@ -353,8 +376,10 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   private addedViewIn(catalog: DiagramViewCatalog): DiagramViewCatalog["views"][number] | undefined {
     const pending = this.pendingAddedView;
     if (!pending) return undefined;
-    const view = catalog.views.find((candidate) => candidate.reference.kind !== "default-view" &&
-      candidate.source.uri === pending.uri && (candidate.source.range?.startLine ?? -1) >= pending.line);
+    const view = catalog.views.find((candidate) => "qualifiedName" in pending
+      ? candidate.reference.kind === "qualified-name" && candidate.reference.qualifiedName === pending.qualifiedName
+      : candidate.reference.kind !== "default-view" &&
+        candidate.source.uri === pending.uri && (candidate.source.range?.startLine ?? -1) >= pending.line);
     if (view || ++pending.refreshes > 10) this.pendingAddedView = undefined;
     return view;
   }
@@ -422,6 +447,13 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (kind === "saveTableEdit") { void this.saveTableEdit(message); return; }
     if (kind === "toggleMatrixCell") { void this.toggleMatrixCell(message); return; }
     if (kind === "moveNode") { void this.moveNode(message); return; }
+    if (kind === "createViewAt") {
+      const { uri, line, character } = message as { uri?: unknown; line?: unknown; character?: unknown };
+      if (typeof uri === "string" && typeof line === "number" && typeof character === "number") {
+        void createViewAt(vscode.Uri.parse(uri), new vscode.Position(line, character));
+      }
+      return;
+    }
     if (kind === "cancelTableEdit") {
       if (this.tableEdit?.id === (message as { id?: unknown }).id) this.tableEdit = undefined;
       return;
@@ -680,6 +712,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           if (!current()) return;
           this.postRender();
           void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
+          void this.loadViewSuggestions(catalog, this.lastArtifact.projectUri);
           void this.explainCreated();
           return;
         }
@@ -880,6 +913,21 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     return true;
   }
 
+  /** In a model without authored views, offer views of its main elements in the panel. */
+  private async loadViewSuggestions(catalog: DiagramViewCatalog, projectUri: string): Promise<void> {
+    let subjects: ViewSubject[] = [];
+    if (!catalog.views.some((view) => view.reference.kind !== "default-view")) {
+      try {
+        subjects = (await this.handles.client.sendRequest<{ subjects: ViewSubject[] }>(
+          "spec42/viewSuggestions", { projectUri })).subjects;
+      } catch {
+        // Without suggestions the panel shows the default views alone.
+      }
+    }
+    if (catalog !== this.catalog) return;
+    void this.view?.webview.postMessage({ type: "viewSuggestions", subjects });
+  }
+
   /** Ask the server which table entries it accepts editing, and show the matching actions. */
   private async loadEditAffordances(artifact: RenderedArtifact, viewHandle: string): Promise<void> {
     try {
@@ -903,7 +951,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     const choices = (artifact.editTargets ?? []).filter((target) => target.kind === kind).flatMap((target) => {
       if (target.kind === "renameNode" || target.kind === "deleteNode" || target.kind === "addUsage" ||
           target.kind === "matrixCell" || target.kind === "exposeElement" ||
-          target.kind === "connectFrom" || target.kind === "connect") return [];
+          target.kind === "connectFrom" || target.kind === "connect" || target.kind === "createView") return [];
       if (target.kind === "addRow") return { label: "New requirement", description: undefined, target };
       const row = table.rows[target.row];
       const name = row?.cells[1] ?? row?.cells[0] ?? "Unnamed element";
@@ -954,6 +1002,17 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
     } catch (error) {
       void vscode.window.showWarningMessage(this.tableEditError(error));
     }
+  }
+
+  /** Create View on a diagram node: the views that fit its element, at the element's name. */
+  async createViewForNode(context: unknown): Promise<void> {
+    const key = (context as { node?: unknown } | undefined)?.node;
+    const product = this.lastArtifact?.product;
+    const node = product?.projection.nodes.find((candidate) => candidate.presentationKey === key);
+    const source = node ? product?.sources[node.source] : undefined;
+    const document = source ? product?.documents[source.document] : undefined;
+    if (!source || !document) return;
+    await createViewAt(vscode.Uri.parse(document.uri), new vscode.Position(source.range[0], source.range[1]));
   }
 
   /** Rename, delete or add a usage to the element a diagram node shows, from its context menu. */
@@ -1260,6 +1319,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
   <div class="subline"><span class="view-kind" id="view-kind"></span><span class="status" id="status"></span></div>
 </header>
 <aside id="limitations" class="limitations" aria-label="Projection limitations" hidden></aside>
+<aside id="view-suggestions" class="limitations" aria-label="Suggested views" hidden></aside>
 <main id="diagram" class="canvas"></main>
 <dialog id="table-edit-editor" aria-labelledby="table-edit-title">
   <form id="table-edit-form">
@@ -1344,6 +1404,9 @@ export function registerDiagramViewer(context: vscode.ExtensionContext, handles:
       webviewOptions: { retainContextWhenHidden: true },
     }),
     vscode.commands.registerCommand("spec42.diagram.open", () => provider.open()),
+    vscode.commands.registerCommand("spec42.diagram.showView", (qualifiedName: unknown) => provider.showView(qualifiedName)),
+    vscode.commands.registerCommand("spec42.diagram.createView", (context: unknown) => provider.createViewForNode(context)),
+    vscode.commands.registerCommand("spec42.createView", () => createViewInEditor()),
     vscode.commands.registerCommand("spec42.diagram.copyJson", () => provider.copyJson()),
     vscode.commands.registerCommand("spec42.diagram.home", () => provider.home()),
     vscode.commands.registerCommand("spec42.diagram.goToDefinition", () => provider.goToDefinition()),
