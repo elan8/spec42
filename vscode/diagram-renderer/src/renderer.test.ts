@@ -53,8 +53,9 @@ describe("shared renderer", () => {
       requestDraw: async () => SAMPLE_SVG, viewport: {x:0, y:0, k:2}, onNodeMove, onNodeClick,
     });
     const node = target.querySelector<SVGGElement>("[data-node-id='n:0']")!;
+    // The primary button is held from mousedown until mouseup.
     const press = (type: string, x: number, y: number, on: EventTarget = window) =>
-      on.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y, button: 0}));
+      on.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y, button: 0, buttons: type === "mouseup" ? 0 : 1}));
     press("mousedown", 10, 10, node);
     press("mousemove", 50, 30);
     expect(node.getAttribute("transform")).toBe("translate(20,10)");
@@ -69,6 +70,13 @@ describe("shared renderer", () => {
     node.dispatchEvent(new MouseEvent("click", {bubbles: true}));
     expect(onNodeMove).toHaveBeenCalledTimes(1);
     expect(onNodeClick).toHaveBeenCalledTimes(1);
+    // Released outside the view: the next move, with no button held, ends the drag there.
+    press("mousedown", 10, 10, node);
+    press("mousemove", 30, 10);
+    window.dispatchEvent(new MouseEvent("mousemove", {clientX: 40, clientY: 10, buttons: 0}));
+    expect(onNodeMove).toHaveBeenLastCalledWith("n:0", 10, 0);
+    press("mousemove", 90, 90);
+    expect(onNodeMove).toHaveBeenCalledTimes(2);
     controller.destroy();
     target.remove();
   });
