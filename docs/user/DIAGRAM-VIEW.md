@@ -124,16 +124,31 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
-## Editing requirements in an element table
+## Editing from an element table
 
-In an element table with a Documentation column, use **Edit documentation** to revise an
-existing documentation block on a workspace requirement. The edit applies in VS Code as a
-normal text change, so the file can be reviewed and saved from the editor. If the requirement
-has multiple documentation blocks, choose the intended block directly in the source.
+An element table can change the model it shows. Every edit is a normal text change in VS Code:
+undo reverts it, and the file is reviewed and saved from the editor. The table refreshes once
+analysis of the changed text finishes. The view shows only the actions the language server
+accepts for that table.
 
-Use **Edit attribute value** when a custom column selects a single attribute owned by that
-requirement and its value is written as `= true`, `= false`, or `=` followed by a nonnegative
-integer. The edit replaces the literal in the source and the table refreshes after analysis.
+- **Rename** renames an element, exactly like **Rename Symbol** in the editor: every reference
+  changes too, and a name already used in the same namespace is refused.
+- **Edit identifier** changes, adds or removes an element's short name (`<R1>`). References
+  written with the old short name change too. Leave the field empty to remove it.
+- **Edit documentation** replaces the text of an element's documentation block. An element with
+  several documentation blocks is edited in the source.
+- **Edit value** replaces the value of the attribute a custom column shows, when that value is
+  written on the row's own element (`attribute limit = 21;`). Enter any SysML expression, such as
+  `24`, `true` or `2 * span`. A value inherited from a definition is edited where it is declared.
+
+- **Add requirement** adds `requirement <name>;` at the end of the package the table exposes
+  with `expose Package::*`. A table that exposes named elements only, or the members of several
+  namespaces, offers no add.
+- **Delete** removes an element's declaration after you confirm. It is refused while another
+  element still refers to it, for example a `satisfy` or an `expose` naming it.
+
+Edits are refused, with a reason, when the model has errors, when the element is in a library,
+or when the text would not be valid SysML.
 
 ## Requirement traceability matrices
 
@@ -150,3 +165,14 @@ from `Spec42ViewRenderings`.
 You can define a custom rendering by specializing `asRelationshipMatrix`, one of
 `satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
 or `targetRows`. See [custom library paths](LIBRARIES.md#custom-libraries).
+
+### Editing a satisfaction matrix
+
+A satisfaction matrix lists every exposed requirement as a row and every other exposed element as
+a column, so empty cells show what could be satisfied. Double-click a cell to toggle it:
+
+- An empty cell adds `satisfy <requirement> by <element>;` to the nearest package that contains
+  both, as a normal text change you can undo.
+- A cell with a `satisfy` written in the model removes that declaration.
+
+A cell whose relationship is inherited or implied, or a `not satisfy`, is edited in the source.

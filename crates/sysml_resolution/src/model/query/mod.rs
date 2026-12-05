@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod ends;
 mod import_plan;
+mod model_edit;
+pub use model_edit::{EditPlan, EditRefusal, EditTarget, NewMember};
 mod redefinition;
 mod repair;
 pub use import_plan::{
@@ -619,6 +621,32 @@ impl<D> SemanticModel<D> {
         self.resolved_outcome(locations.into_boxed_slice())
     }
 
+    /// The identifier ranges of the references to `target` that spell it as `name`, in location
+    /// order. `None` when a reference cannot be located.
+    pub(crate) fn references_spelled(
+        &self,
+        target: DeclarationId,
+        name: crate::model::NameId,
+    ) -> Option<Box<[SourceLocation]>> {
+        let references = self.reverse_references.references(target);
+        record_visited_index_entries(references.len());
+        let mut locations = Vec::new();
+        for id in references {
+            let reference = self.storage.references.get(id.index())?;
+            let source = self.storage.declaration(reference.source)?;
+            if let Some(range) = self.documents.reference_identifier(*id, name) {
+                locations.push(SourceLocation {
+                    document: self.document_handle(source.document)?,
+                    range,
+                    role: OccurrenceRole::Reference,
+                });
+            }
+        }
+        locations.sort_by(|left, right| self.location_order(left, right));
+        locations.dedup();
+        Some(locations.into_boxed_slice())
+    }
+
     pub(crate) fn prepare_rename(
         &self,
         document: &str,
@@ -639,33 +667,13 @@ impl<D> SemanticModel<D> {
             QueryAnswer::Incomplete => return RenameOutcome::Incomplete,
             QueryAnswer::Unresolved => return RenameOutcome::Unresolved,
         };
-        if let Some(name) = new_name {
-            if !valid_identifier(name) {
-                return RenameOutcome::InvalidName;
+        let occurrences = match self.rename_occurrences(target, new_name) {
+            Ok(occurrences) => occurrences,
+            Err(model_edit::EditRefusal::InvalidName) => return RenameOutcome::InvalidName,
+            Err(model_edit::EditRefusal::Collision(collisions)) => {
+                return RenameOutcome::Collision(collisions)
             }
-            let Some(id) = self.declaration_of(target.symbol) else {
-                return RenameOutcome::Incomplete;
-            };
-            let Some(declaration) = self.storage.declaration(id) else {
-                return RenameOutcome::Incomplete;
-            };
-            if let Some(symbol) = self.storage.symbols.find(name) {
-                let mut collisions = self
-                    .direct_names
-                    .candidates(declaration.owner, symbol)
-                    .iter()
-                    .filter(|candidate| **candidate != id)
-                    .filter_map(|candidate| self.declaration_target(*candidate))
-                    .collect::<Vec<_>>();
-                collisions.sort_by(|left, right| self.target_order(left, right));
-                if !collisions.is_empty() {
-                    return RenameOutcome::Collision(collisions.into_boxed_slice());
-                }
-            }
-        }
-        let occurrences = match self.references(target.symbol, true).answer {
-            QueryAnswer::Resolved(value) => value,
-            _ => return RenameOutcome::Incomplete,
+            Err(_) => return RenameOutcome::Incomplete,
         };
         let range = occurrences
             .iter()
@@ -4443,6 +4451,7 @@ impl<D> SemanticModel<D> {
         }
 
         let mut candidates = std::collections::BTreeSet::new();
+        let mut namespaces = std::collections::BTreeSet::new();
         let mut obstacles = std::collections::BTreeSet::new();
         for exposure in self
             .child_declarations(view)
@@ -4493,6 +4502,7 @@ impl<D> SemanticModel<D> {
                     });
                 }
                 Some(ResolutionStatus::Resolved(target)) if reference.flags.wildcard => {
+                    namespaces.extend(self.symbol_id(target));
                     self.collect_exposed_namespace_members(
                         target,
                         reference.flags.recursive,
@@ -4502,6 +4512,7 @@ impl<D> SemanticModel<D> {
                 Some(ResolutionStatus::Resolved(target)) => {
                     candidates.insert(target);
                     if reference.flags.recursive {
+                        namespaces.extend(self.symbol_id(target));
                         self.collect_exposed_namespace_members(target, true, &mut candidates);
                     }
                 }
@@ -4581,6 +4592,10 @@ impl<D> SemanticModel<D> {
         self.resolved_outcome(ViewExposedElements {
             view: symbol,
             elements: elements.into_boxed_slice(),
+            namespaces: namespaces
+                .into_iter()
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
             obstacles: obstacles.into_iter().collect::<Vec<_>>().into_boxed_slice(),
         })
     }

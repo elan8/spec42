@@ -1,7 +1,6 @@
 mod capabilities;
 pub(crate) mod custom;
 mod diagnostics;
-mod diagram_editing;
 mod documents;
 mod draw;
 mod features;
@@ -9,6 +8,7 @@ mod generation;
 mod hierarchy;
 mod layout;
 mod lifecycle;
+mod model_editing;
 mod navigation;
 mod presentation;
 mod project_registry;
@@ -1117,11 +1117,11 @@ pub async fn run(config: Arc<Spec42Config>, server_name: &str) {
         Backend::spec42_diagram_presentation,
     )
     .custom_method("spec42/diagram", Backend::spec42_diagram)
+    .custom_method("spec42/modelEdit", Backend::spec42_model_edit)
     .custom_method(
-        "spec42/editRequirementDocumentation",
-        Backend::edit_requirement_documentation,
+        "spec42/modelEditAffordances",
+        Backend::spec42_model_edit_affordances,
     )
-    .custom_method("spec42/editTableAttribute", Backend::edit_table_attribute)
     .custom_method("spec42/layout", Backend::spec42_layout)
     .custom_method("spec42/draw", Backend::spec42_draw)
     .custom_method(

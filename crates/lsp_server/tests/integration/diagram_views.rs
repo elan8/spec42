@@ -2,6 +2,70 @@ use std::path::{Path, PathBuf};
 
 use super::harness::TestSession;
 
+/// The table of the first view in the catalog: its handle, the model digest and the product's
+/// element table.
+fn read_table(
+    session: &mut TestSession,
+    uri: &str,
+) -> (serde_json::Value, serde_json::Value, serde_json::Value) {
+    use serde_json::json;
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let view = &catalog["result"]["views"][0];
+    let digest = &catalog["result"]["modelDigest"];
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": view["handle"], "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("diagram product"),
+    )
+    .unwrap();
+    (
+        view["handle"].clone(),
+        digest.clone(),
+        product["elementTable"].clone(),
+    )
+}
+
+fn open_table_session(
+    stdlib: &Path,
+    path: &Path,
+    text: &str,
+    version: i32,
+) -> (TestSession, String) {
+    open_table_session_with(stdlib, path, text, version, serde_json::Value::Null)
+}
+
+fn open_table_session_with(
+    stdlib: &Path,
+    path: &Path,
+    text: &str,
+    version: i32,
+    options: serde_json::Value,
+) -> (TestSession, String) {
+    use serde_json::json;
+    std::fs::write(path, text).expect("model source");
+    let uri = url::Url::from_file_path(path).unwrap().to_string();
+    let root_uri = url::Url::from_directory_path(path.parent().unwrap()).unwrap();
+    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib)]);
+    session.request("initialize", json!({
+        "processId": null, "rootUri": root_uri, "initializationOptions": options,
+        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
+    }));
+    session.notify("initialized", json!({}));
+    session.did_open(&uri, text, version);
+    session.wait_for_publications(&[&uri]);
+    (session, uri)
+}
+
+fn refusal_code(response: &serde_json::Value) -> &str {
+    response["error"]["data"]["code"]
+        .as_str()
+        .unwrap_or_else(|| panic!("a typed refusal: {response}"))
+}
+
 #[test]
 fn requirement_documentation_table_edit_changes_only_the_authored_body() {
     use serde_json::json;
@@ -30,47 +94,36 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
         "    }\n",
         "}\n",
     );
-    std::fs::write(&path, text).expect("model source");
-    let uri = url::Url::from_file_path(&path).unwrap().to_string();
-    let root_uri = url::Url::from_directory_path(root.path()).unwrap();
-    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
-    session.request("initialize", json!({
-        "processId": null, "rootUri": root_uri,
-        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
-    }));
-    session.notify("initialized", json!({}));
-    session.did_open(&uri, text, 7);
-    session.wait_for_publications(&[&uri]);
-    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
-    let view = &catalog["result"]["views"][0];
-    let digest = &catalog["result"]["modelDigest"];
-    let projection = session.request(
-        "spec42/diagram",
-        json!({
-            "modelUri": uri, "handle": view["handle"], "expectedModelDigest": digest
-        }),
-    );
-    let product: serde_json::Value = serde_json::from_str(
-        projection["result"]["productJson"]
-            .as_str()
-            .expect("diagram product"),
-    )
-    .unwrap();
-    let rows = product["elementTable"]["rows"]
-        .as_array()
-        .expect("table rows");
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 7);
+    let (handle, digest, table) = read_table(&mut session, &uri);
+    let rows = table["rows"].as_array().expect("table rows");
     let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
     let mut params = json!({
-        "projectUri": uri, "modelDigest": digest, "viewHandle": view["handle"],
-        "row": row("Brake 🧪"),
+        "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+        "target": { "kind": "documentation", "row": row("Brake 🧪") },
     });
-    let method = "spec42/editRequirementDocumentation";
+
+    // Affordances are the planner's answers: the library row and the ambiguous row are absent.
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let targets = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    assert!(targets.contains(&json!({ "kind": "documentation", "row": row("Brake 🧪") })));
+    assert!(targets.contains(&json!({ "kind": "name", "row": row("Ambiguous") })));
+    assert!(!targets.contains(&json!({ "kind": "documentation", "row": row("Ambiguous") })));
+    assert!(!targets
+        .iter()
+        .any(|target| target["row"] == json!(row("External"))));
+
     let ready = session.request(method, params.clone());
     assert_eq!(ready["result"]["state"], "ready");
     assert_eq!(ready["result"]["text"], "Original wording.");
 
-    params["replacement"] = json!("Revised wording.");
-    params["documentVersion"] = json!(7);
+    params["value"] = json!("Revised wording.");
     let (applied, edit) = session.request_with_workspace_edit(method, params.clone());
     assert_eq!(applied["result"], json!({ "state": "applied" }));
     let edit = edit.expect("workspace edit");
@@ -83,12 +136,6 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
         path.canonicalize().unwrap()
     );
     assert_eq!(ready["result"]["documentUri"], target_uri);
-
-    let mut stale_version = params.clone();
-    stale_version["documentVersion"] = json!(6);
-    let (stale, stale_edit) = session.request_with_workspace_edit(method, stale_version);
-    assert!(stale_edit.is_none());
-    assert_eq!(stale["error"]["code"], -32801);
     let line = text.lines().nth(1).unwrap();
     let start = line[..line.find("/* Original").unwrap() + 2]
         .encode_utf16()
@@ -106,7 +153,7 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
     );
 
     let mut multiline = params.clone();
-    multiline["replacement"] = json!("First line.\nSecond line.");
+    multiline["value"] = json!("First line.\nSecond line.");
     let (applied, edit) = session.request_with_workspace_edit(method, multiline);
     assert_eq!(applied["result"], json!({ "state": "applied" }));
     assert_eq!(
@@ -114,32 +161,22 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
         "\n     * First line.\n     * Second line.\n     "
     );
 
-    let mut ambiguous = params.clone();
-    ambiguous["row"] = json!(row("Ambiguous"));
-    let (refused, edit) = session.request_with_workspace_edit(method, ambiguous);
-    assert!(edit.is_none());
-    assert!(refused["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("more than one documentation block"));
-
-    let mut read_only = params.clone();
-    read_only["row"] = json!(row("External"));
-    let (refused, edit) = session.request_with_workspace_edit(method, read_only);
-    assert!(edit.is_none());
-    assert!(refused["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("read-only"));
+    for (row_index, code) in [
+        (row("Ambiguous"), "ambiguous"),
+        (row("External"), "library"),
+    ] {
+        let mut refused = params.clone();
+        refused["target"]["row"] = json!(row_index);
+        let (response, edit) = session.request_with_workspace_edit(method, refused);
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
 
     let mut invalid = params.clone();
-    invalid["replacement"] = json!("Ends the comment */");
+    invalid["value"] = json!("Ends the comment */");
     let (refused, edit) = session.request_with_workspace_edit(method, invalid);
     assert!(edit.is_none());
-    assert!(refused["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("comment terminator"));
+    assert_eq!(refusal_code(&refused), "invalid-value");
 
     session.did_change_full(
         &uri,
@@ -152,21 +189,24 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
 
     // An editor undo enters through normal document synchronization as another text revision.
     session.did_change_full(&uri, text, 9);
-    params.as_object_mut().unwrap().remove("replacement");
+    session.wait_for_publications(&[&uri]);
+    let (handle, digest, _) = read_table(&mut session, &uri);
+    params["viewHandle"] = handle;
+    params["modelDigest"] = digest;
+    params.as_object_mut().unwrap().remove("value");
     let restored = session.request(method, params.clone());
-    assert_eq!(restored["result"]["state"], "ready");
+    assert_eq!(restored["result"]["state"], "ready", "{restored}");
     assert_eq!(restored["result"]["text"], "Original wording.");
 
     // A multi-line edit of a CRLF document writes CRLF line breaks, not mixed ones.
     let crlf = text.replace('\n', "\r\n");
     session.did_change_full(&uri, &crlf, 10);
     session.wait_for_publications(&[&uri]);
-    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let (handle, digest, _) = read_table(&mut session, &uri);
     let mut crlf_edit = params;
-    crlf_edit["modelDigest"] = catalog["result"]["modelDigest"].clone();
-    crlf_edit["viewHandle"] = catalog["result"]["views"][0]["handle"].clone();
-    crlf_edit["replacement"] = json!("First line.\nSecond line.");
-    crlf_edit["documentVersion"] = json!(10);
+    crlf_edit["modelDigest"] = digest;
+    crlf_edit["viewHandle"] = handle;
+    crlf_edit["value"] = json!("First line.\nSecond line.");
     let (applied, edit) = session.request_with_workspace_edit(method, crlf_edit);
     assert_eq!(
         applied["result"],
@@ -180,7 +220,7 @@ fn requirement_documentation_table_edit_changes_only_the_authored_body() {
 }
 
 #[test]
-fn requirement_table_attribute_edit_uses_one_authored_literal() {
+fn requirement_table_value_edit_replaces_one_authored_expression() {
     use serde_json::json;
     let stdlib = tempfile::tempdir().expect("standard-library fixture");
     standard_library_fixture(stdlib.path());
@@ -208,38 +248,8 @@ fn requirement_table_attribute_edit_uses_one_authored_literal() {
         "    }\n",
         "}\n",
     );
-    std::fs::write(&path, text).expect("model source");
-    let uri = url::Url::from_file_path(&path).unwrap().to_string();
-    let root_uri = url::Url::from_directory_path(root.path()).unwrap();
-    let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
-    session.request("initialize", json!({
-        "processId": null, "rootUri": root_uri,
-        "capabilities": { "workspace": { "applyEdit": true, "workspaceEdit": { "documentChanges": true } } }
-    }));
-    session.notify("initialized", json!({}));
-    session.did_open(&uri, text, 4);
-    session.wait_for_publications(&[&uri]);
-    let read_table = |session: &mut TestSession| {
-        let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
-        let view = &catalog["result"]["views"][0];
-        let digest = &catalog["result"]["modelDigest"];
-        let projection = session.request(
-            "spec42/diagram",
-            json!({ "modelUri": uri, "handle": view["handle"], "expectedModelDigest": digest }),
-        );
-        let product: serde_json::Value = serde_json::from_str(
-            projection["result"]["productJson"]
-                .as_str()
-                .expect("diagram product"),
-        )
-        .unwrap();
-        (
-            view["handle"].clone(),
-            digest.clone(),
-            product["elementTable"].clone(),
-        )
-    };
-    let (handle, digest, table) = read_table(&mut session);
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 4);
+    let (handle, digest, table) = read_table(&mut session, &uri);
     let rows = table["rows"].as_array().expect("table rows");
     let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
     let columns = table["columns"].as_array().expect("table columns");
@@ -254,80 +264,61 @@ fn requirement_table_attribute_edit_uses_one_authored_literal() {
     let limit = row("Limit 🧪");
     assert_eq!(rows[limit]["cells"][threshold], "threshold = 21");
     assert_eq!(rows[limit]["cells"][enabled], "enabled = true");
-    // An inherited or computed value shows, though only an authored literal can be edited.
+    // An inherited value shows, though only a value authored on the row's element is editable.
     assert_eq!(rows[row("Derived")]["cells"][threshold], "threshold = 21");
     assert_eq!(rows[row("Calculated")]["cells"][threshold], "threshold = 3");
-    assert_eq!(
-        rows[limit]["editableAttributeColumns"],
-        json!([threshold.min(enabled), threshold.max(enabled)])
-    );
-    assert_eq!(
-        rows[row("Derived")]["editableAttributeColumns"],
-        json!(null)
-    );
-    assert_eq!(
-        rows[row("Calculated")]["editableAttributeColumns"],
-        json!(null)
-    );
 
-    let method = "spec42/editTableAttribute";
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let value = |row, column| json!({ "kind": "featureValue", "row": row, "column": column });
+    let targets = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    assert!(targets.contains(&value(limit, threshold)));
+    assert!(targets.contains(&value(limit, enabled)));
+    assert!(targets.contains(&value(row("Calculated"), threshold)));
+    assert!(!targets.contains(&value(row("Derived"), threshold)));
+    assert!(!targets.contains(&value(limit, column("both"))));
+
+    let method = "spec42/modelEdit";
     let mut params = json!({
-        "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "row": limit,
-        "column": threshold,
+        "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+        "target": value(limit, threshold),
     });
     let ready = session.request(method, params.clone());
     assert_eq!(ready["result"]["text"], "21", "{ready}");
-    let mut boolean = params.clone();
-    boolean["column"] = json!(enabled);
+    let mut calculated = params.clone();
+    calculated["target"] = value(row("Calculated"), threshold);
     assert_eq!(
-        session.request(method, boolean.clone())["result"]["text"],
-        "true"
-    );
-    boolean["replacement"] = json!("false");
-    boolean["documentVersion"] = json!(4);
-    let (applied, edit) = session.request_with_workspace_edit(method, boolean);
-    assert_eq!(applied["result"]["state"], "applied");
-    assert_eq!(
-        edit.unwrap()["documentChanges"][0]["edits"][0]["newText"],
-        "false"
+        session.request(method, calculated)["result"]["text"],
+        "1 + 2"
     );
 
-    for (row_index, column_index) in [
-        (limit, 1),
-        (limit, column("both")),
-        (row("Derived"), threshold),
-        (row("Calculated"), threshold),
+    for (target, code) in [
+        (value(limit, 1), "absent"),
+        (value(limit, column("both")), "absent"),
+        (value(row("Derived"), threshold), "not-authored"),
     ] {
-        let mut read_only = params.clone();
-        read_only["row"] = json!(row_index);
-        read_only["column"] = json!(column_index);
-        let (response, edit) = session.request_with_workspace_edit(method, read_only);
-        assert!(edit.is_none());
-        assert!(response.get("error").is_some());
+        let mut refused = params.clone();
+        refused["target"] = target;
+        let response = session.request(method, refused);
+        assert_eq!(refusal_code(&response), code);
     }
 
-    params["documentVersion"] = json!(4);
-    for value in [
-        "true",
-        "3 + 2",
-        "-1",
-        "9223372036854775808",
-        "23; attribute a",
-    ] {
-        params["replacement"] = json!(value);
+    for injected in ["23; attribute a", "1 +", "", "24 { }"] {
+        params["value"] = json!(injected);
         let (response, edit) = session.request_with_workspace_edit(method, params.clone());
-        assert!(edit.is_none());
-        assert!(response["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("nonnegative integer"));
+        assert!(edit.is_none(), "{injected}");
+        assert_eq!(refusal_code(&response), "invalid-value");
     }
-    params["replacement"] = json!("21");
+    params["value"] = json!("21");
     let (response, edit) = session.request_with_workspace_edit(method, params.clone());
     assert_eq!(response["result"]["state"], "applied");
     assert!(edit.is_none());
 
-    params["replacement"] = json!("24");
+    params["value"] = json!("2 * 12");
     let (response, edit) = session.request_with_workspace_edit(method, params.clone());
     assert_eq!(response["result"]["state"], "applied");
     let line = text.lines().nth(1).unwrap();
@@ -338,19 +329,429 @@ fn requirement_table_attribute_edit_uses_one_authored_literal() {
             "textDocument": { "uri": ready["result"]["documentUri"], "version": 4 },
             "edits": [{
                 "range": { "start": { "line": 1, "character": start }, "end": { "line": 1, "character": start + 2 } },
-                "newText": "24"
+                "newText": "2 * 12"
             }]
         }])
     );
-    let updated = text.replace("threshold = 21", "threshold = 24");
+    let updated = text.replace("threshold = 21", "threshold = 2 * 12");
     session.did_change_full(&uri, &updated, 5);
     session.wait_for_publications(&[&uri]);
-    let (_, new_digest, table) = read_table(&mut session);
+    let (_, new_digest, table) = read_table(&mut session, &uri);
     assert_ne!(new_digest, digest);
     assert_eq!(table["rows"][limit]["cells"][threshold], "threshold = 24");
     let (response, edit) = session.request_with_workspace_edit(method, params);
     assert_eq!(response["error"]["code"], -32801);
     assert!(edit.is_none());
+}
+
+#[test]
+fn table_name_edit_renames_the_element_and_its_references() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Requirements {\n",
+        "    requirement early : S1;\n",
+        "    requirement def <S1> Speed;\n",
+        "    requirement def Range;\n",
+        "    requirement top : Speed;\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose Speed; expose Range; render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    // A reference ahead of the declaration does not stand in for it.
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 2);
+    let (handle, digest, table) = read_table(&mut session, &uri);
+    let rows = table["rows"].as_array().expect("table rows");
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
+    let mut params = json!({
+        "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+        "target": { "kind": "name", "row": row("Speed") },
+    });
+    assert_eq!(
+        session.request(method, params.clone())["result"]["text"],
+        "Speed"
+    );
+
+    for (name, code) in [("Range", "collision"), ("two words", "invalid-name")] {
+        params["value"] = json!(name);
+        let (response, edit) = session.request_with_workspace_edit(method, params.clone());
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+
+    params["value"] = json!("MaximumSpeed");
+    let (response, edit) = session.request_with_workspace_edit(method, params);
+    assert_eq!(response["result"]["state"], "applied", "{response}");
+    let edits = edit.unwrap()["documentChanges"][0]["edits"].clone();
+    let lines = edits
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|edit| {
+            assert_eq!(edit["newText"], "MaximumSpeed");
+            edit["range"]["start"]["line"].as_u64().unwrap()
+        })
+        .collect::<Vec<_>>();
+    // The early reference, the declaration, the typing reference and the exposure.
+    assert_eq!(lines, [1, 2, 4, 6]);
+}
+
+#[test]
+fn table_identifier_edit_changes_inserts_and_removes_short_names() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Requirements {\n",
+        "    requirement def <R1> Speed;\n",
+        "    requirement def Range;\n",
+        "    requirement def <R3> Mass;\n",
+        "    requirement top : R1;\n",
+        "    requirement qualified : Requirements::R1;\n",
+        "    requirement named : Speed;\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose Speed; expose Range; expose Mass; render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 3);
+    let (handle, digest, table) = read_table(&mut session, &uri);
+    let rows = table["rows"].as_array().expect("table rows");
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
+    let edit = |row: usize, value: Option<&str>| {
+        let mut params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": { "kind": "shortName", "row": row },
+        });
+        if let Some(value) = value {
+            params["value"] = json!(value);
+        }
+        params
+    };
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    assert!(affordances["result"]["targets"]
+        .as_array()
+        .unwrap()
+        .contains(&json!({ "kind": "shortName", "row": row("Range") })));
+    let prepared = session.request(method, edit(row("Speed"), None));
+    assert_eq!(prepared["result"]["text"], "R1", "{prepared}");
+    assert_eq!(
+        session.request(method, edit(row("Range"), None))["result"]["text"],
+        ""
+    );
+
+    let changes = |session: &mut TestSession, params| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|edit| {
+                (
+                    edit["range"]["start"]["line"].as_u64().unwrap(),
+                    edit["range"]["start"]["character"].as_u64().unwrap(),
+                    edit["range"]["end"]["character"].as_u64().unwrap(),
+                    edit["newText"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // The declaration's short name and the references that spell it, qualified or not; the
+    // reference by name is unaffected.
+    assert_eq!(
+        changes(
+            &mut session,
+            edit(row("Speed"), Some("REQ-1".replace('-', "_").as_str()))
+        ),
+        [
+            (1, 21, 23, "REQ_1".to_owned()),
+            (4, 22, 24, "REQ_1".to_owned()),
+            (5, 42, 44, "REQ_1".to_owned())
+        ]
+    );
+    assert_eq!(
+        changes(&mut session, edit(row("Range"), Some("R2"))),
+        [(2, 20, 20, "<R2> ".to_owned())]
+    );
+    assert_eq!(
+        changes(&mut session, edit(row("Mass"), Some(""))),
+        [(3, 20, 25, String::new())]
+    );
+    for (row, value, code) in [
+        (row("Speed"), "", "referenced"),
+        (row("Range"), "R3", "collision"),
+        (row("Range"), "not valid", "invalid-name"),
+    ] {
+        let (response, edit) = session.request_with_workspace_edit(method, edit(row, Some(value)));
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+}
+
+#[test]
+fn table_rows_are_added_to_the_exposed_package_and_deleted_when_unreferenced() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    std::fs::write(
+        stdlib
+            .path()
+            .join("SysML_Systems_Library-2.0.0/Views.sysml"),
+        "standard library package Views { rendering asElementTable; }",
+    )
+    .expect("table rendering definition");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Requirements.sysml");
+    let text = concat!(
+        "package Model {\n",
+        "    package Requirements {\n",
+        "        // Kept.\n",
+        "        requirement speed;\n",
+        "        requirement range { doc /* Kept with its element. */ }\n",
+        "    }\n",
+        "    part vehicle;\n",
+        "    satisfy Requirements::speed by vehicle;\n",
+        "    view table : StandardViewDefinitions::GeneralView {\n",
+        "        expose Requirements::*; render Views::asElementTable;\n",
+        "    }\n",
+        "    view named : StandardViewDefinitions::GeneralView {\n",
+        "        expose Requirements::speed; render Views::asElementTable;\n",
+        "    }\n",
+        "    package Later {}\n",
+        "    view empty : StandardViewDefinitions::GeneralView {\n",
+        "        expose Later::*; render Views::asElementTable;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session(stdlib.path(), &path, text, 1);
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let views = catalog["result"]["views"].as_array().unwrap();
+    let handle = |name: &str| {
+        views
+            .iter()
+            .find(|view| view["name"] == name)
+            .unwrap_or_else(|| panic!("view {name} in {views:?}"))["handle"]
+            .clone()
+    };
+    let (table, named, empty) = (handle("table"), handle("named"), handle("empty"));
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": table, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value =
+        serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
+    let rows = product["elementTable"]["rows"].as_array().unwrap();
+    let row = |name| rows.iter().position(|row| row["cells"][1] == name).unwrap();
+    let method = "spec42/modelEdit";
+    let params = |handle: &serde_json::Value, target: serde_json::Value| json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "target": target });
+    let affordances = |session: &mut TestSession, handle: &serde_json::Value| {
+        session.request(
+            "spec42/modelEditAffordances",
+            json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+        )["result"]["targets"]
+            .clone()
+    };
+    let offered = affordances(&mut session, &table);
+    let offered = offered.as_array().unwrap();
+    assert!(offered.contains(&json!({ "kind": "addRow" })));
+    assert!(offered.contains(&json!({ "kind": "delete", "row": row("range") })));
+    assert!(!offered.contains(&json!({ "kind": "delete", "row": row("speed") })));
+    assert!(!affordances(&mut session, &named)
+        .as_array()
+        .unwrap()
+        .contains(&json!({ "kind": "addRow" })));
+    // A table without rows yet still adds its first.
+    assert_eq!(
+        affordances(&mut session, &empty),
+        json!([{ "kind": "addRow" }])
+    );
+
+    let single_edit = |session: &mut TestSession, params: serde_json::Value| {
+        let (response, edit) = session.request_with_workspace_edit(method, params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0].clone()
+    };
+    let mut add = params(&table, json!({ "kind": "addRow" }));
+    add["value"] = json!("mass");
+    assert_eq!(
+        single_edit(&mut session, add.clone()),
+        json!({
+            "range": { "start": { "line": 5, "character": 0 }, "end": { "line": 5, "character": 0 } },
+            "newText": "        requirement mass;\n"
+        })
+    );
+    for (value, code) in [("speed", "collision"), ("two words", "invalid-name")] {
+        add["value"] = json!(value);
+        let (response, edit) = session.request_with_workspace_edit(method, add.clone());
+        assert!(edit.is_none());
+        assert_eq!(refusal_code(&response), code);
+    }
+
+    let mut delete = params(&table, json!({ "kind": "delete", "row": row("range") }));
+    delete["value"] = json!("");
+    assert_eq!(
+        single_edit(&mut session, delete),
+        json!({
+            "range": { "start": { "line": 4, "character": 0 }, "end": { "line": 5, "character": 0 } },
+            "newText": ""
+        })
+    );
+    let mut referenced = params(&table, json!({ "kind": "delete", "row": row("speed") }));
+    referenced["value"] = json!("");
+    let (response, edit) = session.request_with_workspace_edit(method, referenced);
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "referenced");
+}
+
+#[test]
+fn satisfaction_matrix_cells_add_and_remove_satisfy_members() {
+    use serde_json::json;
+    let stdlib = tempfile::tempdir().expect("standard-library fixture");
+    standard_library_fixture(stdlib.path());
+    let systems = stdlib.path().join("SysML_Systems_Library-2.0.0");
+    std::fs::write(
+        systems.join("Views.sysml"),
+        "standard library package Views { abstract rendering renderings; }",
+    )
+    .expect("rendering base");
+    let renderings = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../libraries/diagram-renderings")
+        .canonicalize()
+        .expect("matrix renderings library");
+    let root = tempfile::tempdir().expect("model workspace");
+    let path = root.path().join("Trace.sysml");
+    let text = concat!(
+        "package Trace {\n",
+        "    package Requirements {\n",
+        "        requirement speed;\n",
+        "        requirement range;\n",
+        "    }\n",
+        "    part vehicle;\n",
+        "    part charger;\n",
+        "    satisfy Requirements::speed by vehicle;\n",
+        "    part def Battery;\n",
+        "    view matrix : StandardViewDefinitions::GridView {\n",
+        "        expose Requirements::*; expose vehicle; expose charger; expose Battery;\n",
+        "        render Spec42ViewRenderings::asSatisfactionMatrix;\n",
+        "    }\n",
+        "}\n",
+    );
+    let (mut session, uri) = open_table_session_with(
+        stdlib.path(),
+        &path,
+        text,
+        1,
+        json!({ "libraryPaths": [renderings] }),
+    );
+    let catalog = session.request("spec42/diagramViews", json!({ "modelUri": uri }));
+    let digest = catalog["result"]["modelDigest"].clone();
+    let handle = catalog["result"]["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|view| view["name"] == "matrix")
+        .expect("matrix view")["handle"]
+        .clone();
+    let projection = session.request(
+        "spec42/diagram",
+        json!({ "modelUri": uri, "handle": handle, "expectedModelDigest": digest }),
+    );
+    let product: serde_json::Value = serde_json::from_str(
+        projection["result"]["productJson"]
+            .as_str()
+            .expect("product"),
+    )
+    .unwrap();
+    let grid = &product["projection"]["metadata"];
+    assert_eq!(grid["layout"], "relationship-matrix", "{grid}");
+    let label = |node: &serde_json::Value| {
+        let index = node.as_u64().expect("node index") as usize;
+        product["projection"]["nodes"][index]["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let axis = |name: &str| {
+        grid[name]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(label)
+            .collect::<Vec<_>>()
+    };
+    // Every exposed element that can take an end is listed, not only those that already do; a
+    // definition is not a feature, so it satisfies nothing.
+    assert_eq!(axis("rows"), ["speed", "range"]);
+    assert_eq!(axis("columns"), ["vehicle", "charger"]);
+    let cell =
+        |row: usize, column: usize| json!({ "kind": "matrixCell", "row": row, "column": column });
+
+    let affordances = session.request(
+        "spec42/modelEditAffordances",
+        json!({ "projectUri": uri, "modelDigest": digest, "viewHandle": handle }),
+    );
+    let offered = affordances["result"]["targets"]
+        .as_array()
+        .expect("targets");
+    for (row, column) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+        assert!(
+            offered.contains(&cell(row, column)),
+            "{row},{column}: {affordances}"
+        );
+    }
+
+    let toggle = |session: &mut TestSession, row, column| {
+        let params = json!({
+            "projectUri": uri, "modelDigest": digest, "viewHandle": handle,
+            "target": cell(row, column), "value": "",
+        });
+        let (response, edit) = session.request_with_workspace_edit("spec42/modelEdit", params);
+        assert_eq!(response["result"]["state"], "applied", "{response}");
+        edit.expect("workspace edit")["documentChanges"][0]["edits"][0].clone()
+    };
+    // An empty cell adds the relationship in the nearest namespace owning both ends.
+    assert_eq!(
+        toggle(&mut session, 1, 1),
+        json!({
+            "range": { "start": { "line": 13, "character": 0 }, "end": { "line": 13, "character": 0 } },
+            "newText": "    satisfy Requirements::range by charger;\n"
+        })
+    );
+    // A cell showing an authored satisfy removes that member.
+    assert_eq!(
+        toggle(&mut session, 0, 0),
+        json!({
+            "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 8, "character": 0 } },
+            "newText": ""
+        })
+    );
 }
 
 fn standard_library_fixture(root: &Path) {
@@ -365,6 +766,7 @@ fn standard_library_fixture(root: &Path) {
             "view def SequenceView; ",
             "view def StateTransitionView; ",
             "view def ActionFlowView; ",
+            "view def GridView; ",
             "}\n",
         ),
     )

@@ -73,10 +73,6 @@ fn element_table_preserves_the_view_kind_and_draws_the_projected_columns() {
     assert_eq!(cells[1], "Temperature");
     assert_eq!(cells[2], "The controller shall measure temperature.");
     assert_eq!(cells[3], "ceiling = 21");
-    assert_eq!(
-        requirements["elementTable"]["rows"][0]["editableAttributeColumns"][0],
-        3
-    );
     let svg = render_svg_from_payload(&requirements, 800.0, 600.0).expect("requirement table");
     assert!(svg.contains("grid-view-table"));
     for label in [

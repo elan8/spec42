@@ -104,10 +104,9 @@ pub use diagram_query::{
     DiagramSequenceCycleStep, DiagramSequenceEndpoint, DiagramSequenceMessage,
     DiagramSequenceOrder, DiagramSequenceScene, DiagramStateTransition,
     DiagramStateTransitionScene, DiagramStateVertex, DiagramStateVertexKind,
-    DiagramSuccessionGuard, DiagramTableAttributeLiteral, DiagramTableColumn,
-    DiagramTableLiteralValue, DiagramTableRow, DiagramTextualFragment, DiagramTraceabilityKind,
-    DiagramTransitionFeature, DiagramViewCatalogEntry, DiagramViewDeclaration, DiagramViewKind,
-    DiagramViewName, DiagramViewProjection,
+    DiagramSuccessionGuard, DiagramTableColumn, DiagramTableRow, DiagramTextualFragment,
+    DiagramTraceabilityKind, DiagramTransitionFeature, DiagramViewCatalogEntry,
+    DiagramViewDeclaration, DiagramViewKind, DiagramViewName, DiagramViewProjection,
 };
 pub use evaluation::{
     AnalysisEvaluation, AuthoredUnit, ElementEvaluation, EvaluatedScalar, EvaluationFailure,
@@ -139,6 +138,7 @@ pub use model::query::{
     ImportRemainder, ImportRemainderReason, QualificationCandidate, ReferenceRepair,
     ReferenceRepairOutcome, RepairNamespace, RepairSlot,
 };
+pub use model::query::{EditPlan, EditRefusal, EditTarget, NewMember};
 pub use namespace_query::{NamespaceDerivedElementCollection, NamespaceImportDerivedElement};
 pub use projection::{
     AdmittedSourceCounts, ContextualEvaluationOutcome, LibraryElementInclusion,
@@ -967,6 +967,15 @@ impl PublishedResolution {
         new_name: Option<&str>,
     ) -> RenameOutcome {
         self.model.prepare_rename(document, position, new_name)
+    }
+
+    /// Plan a model edit requested from a view; see [`EditTarget`].
+    pub fn plan_edit(
+        &self,
+        target: EditTarget,
+        value: Option<&str>,
+    ) -> Result<EditPlan, EditRefusal> {
+        self.model.plan_edit(target, value)
     }
 
     pub fn visible_members(

@@ -334,8 +334,8 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   populateSelect(message.views, message.selectedHandle);
   setStatus(message.header, message.error);
   closeTableEditorFor(message.selectedHandle);
-  must<HTMLButtonElement>("edit-documentation").hidden = true;
-  must<HTMLButtonElement>("edit-attribute").hidden = true;
+  showTableEditActions([]);
+  matrixCellsEditable = false;
 
   if (message.placeholder) {
     showLimitations();
@@ -358,11 +358,7 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
   }
 
   showLimitations(product, message.selectedHandle);
-  const documentationColumn = product.elementTable?.columns.findIndex(column => column.kind === "documentation") ?? -1;
-  must<HTMLButtonElement>("edit-documentation").hidden = documentationColumn < 0 ||
-    !product.elementTable?.rows.some(row => row.cells[documentationColumn] !== null);
-  must<HTMLButtonElement>("edit-attribute").hidden =
-    !product.elementTable?.rows.some(row => row.editableAttributeColumns?.length);
+  if (!message.error) applyEditAffordances(message.selectedHandle, product.modelDigest);
   const rendering = product.rendering?.status;
   if (rendering && rendering !== "supported") {
     if (!isCurrentRender(generation, signal)) return;
@@ -523,11 +519,41 @@ function closeTableEditorFor(view: string): void {
   if (tableEditor.open && tableEditView !== undefined && tableEditView !== view) tableEditor.close();
 }
 
-must<HTMLButtonElement>("edit-documentation").addEventListener("click", () => {
-  vscode.postMessage({ type: "editDocumentation" });
-});
-must<HTMLButtonElement>("edit-attribute").addEventListener("click", () => {
-  vscode.postMessage({ type: "editAttribute" });
+/** The table edit actions, each shown only when the server accepts at least one such edit. */
+const tableEditActions = {
+  name: "edit-name", shortName: "edit-short-name", documentation: "edit-documentation", featureValue: "edit-value",
+  addRow: "edit-add-row", delete: "edit-delete",
+} as const;
+
+function showTableEditActions(kinds: readonly string[]): void {
+  for (const [kind, id] of Object.entries(tableEditActions)) must<HTMLButtonElement>(id).hidden = !kinds.includes(kind);
+}
+
+for (const [kind, id] of Object.entries(tableEditActions)) {
+  must<HTMLButtonElement>(id).addEventListener("click", () => vscode.postMessage({ type: "editTable", kind }));
+}
+
+/** Whether the server accepts toggling cells of the current relationship matrix. */
+let matrixCellsEditable = false;
+
+/** The edits the server last offered, kept so a re-render of the same view and model keeps them. */
+let editAffordances: { handle: string; digest: string; kinds: string[] } | undefined;
+
+function applyEditAffordances(handle: string, digest: string): void {
+  if (editAffordances?.handle !== handle || editAffordances.digest !== digest) return;
+  showTableEditActions(editAffordances.kinds);
+  matrixCellsEditable = editAffordances.kinds.includes("matrixCell");
+}
+
+// Double-clicking a relationship matrix cell adds or removes the relationship it stands for.
+canvas.addEventListener("dblclick", (event) => {
+  if (!matrixCellsEditable) return;
+  const cell = (event.target as Element | null)?.closest?.(".grid-relationship-matrix-cell");
+  const row = Number(cell?.getAttribute("data-row-index"));
+  const column = Number(cell?.getAttribute("data-column-index"));
+  if (!cell || !Number.isInteger(row) || !Number.isInteger(column)) return;
+  event.preventDefault();
+  vscode.postMessage({ type: "toggleMatrixCell", row, column });
 });
 must<HTMLFormElement>("table-edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -567,14 +593,19 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
   } else if (message.type === "busy") {
     document.body.classList.toggle("busy", Boolean((message as { busy?: unknown }).busy));
+  } else if (message.type === "tableEditAffordances") {
+    editAffordances = message as { handle: string; digest: string; kinds: string[] };
+    // A render still queued applies them once it has drawn this view and model.
+    if (currentProduct) applyEditAffordances(viewSelect.value, currentProduct.modelDigest);
   } else if (message.type === "tableEditor") {
-    const edit = message as { id: number; name: string; text: string; attribute: boolean };
+    const edit = message as { id: number; name: string; text: string; kind: string };
     tableEditId = edit.id;
     tableEditView = viewSelect.value;
     must<HTMLElement>("table-edit-title").textContent = edit.name;
     tableEditText.value = edit.text;
-    tableEditText.rows = edit.attribute ? 1 : 8;
-    tableEditText.setAttribute("aria-label", edit.attribute ? "Attribute value" : "Requirement documentation");
+    tableEditText.rows = edit.kind === "documentation" ? 8 : 1;
+    tableEditText.setAttribute("aria-label", edit.kind === "name" || edit.kind === "addRow" ? "Name" : edit.kind === "shortName" ? "Identifier"
+      : edit.kind === "documentation" ? "Documentation" : "Value");
     tableEditError.textContent = "";
     tableEditSave.disabled = tableEditCancel.disabled = false;
     if (!tableEditor.open) tableEditor.showModal();

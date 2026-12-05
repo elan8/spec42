@@ -1694,8 +1694,6 @@ pub struct DiagramTableRow {
     pub element: DiagramSemanticReference,
     pub source: SourceReference,
     pub cells: Vec<Option<String>>,
-    /// Custom column indices that select a directly authored workspace attribute literal.
-    pub editable_attribute_columns: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Schema)]
@@ -1890,7 +1888,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x1799dab96a3802fe,
+            SCHEMA_FINGERPRINT, 0x3773149264ebc449,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1898,7 +1896,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x2ddf2229bcb2146f,
+            COMPATIBILITY_TOKEN, 0x0353d52cd68a3628,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

@@ -53,7 +53,7 @@ describe("canonical sequence limitation presentation", () => {
     document.body.innerHTML = `
       <select id="view-select"></select><span id="status"></span><span id="view-kind"></span>
       <aside id="limitations" hidden></aside><main id="diagram"></main>
-      <button id="edit-documentation" hidden></button><button id="edit-attribute" hidden></button><dialog id="table-edit-editor"><form id="table-edit-form"><strong id="table-edit-title"></strong><textarea id="table-edit-text"></textarea><div id="table-edit-error"></div><button id="table-edit-cancel" type="button"></button><button id="table-edit-save" type="submit"></button></form></dialog>`;
+      <button id="edit-name" hidden></button><button id="edit-short-name" hidden></button><button id="edit-documentation" hidden></button><button id="edit-value" hidden></button><button id="edit-add-row" hidden></button><button id="edit-delete" hidden></button><dialog id="table-edit-editor"><form id="table-edit-form"><strong id="table-edit-title"></strong><textarea id="table-edit-text"></textarea><div id="table-edit-error"></div><button id="table-edit-cancel" type="button"></button><button id="table-edit-save" type="submit"></button></form></dialog>`;
     const postMessage = vi.fn();
     vi.stubGlobal("acquireVsCodeApi", () => ({ postMessage }));
     await import("../../src/diagram/diagramWebview");

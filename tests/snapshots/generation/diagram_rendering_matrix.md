@@ -814,7 +814,8 @@ package Trace {
         }
       ],
       "columns": [
-        4
+        4,
+        2
       ],
       "layout": "relationship-matrix",
       "rows": [

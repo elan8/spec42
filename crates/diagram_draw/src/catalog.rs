@@ -462,6 +462,9 @@ fn render_relationship_matrix(
                 .attr("class", "grid-relationship-matrix-cell")
                 .attr("data-row-id", row.id.clone())
                 .attr("data-col-id", column.id.clone())
+                // The cell's place in the product's grid, which is how an edit addresses it.
+                .attr("data-row-index", row_index.to_string())
+                .attr("data-column-index", column_index.to_string())
                 .child(
                     Element::new("rect")
                         .attr_f("x", x)
