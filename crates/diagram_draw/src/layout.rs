@@ -15,7 +15,7 @@ use crate::sysml_node::{
     collect_compartments, compartments_to_value, compute_node_height, compute_node_width,
     node_chrome_state_from_attributes,
 };
-use crate::types::{attr_str, LaidOutEdge, LaidOutNode, Point, IBD_NODE_HEIGHT, IBD_NODE_WIDTH};
+use crate::types::{LaidOutEdge, LaidOutNode, Point, IBD_NODE_HEIGHT, IBD_NODE_WIDTH};
 
 const IBD_PORT_LABEL_HEIGHT: f64 = 10.0;
 
@@ -85,10 +85,7 @@ pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::L
                 let mut prepared = prepared.clone();
                 prepared["meta"]["layoutDirection"] =
                     json!(if horizontal { "horizontal" } else { "vertical" });
-                return Ok(json!({
-                    "prepared": prepared,
-                    "behaviorLayout": behavior_layout,
-                }));
+                return Ok(behavior_scene(&prepared, &behavior_layout));
             }
             let prepared = &with_pin_sides(prepared, horizontal);
             let mut behavior_layout = if let Some(nested) =
@@ -101,14 +98,87 @@ pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::L
                 layout_behavior_graph(prepared, horizontal, BehaviorMode::Action)?.0
             };
             route_parameter_flows(prepared, &mut behavior_layout, horizontal);
-            Ok(json!({
-                "prepared": prepared,
-                "behaviorLayout": behavior_layout,
-            }))
+            Ok(behavior_scene(prepared, &behavior_layout))
         }
-        "interconnection-view" => layout_interconnection_prepared(prepared),
-        _ => layout_general_prepared(prepared),
+        "interconnection-view" => layout_interconnection_prepared(prepared).map(with_drawn_parents),
+        _ => layout_general_prepared(prepared).map(with_drawn_parents),
     }
+}
+
+/// An action flow or state machine's layout as a laid-out scene: each prepared node with the box
+/// layout gave it, each edge with its route section, its label boxes, and whether it shares its
+/// label with another edge of its line.
+fn behavior_scene(prepared: &Value, behavior_layout: &Value) -> Value {
+    let positions = field(behavior_layout, "positions");
+    let sections = field(behavior_layout, "edgeSectionsById");
+    let labels = field(behavior_layout, "edgeLabelsById");
+    let shared = as_array(field(behavior_layout, "sharedLabelEdgeIds"))
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<std::collections::HashSet<_>>();
+    let nodes = as_array(field(prepared, "nodes"))
+        .iter()
+        .map(|node| {
+            let mut out = node.clone();
+            let rect = field(positions, &as_string(field(node, "id"), ""));
+            for key in ["x", "y", "width", "height"] {
+                out[key] = field(rect, key).clone();
+            }
+            out
+        })
+        .collect::<Vec<_>>();
+    let edges = as_array(field(prepared, "edges"))
+        .iter()
+        .map(|edge| {
+            let id = as_string(field(edge, "id"), "");
+            let mut out = edge.clone();
+            let mut layout = serde_json::Map::new();
+            for (key, by_id) in [("sections", sections), ("labels", labels)] {
+                if let Some(value) = by_id.get(&id) {
+                    layout.insert(key.into(), value.clone());
+                }
+            }
+            out["layout"] = Value::Object(layout);
+            if shared.contains(id.as_str()) {
+                out["labelShared"] = json!(true);
+            }
+            out
+        })
+        .collect::<Vec<_>>();
+    with_drawn_parents(json!({
+        "title": field(prepared, "title"),
+        "view": field(prepared, "view"),
+        "meta": field(prepared, "meta"),
+        "nodes": nodes,
+        "edges": edges,
+    }))
+}
+
+/// Record on each laid-out node the node it is drawn inside, when that node is drawn: the part
+/// an interconnection view places it in (`containerId`), or in a general view its owner. Layout
+/// owns this; consumers of the laid-out scene read `parent` instead of re-deriving it.
+fn with_drawn_parents(mut laid_out: Value) -> Value {
+    let Some(nodes) = laid_out.get_mut("nodes").and_then(Value::as_array_mut) else {
+        return laid_out;
+    };
+    let drawn = nodes
+        .iter()
+        .map(|node| as_string(field(node, "id"), ""))
+        .collect::<std::collections::HashSet<_>>();
+    for node in nodes.iter_mut() {
+        let attributes = field(node, "attributes");
+        let parent = match field(attributes, "containerId") {
+            Value::String(container) if !container.is_empty() => Some(container.clone()),
+            _ => field(attributes, "owner")
+                .as_u64()
+                .map(|owner| format!("n:{owner}")),
+        }
+        .filter(|parent| drawn.contains(parent));
+        if let Some(parent) = parent {
+            node["parent"] = json!(parent);
+        }
+    }
+    laid_out
 }
 
 /// The page a diagram is laid out to be readable on, in CSS pixels: the text area of an A4
@@ -1136,6 +1206,72 @@ fn with_pin_sides(prepared: &Value, horizontal: bool) -> Value {
 /// leaves and enters inwards. Layout placed the actions with the flows drawn between their boxes;
 /// this replaces those routes. A flow with an end that is not a parameter keeps its route.
 /// A succession that layout ran through a parameter or its name is rerouted around them too.
+/// Route an action flow's parameter flows and successions again from its nodes' current boxes,
+/// as layout routes them: after a reader moved nodes, a flow still runs between the boxes of the
+/// parameters it connects.
+pub(crate) fn reroute_action_flow_scene(scene: &mut crate::types::LaidOutScene) {
+    let horizontal = scene.meta["layoutDirection"] == "horizontal";
+    let point = |point: &Point| json!({ "x": point.x, "y": point.y });
+    let prepared = json!({
+        "nodes": scene.nodes.iter().map(|node| json!({
+            "id": node.id, "attributes": node.attributes,
+        })).collect::<Vec<_>>(),
+        "edges": scene.edges.iter().map(|edge| json!({
+            "id": edge.id, "source": edge.source, "target": edge.target,
+            "attributes": edge.attributes,
+        })).collect::<Vec<_>>(),
+    });
+    let mut sections = serde_json::Map::new();
+    let mut labels = serde_json::Map::new();
+    for edge in &scene.edges {
+        let Some(layout) = &edge.layout else {
+            continue;
+        };
+        if !layout.sections.is_empty() {
+            sections.insert(
+                edge.id.clone(),
+                json!(layout
+                    .sections
+                    .iter()
+                    .map(|section| json!({
+                        "startPoint": section.start_point.as_ref().map(point),
+                        "bendPoints": section.bend_points.iter().map(point).collect::<Vec<_>>(),
+                        "endPoint": section.end_point.as_ref().map(point),
+                    }))
+                    .collect::<Vec<_>>()),
+            );
+        }
+        if !layout.labels.is_empty() {
+            labels.insert(
+                edge.id.clone(),
+                json!(layout
+                    .labels
+                    .iter()
+                    .map(|label| json!({
+                        "x": label.x, "y": label.y, "width": label.width, "height": label.height,
+                    }))
+                    .collect::<Vec<_>>()),
+            );
+        }
+    }
+    let mut layout = json!({
+        "positions": scene.nodes.iter().map(|node| (node.id.clone(), json!({
+            "x": node.x, "y": node.y, "width": node.width, "height": node.height,
+        }))).collect::<serde_json::Map<_, _>>(),
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    });
+    route_parameter_flows(&prepared, &mut layout, horizontal);
+    for edge in &mut scene.edges {
+        let Some(routed) = layout["edgeSectionsById"].get(&edge.id) else {
+            continue;
+        };
+        if let Ok(routed) = serde_json::from_value(routed.clone()) {
+            edge.layout.get_or_insert_with(Default::default).sections = routed;
+        }
+    }
+}
+
 fn route_parameter_flows(prepared: &Value, layout: &mut Value, horizontal: bool) {
     use crate::ortho_route::{pin_route, Heading};
     let nodes = as_array(field(prepared, "nodes"));
@@ -3112,7 +3248,6 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
     let mut port_centers: HashMap<String, Point> = HashMap::new();
     let mut node_port_anchors: HashMap<String, BTreeMap<String, Value>> = HashMap::new();
     let mut layout_nodes: Vec<Value> = Vec::new();
-    let mut layout_containers: Vec<Value> = Vec::new();
     let mut diagnostics: Vec<String> = Vec::new();
 
     #[allow(clippy::too_many_arguments)]
@@ -3129,7 +3264,6 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
         port_centers: &mut HashMap<String, Point>,
         node_port_anchors: &mut HashMap<String, BTreeMap<String, Value>>,
         layout_nodes: &mut Vec<Value>,
-        layout_containers: &mut Vec<Value>,
     ) {
         let abs_x = ox + num(field(elk_node, "x"));
         let abs_y = oy + num(field(elk_node, "y"));
@@ -3184,10 +3318,7 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
             }
         }
         if let Some(base) = base {
-            let attrs = field(base, "attributes");
             let has_layout_children = !as_array(field(elk_node, "children")).is_empty();
-            let is_container_frame =
-                has_layout_children || field(attrs, "isSyntheticContainer") == &json!(true);
             let ports = port_details_for(base);
             let (west, east) = split_ports(base, &ports);
             let port_draw_order = json!({
@@ -3211,16 +3342,6 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                 "portAnchors": port_anchors,
                 "portDrawOrder": port_draw_order,
             }));
-            if is_container_frame {
-                layout_containers.push(json!({
-                    "id": field(base, "id"),
-                    "label": field(base, "label"),
-                    "x": abs_x,
-                    "y": abs_y,
-                    "width": laid_out_width,
-                    "height": laid_out_height,
-                }));
-            }
             let mut attributes = node_attributes(base);
             attributes.insert("_isLayoutContainer".into(), json!(has_layout_children));
             attributes.insert("_layoutDepth".into(), json!(depth));
@@ -3236,6 +3357,7 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                     width: laid_out_width,
                     height: laid_out_height,
                     compartments: None,
+                    parent: None,
                 },
             );
         }
@@ -3253,7 +3375,6 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                 port_centers,
                 node_port_anchors,
                 layout_nodes,
-                layout_containers,
             );
         }
     }
@@ -3272,7 +3393,6 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
             &mut port_centers,
             &mut node_port_anchors,
             &mut layout_nodes,
-            &mut layout_containers,
         );
     }
 
@@ -3400,29 +3520,75 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
         out_edges.push(out);
     }
 
-    let layout_edges: Vec<Value> = out_edges
-        .iter()
-        .map(|edge| {
-            let laid = LaidOutEdge {
-                id: as_string(field(edge, "id"), ""),
-                source: as_string(field(edge, "source"), ""),
-                target: as_string(field(edge, "target"), ""),
-                label: as_string(field(edge, "label"), ""),
-                edge_kind: field(edge, "edgeKind").as_str().map(str::to_string),
-                attributes: field(edge, "attributes")
-                    .as_object()
-                    .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-                    .unwrap_or_default(),
-                layout: serde_json::from_value(field(edge, "layout").clone()).ok(),
-            };
-            json!({
-                "id": laid.id,
-                "routePoints": resolve_ibd_route_points(&laid).unwrap_or_default(),
-                "sourcePortId": attr_str(&laid.attributes, "sourcePortId").unwrap_or_default(),
-                "targetPortId": attr_str(&laid.attributes, "targetPortId").unwrap_or_default(),
-            })
-        })
-        .collect();
+    // Each connector's route, on the connector itself.
+    for edge in &mut out_edges {
+        let laid = LaidOutEdge {
+            id: as_string(field(edge, "id"), ""),
+            source: as_string(field(edge, "source"), ""),
+            target: as_string(field(edge, "target"), ""),
+            label: as_string(field(edge, "label"), ""),
+            edge_kind: field(edge, "edgeKind").as_str().map(str::to_string),
+            attributes: field(edge, "attributes")
+                .as_object()
+                .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default(),
+            layout: serde_json::from_value(field(edge, "layout").clone()).ok(),
+            label_shared: false,
+            route: Vec::new(),
+        };
+        edge["route"] = json!(resolve_ibd_route_points(&laid).unwrap_or_default());
+    }
+    // Each port once: its part, name, the side it is drawn on, and where it sits on its part.
+    // Parts in layout order, each part's ports west then east in draw order.
+    let mut ports = Vec::new();
+    for layout_node in &layout_nodes {
+        let node = as_string(field(layout_node, "id"), "");
+        let details = nodes_by_id
+            .get(&node)
+            .map(port_details_for)
+            .unwrap_or_default();
+        let id_of = |name: &str| {
+            details
+                .iter()
+                .find(|port| port.name == name || sanitize_id(&port.name) == name)
+                .map(|port| port.id.clone())
+                .unwrap_or_default()
+        };
+        let anchors = field(layout_node, "portAnchors")
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        let mut placed = std::collections::HashSet::new();
+        for side in ["west", "east"] {
+            for name in as_array(field(field(layout_node, "portDrawOrder"), side)) {
+                let name = as_string(name, "");
+                let key = if anchors.contains_key(&sanitize_id(&name)) {
+                    sanitize_id(&name)
+                } else {
+                    name.clone()
+                };
+                placed.insert(key.clone());
+                ports.push(json!({
+                    "id": id_of(&name),
+                    "node": node,
+                    "name": name,
+                    "drawSide": side,
+                    "anchor": anchors.get(&key),
+                }));
+            }
+        }
+        for (key, anchor) in &anchors {
+            if !placed.contains(key) {
+                ports.push(json!({
+                    "id": id_of(key),
+                    "node": node,
+                    "name": key,
+                    "drawSide": "",
+                    "anchor": anchor,
+                }));
+            }
+        }
+    }
 
     Ok(json!({
         "title": field(prepared, "title"),
@@ -3430,12 +3596,8 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
         "meta": field(prepared, "meta"),
         "nodes": out_nodes,
         "edges": out_edges,
-        "interconnectionLayout": {
-            "nodes": layout_nodes,
-            "edges": layout_edges,
-            "containers": layout_containers,
-            "diagnostics": diagnostics,
-        },
+        "ports": ports,
+        "layoutDiagnostics": diagnostics,
     }))
 }
 

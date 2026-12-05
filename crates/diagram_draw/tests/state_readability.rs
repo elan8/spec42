@@ -13,7 +13,7 @@ fn short_named_states_are_substantial_and_close_without_touching() {
         "edges":[{"id":"next", "source":"a", "target":"b", "label":"ready", "attributes":{}}]
     }});
     let input = draw_input_from_payload(&payload).unwrap();
-    let positions = &input["behaviorLayout"]["positions"];
+    let positions = &geometry_by_id(&input)["positions"];
     let a = &positions["a"];
     let b = &positions["b"];
     for state in [a, b] {
@@ -46,8 +46,8 @@ fn payload(direction: &str) -> Value {
 fn nested_state_layout_respects_the_requested_direction() {
     for direction in ["horizontal", "vertical"] {
         let input = draw_input_from_payload(&payload(direction)).expect("nested layout");
-        assert_eq!(input["prepared"]["meta"]["layoutDirection"], direction);
-        let positions = &input["behaviorLayout"]["positions"];
+        assert_eq!(input["meta"]["layoutDirection"], direction);
+        let positions = &geometry_by_id(&input)["positions"];
         let a = &positions["a"];
         let b = &positions["b"];
         let axis = if direction == "horizontal" { "x" } else { "y" };
@@ -77,7 +77,7 @@ fn state_names_and_action_lines_are_complete_and_fit_their_boxes() {
     let node = &payload["preparedView"]["nodes"][1];
     let name = node["label"].as_str().unwrap();
     let action = format!("entry {}", node["attributes"]["entry"].as_str().unwrap());
-    let width = input["behaviorLayout"]["positions"]["a"]["width"]
+    let width = geometry_by_id(&input)["positions"]["a"]["width"]
         .as_f64()
         .unwrap();
     assert!(width >= name.chars().count() as f64 * 7.4 + 32.0);
@@ -85,4 +85,33 @@ fn state_names_and_action_lines_are_complete_and_fit_their_boxes() {
     let svg = render_svg_from_payload(&payload, 1280.0, 900.0).expect("draw nested machine");
     assert!(svg.contains(name));
     assert!(svg.contains(&action));
+}
+
+/// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
+/// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
+fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
+    let mut positions = serde_json::Map::new();
+    for node in input["nodes"].as_array().into_iter().flatten() {
+        positions.insert(
+            node["id"].as_str().unwrap_or_default().to_owned(),
+            serde_json::json!({
+                "x": node["x"], "y": node["y"], "width": node["width"], "height": node["height"]
+            }),
+        );
+    }
+    let (mut sections, mut labels) = (serde_json::Map::new(), serde_json::Map::new());
+    for edge in input["edges"].as_array().into_iter().flatten() {
+        let id = edge["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(value) = edge["layout"].get("sections") {
+            sections.insert(id.clone(), value.clone());
+        }
+        if let Some(value) = edge["layout"].get("labels") {
+            labels.insert(id, value.clone());
+        }
+    }
+    serde_json::json!({
+        "positions": positions,
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    })
 }

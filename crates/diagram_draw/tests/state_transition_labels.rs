@@ -71,7 +71,7 @@ fn transition_labels_show_trigger_guard_and_effect() {
 fn each_transition_label_lies_on_its_own_transition() {
     let input = draw_input_from_payload(&fixture("diagram_state_transition_guard_effect"))
         .expect("the state machine lays out");
-    let layout = &input["behaviorLayout"];
+    let layout = &geometry_by_id(&input);
     let sections = layout["edgeSectionsById"]
         .as_object()
         .expect("routed edges");
@@ -92,4 +92,33 @@ fn each_transition_label_lies_on_its_own_transition() {
             "label of {edge_id} is {distance:.1} px off its own transition"
         );
     }
+}
+
+/// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
+/// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
+fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
+    let mut positions = serde_json::Map::new();
+    for node in input["nodes"].as_array().into_iter().flatten() {
+        positions.insert(
+            node["id"].as_str().unwrap_or_default().to_owned(),
+            serde_json::json!({
+                "x": node["x"], "y": node["y"], "width": node["width"], "height": node["height"]
+            }),
+        );
+    }
+    let (mut sections, mut labels) = (serde_json::Map::new(), serde_json::Map::new());
+    for edge in input["edges"].as_array().into_iter().flatten() {
+        let id = edge["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(value) = edge["layout"].get("sections") {
+            sections.insert(id.clone(), value.clone());
+        }
+        if let Some(value) = edge["layout"].get("labels") {
+            labels.insert(id, value.clone());
+        }
+    }
+    serde_json::json!({
+        "positions": positions,
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    })
 }

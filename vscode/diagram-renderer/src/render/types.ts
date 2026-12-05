@@ -48,6 +48,8 @@ export interface RenderOptions {
    * nodes cannot be dragged.
    */
   onNodeMove?: (nodeId: string, dx: number, dy: number) => void;
+  /** Whether the drawn node with this id can be moved; without it, every drawn node can. */
+  canMoveNode?: (nodeId: string) => boolean;
   /** Browser view: load the members of the row with this key (they are not in the product). */
   loadBranch?: (key: string) => void;
   disclosure?: DisclosureActions;

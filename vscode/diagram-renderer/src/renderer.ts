@@ -92,6 +92,9 @@ function inertController(target: HTMLElement, disclosure: DisclosureState, messa
   };
 }
 
+/** The view kinds whose nodes a reader can drag into place. */
+const MOVABLE_VIEWS = new Set(["general-view", "interconnection-view", "action-flow-view", "state-transition-view"]);
+
 function nodeById(prepared: PreparedView, id: string): PreparedNode | undefined {
   return prepared.nodes.find((node) => node.id === id);
 }
@@ -198,29 +201,34 @@ async function renderNativeSvgView(
     }
     mountedSvg = svgNode;
     destroyTooltips = installNativeSvgTooltips(target, theme);
-    if (options.onNodeMove && prepared.view === "general-view") installNodeDrag(svgNode, rootNode);
+    if (options.onNodeMove && MOVABLE_VIEWS.has(prepared.view)) {
+      installNodeDrag(svgNode, rootNode);
+    }
   };
 
   /** Whether the last pointer press dragged a node, so the click it ends opens nothing. */
   let draggedNode = false;
 
   /**
-   * Drag a general view's nodes: the node and the nodes drawn inside it follow the pointer, and
+   * Drag the nodes of a view that takes manual positions: the node and the nodes drawn inside it follow the pointer, and
    * dropping reports the move in diagram units. Captured before the zoom behaviour so a press on
    * a node drags it instead of panning the view.
    */
   const installNodeDrag = (svgNode: SVGSVGElement, rootNode: SVGGElement): void => {
     const inside = (id: string): string[] => {
+      // A general view nests a node in its owner; an interconnection view in its container part.
       const owned = prepared.nodes.filter((node) => {
-        const owner = (node as { attributes?: { owner?: unknown } }).attributes?.owner;
-        return typeof owner === "number" && `n:${owner}` === id;
+        const attributes = (node as { attributes?: { owner?: unknown; containerId?: unknown } }).attributes;
+        return attributes?.containerId === id
+          || (typeof attributes?.owner === "number" && `n:${attributes.owner}` === id);
       }).map((node) => node.id);
       return [id, ...owned.flatMap(inside)];
     };
     svgNode.addEventListener("mousedown", (event) => {
       const origin = event.target instanceof Element ? event.target : null;
-      const group = origin?.closest<SVGGElement>("[data-node-id^='n:']");
+      const group = origin?.closest<SVGGElement>("[data-node-id]");
       if (event.button !== 0 || !group || origin?.closest(".sysml-disclosure, .general-node-toggle")) return;
+      if (options.canMoveNode && !options.canMoveNode(group.getAttribute("data-node-id") ?? "")) return;
       event.stopPropagation();
       draggedNode = false;
       const id = group.getAttribute("data-node-id") ?? "";

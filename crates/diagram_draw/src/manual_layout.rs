@@ -1,4 +1,4 @@
-//! Positions a reader chose for nodes of a laid-out general view.
+//! Positions a reader chose for nodes of a laid-out scene.
 //!
 //! Layout places every node; a reader may then move some. A moved node keeps its saved position
 //! relative to the node it is drawn inside (the canvas for a top-level node), so moving a
@@ -9,10 +9,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 
-use crate::json_util::{as_array, as_string, field};
 use crate::ortho_route::{self, Rect};
+use crate::types::{EdgeLayout, EdgeSection, LaidOutScene, Point};
 
 /// Where a reader put a node, relative to the top-left corner of the node it is drawn inside.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -24,6 +23,8 @@ pub struct ManualPosition {
 /// A laid-out node's box in diagram coordinates, and the node it is drawn inside.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct NodeFrame {
+    /// The drawn node's id, as the drawing's `data-node-id` carries it.
+    pub id: String,
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -36,14 +37,26 @@ pub struct NodeFrame {
 const CONTAINER_PADDING: f64 = 16.0;
 /// How far a re-routed line keeps from the boxes it passes.
 const ROUTE_CLEARANCE: f64 = 12.0;
+/// Half the side of a port's square: a connector ends this far outside its part.
+const PORT_HALF_SIZE: f64 = 5.0;
+/// How far a re-routed connector runs straight out of a port before it turns, beyond the
+/// clearance kept from its part.
+const PORT_STUB: f64 = 20.0;
 
-/// Apply `positions`, keyed by node id, to a laid-out general view in place.
-pub fn apply_manual_positions(draw_input: &mut Value, positions: &HashMap<String, ManualPosition>) {
+/// Apply `positions`, keyed by node id, to a laid-out scene in place.
+pub fn apply_manual_positions(
+    scene: &mut LaidOutScene,
+    positions: &HashMap<String, ManualPosition>,
+) {
     if positions.is_empty() {
         return;
     }
-    let parents = drawn_parents(draw_input);
-    let mut boxes = node_boxes(draw_input);
+    let parents = parents(scene);
+    let mut boxes = scene
+        .nodes
+        .iter()
+        .map(|node| (node.id.clone(), (node.x, node.y, node.width, node.height)))
+        .collect::<BTreeMap<_, _>>();
     let mut children = BTreeMap::<String, Vec<String>>::new();
     for (child, parent) in &parents {
         children
@@ -63,16 +76,13 @@ pub fn apply_manual_positions(draw_input: &mut Value, positions: &HashMap<String
         let id = order[index].clone();
         index += 1;
         order.extend(children.get(&id).into_iter().flatten().cloned());
-        let Some(position) = positions.get(&id) else {
+        let (Some(position), Some(current)) = (positions.get(&id), boxes.get(&id).copied()) else {
             continue;
         };
         let origin = parents
             .get(&id)
             .and_then(|parent| boxes.get(parent))
             .map_or((0.0, 0.0), |parent| (parent.0, parent.1));
-        let Some(current) = boxes.get(&id).copied() else {
-            continue;
-        };
         let delta = (
             origin.0 + position.x - current.0,
             origin.1 + position.y - current.1,
@@ -89,10 +99,7 @@ pub fn apply_manual_positions(draw_input: &mut Value, positions: &HashMap<String
     }
     // Bottom-up, so a container holds what moved inside it.
     for id in order.iter().rev() {
-        let Some(kids) = children.get(id) else {
-            continue;
-        };
-        let Some(mut rect) = boxes.get(id).copied() else {
+        let (Some(kids), Some(mut rect)) = (children.get(id), boxes.get(id).copied()) else {
             continue;
         };
         for kid in kids {
@@ -110,81 +117,48 @@ pub fn apply_manual_positions(draw_input: &mut Value, positions: &HashMap<String
             boxes.insert(id.clone(), rect);
         }
     }
-    write_boxes(draw_input, &boxes);
-    reroute(draw_input, &boxes, &parents, &moved);
+    for node in &mut scene.nodes {
+        if let Some(&(x, y, width, height)) = boxes.get(&node.id) {
+            (node.x, node.y, node.width, node.height) = (x, y, width, height);
+        }
+    }
+    reroute(scene, &boxes, &parents, &moved);
 }
 
 /// Every laid-out node's frame, keyed by node id.
-pub fn node_frames(draw_input: &Value) -> BTreeMap<String, NodeFrame> {
-    let parents = drawn_parents(draw_input);
-    node_boxes(draw_input)
-        .into_iter()
-        .map(|(id, (x, y, width, height))| {
-            let parent = parents.get(&id).cloned();
+pub fn node_frames(scene: &LaidOutScene) -> BTreeMap<String, NodeFrame> {
+    scene
+        .nodes
+        .iter()
+        .map(|node| {
             (
-                id,
+                node.id.clone(),
                 NodeFrame {
-                    x,
-                    y,
-                    width,
-                    height,
-                    parent,
+                    id: node.id.clone(),
+                    x: node.x,
+                    y: node.y,
+                    width: node.width,
+                    height: node.height,
+                    parent: node.parent.clone(),
                 },
             )
         })
         .collect()
 }
 
-/// Each nested node's drawn container: the node its `owner` names, when that node is drawn.
-fn drawn_parents(draw_input: &Value) -> HashMap<String, String> {
-    let nodes = as_array(field(draw_input, "nodes"));
-    let drawn = nodes
+fn parents(scene: &LaidOutScene) -> HashMap<String, String> {
+    scene
+        .nodes
         .iter()
-        .map(|node| as_string(field(node, "id"), ""))
-        .collect::<std::collections::HashSet<_>>();
-    nodes
-        .iter()
-        .filter_map(|node| {
-            let owner = field(field(node, "attributes"), "owner").as_u64()?;
-            let parent = format!("n:{owner}");
-            drawn
-                .contains(&parent)
-                .then(|| (as_string(field(node, "id"), ""), parent))
-        })
+        .filter_map(|node| Some((node.id.clone(), node.parent.clone()?)))
         .collect()
 }
 
-fn node_boxes(draw_input: &Value) -> BTreeMap<String, Rect> {
-    as_array(field(draw_input, "nodes"))
-        .iter()
-        .map(|node| {
-            let number = |key: &str| field(node, key).as_f64().unwrap_or(0.0);
-            (
-                as_string(field(node, "id"), ""),
-                (number("x"), number("y"), number("width"), number("height")),
-            )
-        })
-        .filter(|(id, _)| !id.is_empty())
-        .collect()
-}
-
-fn write_boxes(draw_input: &mut Value, boxes: &BTreeMap<String, Rect>) {
-    if let Some(nodes) = draw_input.get_mut("nodes").and_then(Value::as_array_mut) {
-        for node in nodes {
-            let id = as_string(field(node, "id"), "");
-            if let Some(&(x, y, width, height)) = boxes.get(&id) {
-                node["x"] = json!(x);
-                node["y"] = json!(y);
-                node["width"] = json!(width);
-                node["height"] = json!(height);
-            }
-        }
-    }
-}
-
-/// Route again every line, other than containment, that touches a moved node.
+/// Route again every line that touches a moved node. A connector between ports leaves each port
+/// straight out of its side, or into its part when the other end lies inside that part, and runs
+/// around the other parts in between; any other line runs between node boxes.
 fn reroute(
-    draw_input: &mut Value,
+    scene: &mut LaidOutScene,
     boxes: &BTreeMap<String, Rect>,
     parents: &HashMap<String, String>,
     moved: &[String],
@@ -193,43 +167,110 @@ fn reroute(
         std::iter::successors(parents.get(id).cloned(), |id| parents.get(id).cloned())
             .collect::<Vec<_>>()
     };
-    let Some(edges) = draw_input.get_mut("edges").and_then(Value::as_array_mut) else {
-        return;
+    let ports = scene
+        .ports
+        .iter()
+        .filter_map(|port| {
+            Some((
+                port.id.as_str(),
+                (port.node.as_str(), port.anchor.as_ref()?),
+            ))
+        })
+        .collect::<HashMap<_, _>>();
+    // A port end: its node, the centre of its square, and the direction its side faces.
+    let port = |edge: &crate::types::LaidOutEdge, key: &str| {
+        let (node, anchor) = ports.get(crate::types::attr_str(&edge.attributes, key)?.as_str())?;
+        let &(x, y, ..) = boxes.get(*node)?;
+        let facing = match anchor.side.as_str() {
+            "WEST" => (-1.0, 0.0),
+            "EAST" => (1.0, 0.0),
+            "NORTH" => (0.0, -1.0),
+            _ => (0.0, 1.0),
+        };
+        Some(((*node).to_owned(), (x + anchor.x, y + anchor.y), facing))
     };
-    for edge in edges {
-        let (source, target) = (
-            as_string(field(edge, "source"), ""),
-            as_string(field(edge, "target"), ""),
-        );
+    for edge in &mut scene.edges {
+        let ports = port(edge, "sourcePortId").zip(port(edge, "targetPortId"));
+        let (source, target) = match &ports {
+            Some(((source, ..), (target, ..))) => (source.clone(), target.clone()),
+            None => (edge.source.clone(), edge.target.clone()),
+        };
         if !(moved.contains(&source) || moved.contains(&target)) {
             continue;
         }
-        let (Some(&from), Some(&to)) = (boxes.get(&source), boxes.get(&target)) else {
-            continue;
-        };
-        // The containers of either end may be crossed; every other box is avoided.
-        let around = [ancestors(&source), ancestors(&target)].concat();
+        let (source_ancestors, target_ancestors) = (ancestors(&source), ancestors(&target));
+        // Containers of either end may be crossed. A port connector avoids its own parts too,
+        // unless one holds the other end; a line between boxes may cross its ends.
+        let mut crossable = [source_ancestors.clone(), target_ancestors.clone()].concat();
+        if ports.is_none() {
+            crossable.extend([source.clone(), target.clone()]);
+        }
         let obstacles = boxes
             .iter()
-            .filter(|(id, _)| **id != source && **id != target && !around.contains(id))
+            .filter(|(id, _)| !crossable.contains(id))
             .map(|(_, rect)| *rect)
             .collect::<Vec<_>>();
-        let borders = around
+        let borders = crossable
             .iter()
+            .filter(|id| **id != source && **id != target)
             .filter_map(|id| boxes.get(id).map(|rect| (*rect, 0.0)))
             .collect::<Vec<_>>();
-        let points = ortho_route::route_across(from, to, &obstacles, &borders, ROUTE_CLEARANCE)
-            .unwrap_or_else(|| ortho_route::direct(from, to));
-        let point = |(x, y): (f64, f64)| json!({ "x": x, "y": y });
-        let (Some(first), Some(last)) = (points.first(), points.last()) else {
-            continue;
+        let route = |from: Rect, to: Rect| {
+            ortho_route::route_across(from, to, &obstacles, &borders, ROUTE_CLEARANCE)
+                .unwrap_or_else(|| ortho_route::direct(from, to))
         };
-        edge["layout"] = json!({
-            "sections": [{
-                "startPoint": point(*first),
-                "bendPoints": points[1..points.len() - 1].iter().copied().map(point).collect::<Vec<_>>(),
-                "endPoint": point(*last),
-            }],
-        });
+        let point = |(x, y): (f64, f64)| Point { x, y };
+        match ports {
+            Some(((_, source_centre, source_facing), (_, target_centre, target_facing))) => {
+                // The end on the side of the port's square, and the turn straight out from it:
+                // inward when the other end lies inside the port's part.
+                let stub = |centre: (f64, f64), facing: (f64, f64), inward: bool| {
+                    let sign = if inward { -1.0 } else { 1.0 };
+                    let (dx, dy) = (facing.0 * sign, facing.1 * sign);
+                    let side = (
+                        centre.0 + facing.0 * PORT_HALF_SIZE,
+                        centre.1 + facing.1 * PORT_HALF_SIZE,
+                    );
+                    (side, (side.0 + dx * PORT_STUB, side.1 + dy * PORT_STUB))
+                };
+                let (source_side, source_turn) = stub(
+                    source_centre,
+                    source_facing,
+                    target_ancestors.contains(&source),
+                );
+                let (target_side, target_turn) = stub(
+                    target_centre,
+                    target_facing,
+                    source_ancestors.contains(&target),
+                );
+                let at = |(x, y): (f64, f64)| (x, y, 0.0, 0.0);
+                edge.route = std::iter::once(source_side)
+                    .chain(route(at(source_turn), at(target_turn)))
+                    .chain(std::iter::once(target_side))
+                    .map(point)
+                    .collect();
+            }
+            None => {
+                let (Some(&from), Some(&to)) = (boxes.get(&source), boxes.get(&target)) else {
+                    continue;
+                };
+                let points = route(from, to);
+                let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+                    continue;
+                };
+                edge.layout = Some(EdgeLayout {
+                    sections: vec![EdgeSection {
+                        start_point: Some(point(first)),
+                        bend_points: points[1..points.len() - 1]
+                            .iter()
+                            .copied()
+                            .map(point)
+                            .collect(),
+                        end_point: Some(point(last)),
+                    }],
+                    ..EdgeLayout::default()
+                });
+            }
+        }
     }
 }

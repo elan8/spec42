@@ -8,16 +8,16 @@ use std::path::Path;
 use diagram_draw::render_general_view_svg;
 use diagram_draw::svg_markers::{summarize_svg_markers, SvgMarkerSummary};
 use diagram_draw::theme::LIGHT;
-use diagram_draw::types::GeneralViewGraph;
+use diagram_draw::types::LaidOutScene;
 use diagram_draw::xml;
 use serde::Deserialize;
 
-fn render_fixture(name: &str) -> (GeneralViewGraph, String) {
+fn render_fixture(name: &str) -> (LaidOutScene, String) {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixture_path = manifest_dir.join(format!("tests/fixtures/{name}.laid-out.json"));
     let fixture_json = std::fs::read_to_string(&fixture_path)
         .unwrap_or_else(|err| panic!("failed to read {}: {err}", fixture_path.display()));
-    let graph: GeneralViewGraph =
+    let graph: LaidOutScene =
         serde_json::from_str(&fixture_json).expect("fixture must deserialize");
     let svg = render_general_view_svg(&graph, &LIGHT, 1280.0, 900.0);
     (graph, svg)

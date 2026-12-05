@@ -4,17 +4,20 @@
 //! export instead runs [`crate::pipeline`]: visualization payload → prepare → elkrs layout
 //! (skipped for sequence / browser / grid / geometry) → this dispatcher. The dump shapes are:
 //!
-//! - General View: `{ title, view, meta, nodes, edges }`
-//! - Interconnection View: the General View shape plus `interconnectionLayout`
+//! - General, Interconnection, Action-flow and State-transition Views: a laid-out scene ([`LaidOutScene`]),
+//!   `{ title, view, meta, nodes, edges, ports }`: each node with its box and drawn `parent`,
+//!   each edge with its `route` (or ELK `layout` sections), each port once with its node and
+//!   anchor
 //! - Sequence / Browser / Grid / Geometry: a `PreparedView` (`{ title, view, nodes, edges, meta }`)
-//! - Action-flow / state-transition: `{ prepared, behaviorLayout }`
+//! - Action-flow / state-transition: the same laid-out scene; an edge may also carry
+//!   `labelShared`
 
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::behavior_common::{BehaviorLayoutResult, PreparedView};
+use crate::behavior_common::PreparedView;
 use crate::theme::{Theme, LIGHT};
-use crate::types::{GeneralViewGraph, InterconnectionViewGraph};
+use crate::types::LaidOutScene;
 use crate::{
     render_action_flow_view_svg, render_browser_view_svg, render_general_view_svg,
     render_geometry_view_svg, render_grid_view_svg, render_interconnection_view_svg,
@@ -39,13 +42,6 @@ impl std::fmt::Display for DrawError {
 }
 
 impl std::error::Error for DrawError {}
-
-#[derive(Deserialize)]
-struct BehaviorDrawInput {
-    prepared: PreparedView,
-    #[serde(rename = "behaviorLayout")]
-    behavior_layout: BehaviorLayoutResult,
-}
 
 fn view_of(input: &Value) -> &str {
     input
@@ -149,30 +145,9 @@ fn render_validated_svg(
     width: f64,
     height: f64,
 ) -> Result<String, DrawError> {
-    if input.get("behaviorLayout").is_some() {
-        let fixture: BehaviorDrawInput = decode(input, "action-flow/state-transition draw input")?;
-        return match fixture.prepared.view.as_str() {
-            "action-flow-view" => Ok(render_action_flow_view_svg(
-                &fixture.prepared,
-                &fixture.behavior_layout,
-                theme,
-                width,
-                height,
-            )),
-            "state-transition-view" => Ok(render_state_transition_view_svg(
-                &fixture.prepared,
-                &fixture.behavior_layout,
-                theme,
-                width,
-                height,
-            )),
-            other => Err(DrawError::UnsupportedView(other.to_string())),
-        };
-    }
-
     match view_of(input) {
         "interconnection-view" => {
-            let graph: InterconnectionViewGraph = decode(input, "interconnection-view draw input")?;
+            let graph: LaidOutScene = decode(input, "interconnection-view draw input")?;
             Ok(render_interconnection_view_svg(
                 &graph, theme, width, height,
             ))
@@ -199,12 +174,18 @@ fn render_validated_svg(
             let prepared: PreparedView = decode(input, "geometry-view draw input")?;
             Ok(render_geometry_view_svg(&prepared, theme, width, height))
         }
-        "action-flow-view" | "state-transition-view" => Err(DrawError::InvalidInput(
-            "action-flow-view and state-transition-view require `{ prepared, behaviorLayout }`"
-                .into(),
-        )),
+        "action-flow-view" => {
+            let scene: LaidOutScene = decode(input, "action-flow draw input")?;
+            Ok(render_action_flow_view_svg(&scene, theme, width, height))
+        }
+        "state-transition-view" => {
+            let scene: LaidOutScene = decode(input, "state-transition draw input")?;
+            Ok(render_state_transition_view_svg(
+                &scene, theme, width, height,
+            ))
+        }
         "general-view" => {
-            let graph: GeneralViewGraph = decode(input, "general-view draw input")?;
+            let graph: LaidOutScene = decode(input, "general-view draw input")?;
             Ok(render_general_view_svg(&graph, theme, width, height))
         }
         other => Err(DrawError::UnsupportedView(other.to_string())),

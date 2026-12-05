@@ -326,7 +326,7 @@ fn webshop_action_flow_draws_actions_and_successions() {
         "../../../tests/snapshots/generation/diagram_webshop_action_flow.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed action flow lays out");
-    let prepared = &input["prepared"];
+    let prepared = &input;
     let nodes = prepared["nodes"].as_array().expect("action nodes");
     let edges = prepared["edges"].as_array().expect("action edges");
     assert_eq!(
@@ -382,7 +382,7 @@ fn composite_action_is_a_container_holding_its_own_flow() {
         "../../../tests/snapshots/generation/diagram_composite_action_flow.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed action flow lays out");
-    let prepared = &input["prepared"];
+    let prepared = &input;
     let label_of = |id: &serde_json::Value| {
         prepared["nodes"]
             .as_array()
@@ -432,7 +432,7 @@ fn composite_action_is_a_container_holding_its_own_flow() {
     );
 
     // Every action lies inside the action that owns it, below that action's name compartment.
-    let positions = &input["behaviorLayout"]["positions"];
+    let positions = &geometry_by_id(&input)["positions"];
     let id_of = |label: &str| {
         prepared["nodes"]
             .as_array()
@@ -536,15 +536,13 @@ fn unconnected_second_monitor_preserves_first_monitor_connections() {
             .count(),
         1
     );
-    let edges = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("laid out connectors");
+    let edges = input["edges"].as_array().expect("laid out connectors");
     assert_eq!(edges.len(), 3);
-    assert!(edges.iter().all(|edge| edge["routePoints"]
+    assert!(edges.iter().all(|edge| edge["route"]
         .as_array()
         .is_some_and(|points| points.len() >= 2)));
     for edge in edges {
-        let points = edge["routePoints"].as_array().expect("connector route");
+        let points = edge["route"].as_array().expect("connector route");
         let first = points.first().expect("source point");
         let last = points.last().expect("target point");
         let dx = (first["x"].as_f64().unwrap() - last["x"].as_f64().unwrap()).abs();
@@ -580,11 +578,9 @@ fn timer_interconnection_example_retains_its_connectors() {
         .iter()
         .filter(|edge| edge["kind"] == "connector")
         .count();
-    let routed = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("routed connectors");
+    let routed = input["edges"].as_array().expect("routed connectors");
     assert_eq!(routed.len(), projected_connectors);
-    assert!(routed.iter().all(|edge| edge["routePoints"]
+    assert!(routed.iter().all(|edge| edge["route"]
         .as_array()
         .is_some_and(|points| points.len() >= 2)));
     // Expand the scene explicitly: a collapsed root does not exercise a wide canvas.
@@ -1034,7 +1030,7 @@ fn an_action_flow_written_with_then_draws_its_whole_flow() {
         "../../../tests/snapshots/generation/diagram_action_flow_then_successions.md"
     ));
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let id_of = |label: &str, kind: &str| {
         nodes
             .iter()
@@ -1060,7 +1056,7 @@ fn an_action_flow_written_with_then_draws_its_whole_flow() {
     let accept = id_of("waitForPayment", "AcceptActionUsage");
     // `then accept ...;` declares an accept action without a name of its own.
     let then_accept = id_of("accept", "AcceptActionUsage");
-    let edges = input["prepared"]["edges"].as_array().expect("edges");
+    let edges = input["edges"].as_array().expect("edges");
     let has = |source: &str, target: &str, flow: bool| {
         edges.iter().any(|edge| {
             edge["source"] == source
@@ -1179,9 +1175,7 @@ fn a_flow_between_port_features_runs_between_the_ports() {
         "{flows:?}"
     );
     assert_eq!(flows.len(), 2);
-    let routed = input["interconnectionLayout"]["edges"]
-        .as_array()
-        .expect("routes");
+    let routed = input["edges"].as_array().expect("routes");
     assert_eq!(routed.len(), 2);
 }
 
@@ -1191,7 +1185,7 @@ fn conditional_successions_carry_their_guards() {
         "../../../tests/snapshots/generation/diagram_action_flow_conditional_successions.md"
     ));
     let input = draw_input_from_payload(&payload).expect("action flow lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let id_of = |label: &str, kind: &str| {
         nodes
             .iter()
@@ -1202,7 +1196,7 @@ fn conditional_successions_carry_their_guards() {
             .to_owned()
     };
     let label = |source: &str, target: &str| {
-        input["prepared"]["edges"]
+        input["edges"]
             .as_array()
             .expect("edges")
             .iter()
@@ -1243,7 +1237,7 @@ fn a_state_lists_its_entry_do_and_exit_actions() {
     ));
     let input = draw_input_from_payload(&payload).expect("state machine lays out");
     let state = |label: &str| {
-        input["prepared"]["nodes"]
+        input["nodes"]
             .as_array()
             .expect("nodes")
             .iter()
@@ -1272,7 +1266,7 @@ fn accepting_features_and_referenced_state_actions_are_visible() {
         "../../../tests/snapshots/generation/diagram_state_accepting_features.md"
     ));
     let input = draw_input_from_payload(&payload).unwrap();
-    let nodes = input["prepared"]["nodes"].as_array().unwrap();
+    let nodes = input["nodes"].as_array().unwrap();
     let moving = nodes.iter().find(|node| node["label"] == "moving").unwrap();
     assert_eq!(moving["attributes"]["entry"], "startRun");
     assert_eq!(moving["attributes"]["do"], "rememberLanding");
@@ -1283,7 +1277,7 @@ fn accepting_features_and_referenced_state_actions_are_visible() {
         .unwrap();
     assert_eq!(running["attributes"]["do"], "fullForce");
     assert_eq!(running["attributes"]["entry"], "Behavior::externalStart");
-    let edges = input["prepared"]["edges"].as_array().unwrap();
+    let edges = input["edges"].as_array().unwrap();
     let accepting = edges
         .iter()
         .find(|edge| edge["attributes"]["trigger"] == "InvokeReset")
@@ -1320,7 +1314,7 @@ fn a_state_that_owns_states_shows_them_inside_it() {
         "../../../tests/snapshots/generation/diagram_composite_state.md"
     ));
     let input = draw_input_from_payload(&payload).expect("state machine lays out");
-    let nodes = input["prepared"]["nodes"].as_array().expect("nodes");
+    let nodes = input["nodes"].as_array().expect("nodes");
     let node = |label: &str| {
         nodes
             .iter()
@@ -1342,7 +1336,7 @@ fn a_state_that_owns_states_shows_them_inside_it() {
     );
     // Each nested state lies within the box of the state that owns it.
     let rect = |id: &str| {
-        let position = &input["behaviorLayout"]["positions"][id];
+        let position = &geometry_by_id(&input)["positions"][id];
         let value = |key: &str| position[key].as_f64().unwrap();
         (
             value("x"),
@@ -1363,13 +1357,13 @@ fn a_state_that_owns_states_shows_them_inside_it() {
     // routed, around the states in its way, and not left to a straight fallback line.
     let fault = node("fault")["id"].as_str().unwrap();
     let ready = node("ready")["id"].as_str().unwrap();
-    let crossing = input["prepared"]["edges"]
+    let crossing = input["edges"]
         .as_array()
         .expect("edges")
         .iter()
         .find(|edge| edge["source"] == ready && edge["target"] == fault)
         .expect("the transition out of the nested state");
-    let sections = &input["behaviorLayout"]["edgeSectionsById"][crossing["id"].as_str().unwrap()];
+    let sections = &geometry_by_id(&input)["edgeSectionsById"][crossing["id"].as_str().unwrap()];
     assert!(sections[0]["startPoint"].is_object(), "{sections}");
     // The containing state is drawn below the transitions, the others above them.
     let svg = render_svg_from_payload(&payload, 1280.0, 900.0).expect("draw state machine");
@@ -1667,9 +1661,9 @@ fn bindings_to_nested_ports_keep_their_exact_boundary_anchors() {
     assert_eq!(edges.len(), 1);
     assert_eq!(edges[0]["source"], root["id"]);
     assert_eq!(edges[0]["attributes"]["sourcePortId"], nested["id"]);
-    let routes = input["interconnectionLayout"]["edges"].as_array().unwrap();
+    let routes = input["edges"].as_array().unwrap();
     assert_eq!(routes.len(), 1);
-    assert!(routes[0]["routePoints"].as_array().unwrap().len() >= 2);
+    assert!(routes[0]["route"].as_array().unwrap().len() >= 2);
     let svg = render_svg_from_payload(&payload, 1000.0, 800.0).expect("draw nested binding");
     assert!(svg.contains("data-port-name=\"bundle.a\""));
     assert!(svg.contains("data-port-name=\"bundle.b\""));
@@ -1700,27 +1694,35 @@ fn ports_stand_on_the_boundary_and_connectors_end_on_their_squares() {
         "../../../tests/snapshots/generation/diagram_office_two_monitors.md"
     ));
     let input = draw_input_from_payload(&payload).expect("typed interconnection lays out");
-    let layout = &input["interconnectionLayout"];
+    let boxes = input["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| (node["id"].as_str().unwrap().to_owned(), node.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
     let mut ends = Vec::new();
-    for node in layout["nodes"].as_array().unwrap() {
+    for port in input["ports"].as_array().unwrap() {
+        let node = &boxes[port["node"].as_str().unwrap()];
         let width = node["width"].as_f64().unwrap();
-        for anchor in node["portAnchors"].as_object().unwrap().values() {
-            // SysML 8.2.3.12: a port is a small square on the boundary of its part.
-            let x = anchor["x"].as_f64().unwrap();
-            match anchor["side"].as_str().unwrap() {
-                "WEST" => assert_eq!(x, 0.0, "{anchor}"),
-                "EAST" => assert_eq!(x, width, "{anchor}"),
-                _ => {}
-            }
-            ends.push((
-                node["x"].as_f64().unwrap() + x,
-                node["y"].as_f64().unwrap() + anchor["y"].as_f64().unwrap(),
-            ));
+        let anchor = &port["anchor"];
+        if anchor.is_null() {
+            continue;
         }
+        // SysML 8.2.3.12: a port is a small square on the boundary of its part.
+        let x = anchor["x"].as_f64().unwrap();
+        match anchor["side"].as_str().unwrap() {
+            "WEST" => assert_eq!(x, 0.0, "{anchor}"),
+            "EAST" => assert_eq!(x, width, "{anchor}"),
+            _ => {}
+        }
+        ends.push((
+            node["x"].as_f64().unwrap() + x,
+            node["y"].as_f64().unwrap() + anchor["y"].as_f64().unwrap(),
+        ));
     }
     // A connector ends on the side of a port's 10 px square, not inside it or beyond it.
-    for edge in layout["edges"].as_array().unwrap() {
-        let points = edge["routePoints"].as_array().unwrap();
+    for edge in input["edges"].as_array().unwrap() {
+        let points = edge["route"].as_array().unwrap();
         for point in [points.first().unwrap(), points.last().unwrap()] {
             let (x, y) = (point["x"].as_f64().unwrap(), point["y"].as_f64().unwrap());
             assert!(
@@ -1966,4 +1968,208 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
         assert_eq!((after.x, after.y), (before.x + shift, before.y), "{key}");
     }
     assert_ne!(moved.svg, laid_out.svg);
+}
+
+#[test]
+fn a_moved_interconnection_part_takes_its_parts_ports_and_connector_ends_along() {
+    use diagram_draw::manual_layout::{apply_manual_positions, ManualPosition};
+    use diagram_draw::pipeline::render_svg_with_manual_layout;
+    use diagram_draw::types::LaidOutScene;
+    use std::collections::{BTreeMap, HashMap};
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let theme = diagram_draw::theme::theme_for_scheme("light");
+    let draw = |positions: &BTreeMap<String, ManualPosition>| {
+        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
+            .expect("drawing")
+    };
+    let laid_out = draw(&BTreeMap::new());
+    let (assembly, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(_, frame)| frame.parent.is_none())
+        .expect("a top-level part");
+    let moved = draw(&BTreeMap::from([(
+        assembly.clone(),
+        ManualPosition {
+            x: frame.x + 300.0,
+            y: frame.y,
+        },
+    )]));
+    for (key, before) in &laid_out.frames {
+        assert_eq!(
+            (moved.frames[key].x, moved.frames[key].y),
+            (before.x + 300.0, before.y),
+            "everything here is inside {assembly}"
+        );
+    }
+    assert_ne!(moved.svg, laid_out.svg);
+
+    // The connectors' ends sit on ports, which moved with their parts.
+    let input =
+        diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let mut scene: LaidOutScene = serde_json::from_value(input).unwrap();
+    let ends = |scene: &LaidOutScene| {
+        scene
+            .edges
+            .iter()
+            .map(|edge| (edge.route[0].x, edge.route.last().unwrap().x))
+            .collect::<Vec<_>>()
+    };
+    let before = ends(&scene);
+    let top = scene
+        .nodes
+        .iter()
+        .find(|node| node.parent.is_none())
+        .unwrap();
+    let (id, position) = (
+        top.id.clone(),
+        ManualPosition {
+            x: top.x + 300.0,
+            y: top.y,
+        },
+    );
+    apply_manual_positions(&mut scene, &HashMap::from([(id, position)]));
+    for ((start, end), (moved_start, moved_end)) in before.iter().zip(ends(&scene)) {
+        assert_eq!((moved_start, moved_end), (start + 300.0, end + 300.0));
+    }
+}
+
+#[test]
+fn a_connector_from_a_container_port_turns_inward_to_a_moved_nested_part() {
+    use diagram_draw::manual_layout::{apply_manual_positions, ManualPosition};
+    use diagram_draw::types::LaidOutScene;
+    use std::collections::HashMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_interconnection_complete.md"
+    ));
+    let input =
+        diagram_draw::pipeline::draw_input_from_payload_with_disclosure(&product, None).unwrap();
+    let mut scene: LaidOutScene = serde_json::from_value(input).unwrap();
+    let nested = scene
+        .nodes
+        .iter()
+        .find(|node| node.parent.is_some())
+        .unwrap();
+    let (nested_id, container) = (nested.id.clone(), nested.parent.clone().unwrap());
+    let delegation = scene
+        .edges
+        .iter()
+        .position(|edge| edge.source == container && edge.target == nested_id)
+        .expect("a connector from the container's port to the nested part");
+    let start = scene.edges[delegation].route[0];
+    // Down 40 inside the container.
+    let parent = scene
+        .nodes
+        .iter()
+        .find(|node| node.id == container)
+        .unwrap();
+    let position = ManualPosition {
+        x: nested.x - parent.x,
+        y: nested.y - parent.y + 40.0,
+    };
+    let before_end = *scene.edges[delegation].route.last().unwrap();
+    apply_manual_positions(&mut scene, &HashMap::from([(nested_id, position)]));
+    let route = &scene.edges[delegation].route;
+    assert_eq!(
+        (route[0].x, route[0].y),
+        (start.x, start.y),
+        "the container did not move"
+    );
+    assert!(
+        route[1].x > route[0].x,
+        "leaves the container's port inward: {route:?}"
+    );
+    let end = route.last().unwrap();
+    assert_eq!(
+        (end.x, end.y),
+        (before_end.x, before_end.y + 40.0),
+        "{route:?}"
+    );
+}
+
+/// The laid-out scene's geometry by id, as these assertions read it: node boxes (`positions`),
+/// and each edge's route sections and label boxes (`edgeSectionsById`, `edgeLabelsById`).
+fn geometry_by_id(input: &serde_json::Value) -> serde_json::Value {
+    let mut positions = serde_json::Map::new();
+    for node in input["nodes"].as_array().into_iter().flatten() {
+        positions.insert(
+            node["id"].as_str().unwrap_or_default().to_owned(),
+            serde_json::json!({
+                "x": node["x"], "y": node["y"], "width": node["width"], "height": node["height"]
+            }),
+        );
+    }
+    let (mut sections, mut labels) = (serde_json::Map::new(), serde_json::Map::new());
+    for edge in input["edges"].as_array().into_iter().flatten() {
+        let id = edge["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(value) = edge["layout"].get("sections") {
+            sections.insert(id.clone(), value.clone());
+        }
+        if let Some(value) = edge["layout"].get("labels") {
+            labels.insert(id, value.clone());
+        }
+    }
+    serde_json::json!({
+        "positions": positions,
+        "edgeSectionsById": sections,
+        "edgeLabelsById": labels,
+    })
+}
+
+#[test]
+fn a_moved_state_takes_its_transitions_along() {
+    use diagram_draw::manual_layout::ManualPosition;
+    use diagram_draw::pipeline::scene_with_manual_layout;
+    use std::collections::BTreeMap;
+    let product = generated_diagram(include_str!(
+        "../../../tests/snapshots/generation/diagram_state_transition_complete.md"
+    ));
+    let laid_out = scene_with_manual_layout(&product, None, &BTreeMap::new())
+        .unwrap()
+        .expect("a state machine takes manual positions");
+    let id_of = |key: &str| laid_out.frames[key].id.clone();
+    // A state with transitions, moved 200 down from where layout put it.
+    let (key, frame) = laid_out
+        .frames
+        .iter()
+        .find(|(key, _)| {
+            let id = id_of(key);
+            laid_out
+                .scene
+                .edges
+                .iter()
+                .any(|edge| edge.target == id && edge.source != id)
+        })
+        .expect("a state that transitions enter");
+    let parent = frame.parent.as_ref().map(|parent| &laid_out.frames[parent]);
+    let position = ManualPosition {
+        x: frame.x - parent.map_or(0.0, |parent| parent.x),
+        y: frame.y - parent.map_or(0.0, |parent| parent.y) + 200.0,
+    };
+    let moved =
+        scene_with_manual_layout(&product, None, &BTreeMap::from([(key.clone(), position)]))
+            .unwrap()
+            .unwrap();
+    let state = &moved.frames[key];
+    assert_eq!(state.y, frame.y + 200.0);
+    let id = id_of(key);
+    for edge in moved
+        .scene
+        .edges
+        .iter()
+        .filter(|edge| edge.target == id && edge.source != id)
+    {
+        let end = edge.layout.as_ref().unwrap().sections[0].end_point.unwrap();
+        let on_border = (end.x - state.x).abs() < 0.5
+            || (end.x - state.x - state.width).abs() < 0.5
+            || (end.y - state.y).abs() < 0.5
+            || (end.y - state.y - state.height).abs() < 0.5;
+        assert!(
+            on_border,
+            "transition {} ends at {end:?}, not on {state:?}",
+            edge.id
+        );
+    }
 }

@@ -76,6 +76,93 @@ pub struct BehaviorLayoutResult {
     pub shared_label_edge_ids: std::collections::BTreeSet<String>,
 }
 
+/// The prepared view and the id-keyed layout lookups the action-flow and state-transition
+/// drawing reads, derived from a laid-out scene: the scene is the one source of their geometry.
+pub(crate) fn behavior_parts(
+    scene: &crate::types::LaidOutScene,
+) -> (PreparedView, BehaviorLayoutResult) {
+    let prepared = PreparedView {
+        title: scene.title.clone(),
+        view: scene.view.clone(),
+        nodes: scene
+            .nodes
+            .iter()
+            .map(|node| PreparedNode {
+                id: node.id.clone(),
+                label: node.label.clone(),
+                kind: node.kind.clone(),
+                attributes: node.attributes.clone(),
+            })
+            .collect(),
+        edges: scene
+            .edges
+            .iter()
+            .map(|edge| PreparedEdge {
+                id: edge.id.clone(),
+                source: edge.source.clone(),
+                target: edge.target.clone(),
+                label: edge.label.clone(),
+                edge_kind: edge.edge_kind.clone(),
+                attributes: edge.attributes.clone(),
+            })
+            .collect(),
+        meta: scene.meta.clone(),
+    };
+    let layout = BehaviorLayoutResult {
+        positions: scene
+            .nodes
+            .iter()
+            .map(|node| {
+                (
+                    node.id.clone(),
+                    LaidOutRect {
+                        x: node.x,
+                        y: node.y,
+                        width: node.width,
+                        height: node.height,
+                    },
+                )
+            })
+            .collect(),
+        edge_sections_by_id: scene
+            .edges
+            .iter()
+            .filter_map(|edge| {
+                let sections = &edge.layout.as_ref()?.sections;
+                (!sections.is_empty()).then(|| (edge.id.clone(), sections.clone()))
+            })
+            .collect(),
+        edge_labels_by_id: scene
+            .edges
+            .iter()
+            .filter_map(|edge| {
+                let labels = &edge.layout.as_ref()?.labels;
+                (!labels.is_empty()).then(|| {
+                    let boxes = labels
+                        .iter()
+                        .map(|label| ElkLabelBox {
+                            id: String::new(),
+                            text: String::new(),
+                            x: label.x,
+                            y: label.y,
+                            width: label.width,
+                            height: label.height,
+                        })
+                        .collect();
+                    (edge.id.clone(), boxes)
+                })
+            })
+            .collect(),
+        shared_label_edge_ids: scene
+            .edges
+            .iter()
+            .filter(|edge| edge.label_shared)
+            .map(|edge| edge.id.clone())
+            .collect(),
+    };
+    (prepared, layout)
+}
+
 impl BehaviorLayoutResult {
     pub(crate) fn occupied_edge_labels(&self) -> Vec<LaidOutRect> {
         self.edge_labels_by_id

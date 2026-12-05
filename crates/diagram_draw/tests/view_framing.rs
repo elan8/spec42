@@ -84,7 +84,7 @@ fn state_view_title_is_independent_of_the_exposed_machine() {
     let mut product = fixture("diagram_state_transition_complete");
     product["selectedView"]["name"] = json!("LifecycleReview");
     let input = pipeline::draw_input_from_payload(&product).unwrap();
-    assert_eq!(input["prepared"]["title"], "LifecycleReview");
+    assert_eq!(input["title"], "LifecycleReview");
     for theme in [&LIGHT, &DARK] {
         assert_frame(
             &diagram_draw::render_svg_from_json_with_theme(&input, theme, 800.0, 600.0).unwrap(),
@@ -118,15 +118,17 @@ fn empty_and_incomplete_behavior_views_keep_their_view_boundary() {
 #[test]
 fn action_frame_encloses_parameters_swimlanes_and_detoured_edge_labels() {
     let input = json!({
-        "prepared": {"title":"Procedure", "view":"action-flow-view",
-            "nodes":[
-                {"id":"a", "label":"a", "kind":"action", "attributes":{"swimLane":"Operator", "inputs":[{"name":"veryLongInputParameter"}]}},
-                {"id":"b", "label":"b", "kind":"action", "attributes":{"swimLane":"Controller"}}
-            ], "edges":[]},
-        "behaviorLayout": {"positions": {
-            "a":{"x":0,"y":0,"width":200,"height":70},
-            "b":{"x":300,"y":0,"width":200,"height":70}},
-            "edgeLabelsById":{"detour":[{"id":"label", "text":"guard", "x":550,"y":-90,"width":120,"height":20}]}}
+        "title":"Procedure", "view":"action-flow-view",
+        "nodes":[
+            {"id":"a", "label":"a", "kind":"action", "attributes":{"swimLane":"Operator", "inputs":[{"name":"veryLongInputParameter"}]},
+             "x":0, "y":0, "width":200, "height":70},
+            {"id":"b", "label":"b", "kind":"action", "attributes":{"swimLane":"Controller"},
+             "x":300, "y":0, "width":200, "height":70}
+        ],
+        "edges":[
+            {"id":"detour", "source":"a", "target":"b", "label":"guard",
+             "layout":{"labels":[{"x":550, "y":-90, "width":120, "height":20}]}}
+        ]
     });
     let svg = diagram_draw::render_svg_from_json(&input, 800.0, 600.0).unwrap();
     assert_frame(&svg, "Procedure");
@@ -206,22 +208,23 @@ fn interconnection_frame_encloses_external_port_labels_and_container_boxes() {
     ))
     .unwrap();
     // Place one port label well outside its owning part. This is renderer geometry, not a model edit.
-    let nodes = input["interconnectionLayout"]["nodes"]
-        .as_array_mut()
+    let port = input["ports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|port| !port["anchor"].is_null())
         .unwrap();
-    let node = nodes
-        .iter_mut()
-        .find(|n| !n["portAnchors"].as_object().unwrap().is_empty())
+    let owner = input["ports"][port]["node"].clone();
+    let node = input["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["id"] == owner)
         .unwrap();
     let x = node["x"].as_f64().unwrap();
     let y = node["y"].as_f64().unwrap();
-    let anchor = node["portAnchors"]
-        .as_object_mut()
-        .unwrap()
-        .values_mut()
-        .next()
-        .unwrap();
-    anchor["label"] = json!({"x":-550,"y":-90,"width":250,"height":14,"text":"external label"});
+    input["ports"][port]["anchor"]["label"] =
+        json!({"x":-550,"y":-90,"width":250,"height":14,"text":"external label"});
     let svg = diagram_draw::render_svg_from_json(&input, 800.0, 600.0).unwrap();
     assert_frame(&svg, input["title"].as_str().unwrap());
     let tree = xml::parse(&svg);

@@ -48,11 +48,11 @@ fn dispatcher_renders_every_dumped_view_fixture() {
     );
     assert_dispatcher_matches_rendered("sequence-view.prepared.json", "sequence-view.rendered.svg");
     assert_dispatcher_matches_rendered(
-        "action-flow-view.prepared.json",
+        "action-flow-view.laid-out.json",
         "action-flow-view.rendered.svg",
     );
     assert_dispatcher_matches_rendered(
-        "state-transition-view.prepared.json",
+        "state-transition-view.laid-out.json",
         "state-transition-view.rendered.svg",
     );
 }

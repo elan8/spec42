@@ -308,7 +308,17 @@
           "x": 0,
           "y": 0
         }
-      }
+      },
+      "route": [
+        {
+          "x": 490,
+          "y": 390
+        },
+        {
+          "x": 710,
+          "y": 390
+        }
+      ]
     },
     {
       "id": "e-power",
@@ -452,161 +462,91 @@
           "x": 0,
           "y": 0
         }
-      }
+      },
+      "route": [
+        {
+          "x": 1010,
+          "y": 390
+        },
+        {
+          "x": 1230,
+          "y": 390
+        }
+      ]
     }
   ],
-  "interconnectionLayout": {
-    "nodes": [
-      {
-        "id": "controller",
-        "x": 200,
-        "y": 320,
-        "width": 280,
-        "height": 140,
-        "portAnchors": {
-          "cmdOut": {
-            "x": 290,
-            "y": 70,
-            "side": "EAST",
-            "label": {
-              "x": 249,
-              "y": 65,
-              "width": 30,
-              "height": 10,
-              "text": "cmdOut"
-            }
-          }
-        },
-        "portDrawOrder": {
-          "west": [],
-          "east": [
-            "cmdOut"
-          ]
-        }
-      },
-      {
-        "id": "engine",
-        "x": 720,
-        "y": 320,
-        "width": 280,
-        "height": 140,
-        "portAnchors": {
-          "cmdIn": {
-            "x": -10,
-            "y": 70,
-            "side": "WEST",
-            "label": {
-              "x": 1,
-              "y": 65,
-              "width": 25,
-              "height": 10,
-              "text": "cmdIn"
-            }
-          },
-          "powerOut": {
-            "x": 290,
-            "y": 70,
-            "side": "EAST",
-            "label": {
-              "x": 239,
-              "y": 65,
-              "width": 40,
-              "height": 10,
-              "text": "powerOut"
-            }
-          }
-        },
-        "portDrawOrder": {
-          "west": [
-            "cmdIn"
-          ],
-          "east": [
-            "powerOut"
-          ]
-        }
-      },
-      {
-        "id": "wheel",
-        "x": 1240,
-        "y": 320,
-        "width": 280,
-        "height": 140,
-        "portAnchors": {
-          "powerIn": {
-            "x": -10,
-            "y": 70,
-            "side": "WEST",
-            "label": {
-              "x": 1,
-              "y": 65,
-              "width": 35,
-              "height": 10,
-              "text": "powerIn"
-            }
-          }
-        },
-        "portDrawOrder": {
-          "west": [
-            "powerIn"
-          ],
-          "east": []
-        }
-      },
-      {
-        "id": "powertrain",
-        "x": 70,
+  "ports": [
+    {
+      "id": "controller.cmdOut",
+      "node": "controller",
+      "name": "cmdOut",
+      "drawSide": "east",
+      "anchor": {
+        "x": 290,
         "y": 70,
-        "width": 420,
-        "height": 100,
-        "portAnchors": {},
-        "portDrawOrder": {
-          "west": [],
-          "east": []
+        "side": "EAST",
+        "label": {
+          "x": 249,
+          "y": 65,
+          "width": 30,
+          "height": 10,
+          "text": "cmdOut"
         }
       }
-    ],
-    "edges": [
-      {
-        "id": "e-control",
-        "routePoints": [
-          {
-            "x": 490,
-            "y": 390
-          },
-          {
-            "x": 710,
-            "y": 390
-          }
-        ],
-        "sourcePortId": "controller.cmdOut",
-        "targetPortId": "engine.cmdIn"
-      },
-      {
-        "id": "e-power",
-        "routePoints": [
-          {
-            "x": 1010,
-            "y": 390
-          },
-          {
-            "x": 1230,
-            "y": 390
-          }
-        ],
-        "sourcePortId": "engine.powerOut",
-        "targetPortId": "wheel.powerIn"
-      }
-    ],
-    "containers": [
-      {
-        "id": "powertrain",
-        "label": "Powertrain",
-        "x": 70,
+    },
+    {
+      "id": "engine.cmdIn",
+      "node": "engine",
+      "name": "cmdIn",
+      "drawSide": "west",
+      "anchor": {
+        "x": -10,
         "y": 70,
-        "width": 420,
-        "height": 100
+        "side": "WEST",
+        "label": {
+          "x": 1,
+          "y": 65,
+          "width": 25,
+          "height": 10,
+          "text": "cmdIn"
+        }
       }
-    ],
-    "diagnostics": []
-  }
+    },
+    {
+      "id": "engine.powerOut",
+      "node": "engine",
+      "name": "powerOut",
+      "drawSide": "east",
+      "anchor": {
+        "x": 290,
+        "y": 70,
+        "side": "EAST",
+        "label": {
+          "x": 239,
+          "y": 65,
+          "width": 40,
+          "height": 10,
+          "text": "powerOut"
+        }
+      }
+    },
+    {
+      "id": "wheel.powerIn",
+      "node": "wheel",
+      "name": "powerIn",
+      "drawSide": "west",
+      "anchor": {
+        "x": -10,
+        "y": 70,
+        "side": "WEST",
+        "label": {
+          "x": 1,
+          "y": 65,
+          "width": 35,
+          "height": 10,
+          "text": "powerIn"
+        }
+      }
+    }
+  ]
 }
