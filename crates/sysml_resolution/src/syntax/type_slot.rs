@@ -58,6 +58,10 @@ pub fn type_slot_before(text: &str, offset: usize) -> Option<SyntaxTypeSlot<'_>>
         Kind::Name => Some(&text[token.start..token.end]),
         Kind::Operator => None,
     };
+    let operator = |token: &Token| match token.kind {
+        Kind::Operator => Some(&text[token.start..token.end]),
+        Kind::Name => None,
+    };
     // A name typed on a later line than the operator before it starts a new statement: the
     // declaration above was left without its type.
     if let [.., operator, name] = tokens.as_slice() {
@@ -74,14 +78,22 @@ pub fn type_slot_before(text: &str, offset: usize) -> Option<SyntaxTypeSlot<'_>>
         _ => false,
     };
     let (prefix, rest) = match tokens.split_last() {
+        // The cursor is past a whole name: nothing is being typed.
+        Some((last, _))
+            if last.kind == Kind::Name && !ends_in_relation && last.end < text.len() =>
+        {
+            return None
+        }
+        // A conjugated port type's `~` is not part of the name typed.
         Some((last, rest)) if last.kind == Kind::Name && !ends_in_relation => {
-            (&text[last.start..last.end], rest)
+            (text[last.start..last.end].trim_start_matches('~'), rest)
         }
         _ => (&text[text.len()..], tokens.as_slice()),
     };
-    let operator = |token: &Token| match token.kind {
-        Kind::Operator => Some(&text[token.start..token.end]),
-        Kind::Name => None,
+    let rest = match rest {
+        // `: ~` before anything is typed.
+        [rest @ .., last] if operator(last) == Some("~") => rest,
+        rest => rest,
     };
     let (relation, head) = match rest {
         [head @ .., last] if operator(last).is_some() => (
@@ -111,30 +123,68 @@ pub fn type_slot_before(text: &str, offset: usize) -> Option<SyntaxTypeSlot<'_>>
         ),
         _ => return None,
     };
-    let words = head
-        .iter()
-        .map_while(|token| (token.kind == Kind::Name).then_some(token))
-        .collect::<Vec<_>>();
-    let start = words
-        .iter()
-        .position(|token| !MODIFIERS.contains(&&text[token.start..token.end]))?;
-    let first = words[start];
-    let mut keyword = &text[first.start..first.end];
-    if !super::is_reserved_keyword(keyword) {
-        return None;
-    }
-    let mut next = start + 1;
-    if keyword == "use" && words.get(next).and_then(|token| word(token)) == Some("case") {
-        keyword = &text[first.start..words[next].end];
-        next += 1;
-    }
-    let definition = words.get(next).and_then(|token| word(token)) == Some("def");
-    Some(SyntaxTypeSlot {
-        keyword,
-        definition,
-        relation,
-        prefix,
+    let words = declaration_words(text, head);
+    // The declaration is the shortest run of words before the operator that reads as one:
+    // modifiers, its keyword, `def`, and at most its name. Anything before it, such as an earlier
+    // declaration left without its `;` or an annotation, is not part of it.
+    (0..words.len()).find_map(|start| {
+        let mut words = words[start..].iter().copied();
+        let mut keyword = words.find(|word| !MODIFIERS.contains(word))?;
+        if !super::is_reserved_keyword(keyword) {
+            return None;
+        }
+        let mut words = words.peekable();
+        if keyword == "use" && words.peek() == Some(&"case") {
+            words.next();
+            let start = keyword.as_ptr() as usize - text.as_ptr() as usize;
+            keyword = &text[start..start + text[start..].find("case")? + "case".len()];
+        }
+        let definition = words.peek() == Some(&"def");
+        if definition {
+            words.next();
+        }
+        // At most the declared name, which is not a keyword.
+        match (words.next(), words.next()) {
+            (None, _) => {}
+            (Some(name), None) if !super::is_reserved_keyword(name) => {}
+            _ => return None,
+        }
+        Some(SyntaxTypeSlot {
+            keyword,
+            definition,
+            relation,
+            prefix,
+        })
     })
+}
+
+/// The words that end at the operator, in order: names, past a `<short name>` and a `[...]`
+/// multiplicity, back to the first other operator.
+fn declaration_words<'t>(text: &'t str, head: &[Token]) -> Vec<&'t str> {
+    let mut words = Vec::new();
+    let mut index = head.len();
+    while index > 0 {
+        let token = head[index - 1];
+        let spelled = &text[token.start..token.end];
+        match token.kind {
+            Kind::Name => {
+                words.push(spelled);
+                index -= 1;
+            }
+            Kind::Operator if spelled == ">" || spelled == "]" => {
+                let open = if spelled == ">" { "<" } else { "[" };
+                let Some(at) = head[..index - 1].iter().rposition(|token| {
+                    token.kind == Kind::Operator && &text[token.start..token.end] == open
+                }) else {
+                    break;
+                };
+                index = at;
+            }
+            Kind::Operator => break,
+        }
+    }
+    words.reverse();
+    words
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,91 +204,90 @@ struct Token {
 }
 
 /// The code tokens of the statement that ends at the end of `text`: everything after its last
-/// `;`, `{` or `}` outside comments, strings and quoted names.
+/// `;`, `{` or `}` outside comments, strings and quoted names. Read byte by byte: every byte of a
+/// non-ASCII character counts as part of a name.
 fn statement_tokens(text: &str) -> Vec<Token> {
-    let chars = text.char_indices().collect::<Vec<_>>();
-    let at = |index: usize| chars.get(index).map_or(text.len(), |(at, _)| *at);
+    let bytes = text.as_bytes();
+    let name_byte =
+        |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'~') || byte >= 0x80;
     let mut line = 0;
     let mut tokens: Vec<Token> = Vec::new();
     let mut index = 0;
-    while index < chars.len() {
-        let (_, ch) = chars[index];
-        let next = chars.get(index + 1).map(|(_, ch)| *ch);
+    while index < bytes.len() {
+        let byte = bytes[index];
+        let next = bytes.get(index + 1).copied();
         let start = index;
-        match ch {
-            '/' if next == Some('/') => {
-                while index < chars.len() && chars[index].1 != '\n' {
+        match byte {
+            b'/' if next == Some(b'/') => {
+                while index < bytes.len() && bytes[index] != b'\n' {
                     index += 1;
                 }
             }
-            '/' if next == Some('*') => {
+            b'/' if next == Some(b'*') => {
                 index += 2;
-                while index < chars.len()
-                    && !(chars[index].1 == '*'
-                        && chars.get(index + 1).map(|(_, c)| *c) == Some('/'))
+                while index < bytes.len()
+                    && !(bytes[index] == b'*' && bytes.get(index + 1) == Some(&b'/'))
                 {
-                    line += usize::from(chars[index].1 == '\n');
+                    line += usize::from(bytes[index] == b'\n');
                     index += 1;
                 }
                 index += 2;
             }
-            '"' => {
+            b'"' => {
                 index += 1;
-                while index < chars.len() && chars[index].1 != '"' {
-                    line += usize::from(chars[index].1 == '\n');
-                    index += if chars[index].1 == '\\' { 2 } else { 1 };
+                while index < bytes.len() && bytes[index] != b'"' {
+                    line += usize::from(bytes[index] == b'\n');
+                    index += if bytes[index] == b'\\' { 2 } else { 1 };
                 }
                 index += 1;
             }
-            ';' | '{' | '}' => {
+            b';' | b'{' | b'}' => {
                 tokens.clear();
                 index += 1;
             }
-            ':' | '>' => {
-                while index < chars.len() && matches!(chars[index].1, ':' | '>') {
+            b':' | b'>' => {
+                while index < bytes.len() && matches!(bytes[index], b':' | b'>') {
                     index += 1;
                 }
                 // `::` continues a qualified name; any other run is an operator.
-                if &text[at(start)..at(index)] == "::" {
+                if &bytes[start..index] == b"::" {
                     if let Some(name) = tokens.last_mut().filter(|token| token.kind == Kind::Name) {
-                        name.end = at(index);
+                        name.end = index;
                         continue;
                     }
                 }
                 tokens.push(Token {
                     kind: Kind::Operator,
-                    start: at(start),
-                    end: at(index),
+                    start,
+                    end: index,
                     line,
                 });
             }
-            '\'' => {
+            b'\'' => {
                 index += 1;
-                while index < chars.len() && chars[index].1 != '\'' {
-                    index += if chars[index].1 == '\\' { 2 } else { 1 };
+                while index < bytes.len() && bytes[index] != b'\'' {
+                    index += if bytes[index] == b'\\' { 2 } else { 1 };
                 }
-                index += 1;
-                push_name(&mut tokens, text, at(start), at(index), line);
+                index = (index + 1).min(bytes.len());
+                push_name(&mut tokens, text, start, index, line);
             }
-            ch if ch.is_alphanumeric() || ch == '_' || ch == '~' => {
-                while index < chars.len()
-                    && (chars[index].1.is_alphanumeric() || matches!(chars[index].1, '_' | '~'))
-                {
+            byte if name_byte(byte) => {
+                while index < bytes.len() && name_byte(bytes[index]) {
                     index += 1;
                 }
-                push_name(&mut tokens, text, at(start), at(index), line);
+                push_name(&mut tokens, text, start, index, line);
             }
-            '\n' => {
+            b'\n' => {
                 line += 1;
                 index += 1;
             }
-            ch if ch.is_whitespace() => index += 1,
+            byte if byte.is_ascii_whitespace() => index += 1,
             _ => {
                 index += 1;
                 tokens.push(Token {
                     kind: Kind::Operator,
-                    start: at(start),
-                    end: at(index),
+                    start,
+                    end: index,
                     line,
                 });
             }
@@ -306,6 +355,27 @@ mod tests {
         case("port p /* : X */ : ", "port", false, Typing, "");
         case("item cargo typed by ", "item", false, Typing, "");
         case("part 'big wheel' : ", "part", false, Typing, "");
+        case("port p : ~Sh", "port", false, Typing, "Sh");
+        case("part <w1> wheel : Wh", "part", false, Typing, "Wh");
+        case("part wheels[4] : Wh", "part", false, Typing, "Wh");
+        case("part räder : Rä", "part", false, Typing, "Rä");
+        // An earlier declaration left without its `;`, a doc comment or an annotation before the
+        // declaration is not part of it.
+        case(
+            "attribute mass : Real\n    part wheel : W",
+            "part",
+            false,
+            Typing,
+            "W",
+        );
+        case(
+            "doc /* about */\n    part wheel : W",
+            "part",
+            false,
+            Typing,
+            "W",
+        );
+        case("#Safety part x : ", "part", false, Typing, "");
     }
 
     #[test]
@@ -320,6 +390,9 @@ mod tests {
             "x : ",
             // The declaration above was left without a type; this line starts another.
             "part vehicle:\n    pa",
+            // The cursor is past a whole name.
+            "part wheel : Wheel ",
+            "part wheel : Wheel\n",
         ] {
             assert_eq!(slot(text), None, "{text}");
         }

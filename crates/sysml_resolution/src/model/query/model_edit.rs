@@ -152,6 +152,13 @@ impl EditRefusal {
             (Self::Absent, EditTarget::AddExpose { .. }) => {
                 "The view has no declaration in the model to add an exposure to."
             }
+            (
+                Self::NotConnectable,
+                EditTarget::Connect {
+                    interface: Some(_),
+                    ..
+                },
+            ) => "An interface connects two ports.",
             (Self::NotConnectable, _) => {
                 "Only two distinct ports or parts, neither inside the other, can be connected."
             }
@@ -649,6 +656,15 @@ impl<D> SemanticModel<D> {
             } => {
                 let from_path = self.connectable_path(&from)?;
                 let to_path = self.connectable_path(&to)?;
+                // An interface connects ports only.
+                let is_port = |path: &[DeclarationId]| {
+                    path.last()
+                        .and_then(|end| self.storage.declaration(*end))
+                        .is_some_and(|end| end.kind == DeclarationKind::PortUsage)
+                };
+                if interface.is_some() && !(is_port(&from_path) && is_port(&to_path)) {
+                    return Err(EditRefusal::NotConnectable);
+                }
                 let shared = from
                     .iter()
                     .zip(to.iter())

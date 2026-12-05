@@ -977,7 +977,9 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
       if (!end) return;
       try {
         const edit = { id: ++this.tableEditId, artifact, viewHandle, target: { kind: "connect" as const, from: node, to: end.node } };
-        const typedBy = await this.pickInterface(edit);
+        // An interface connects ports; between parts the connection is a plain one.
+        const isPort = (key: string) => nodes.find((candidate) => candidate.presentationKey === key)?.metaclass === "PortUsage";
+        const typedBy = isPort(node) && isPort(end.node) ? await this.pickInterface(edit) : undefined;
         if (typedBy === null) return;
         const result = await this.requestTableEdit(
           { ...edit, target: typedBy ? { ...edit.target, typedBy } : edit.target }, "");
@@ -1028,9 +1030,10 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
    */
   private async pickInterface(edit: TableEditTarget): Promise<string | undefined | null> {
     const { artifact, viewHandle } = edit;
-    const { types } = await this.handles.client.sendRequest<{ types: string[] }>("spec42/modelEditTypes", {
+    // Without the list, the connection is still added as a plain one.
+    const types = await this.handles.client.sendRequest<{ types: string[] }>("spec42/modelEditTypes", {
       projectUri: artifact.projectUri, modelDigest: artifact.product.modelDigest, viewHandle, usage: "interface",
-    });
+    }).then((result) => result.types, () => []);
     if (types.length === 0) return undefined;
     const plain = { label: "Connection", description: "A plain connect" };
     const choice = await vscode.window.showQuickPick(

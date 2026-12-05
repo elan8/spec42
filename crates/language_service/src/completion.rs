@@ -50,6 +50,9 @@ pub enum CompletionContext {
         prefix: String,
         qualifier: Option<String>,
         expected_kinds: Vec<ElementKind>,
+        /// Whether only `expected_kinds` (and packages) are offered: set where the slot's
+        /// declaration names its kind. Otherwise they are only ranked first.
+        only_expected: bool,
         /// The keyword of the definition a "create" item declares when nothing fits: set for a
         /// usage's type and a definition's specialization.
         creates: Option<&'static str>,
@@ -138,9 +141,13 @@ pub fn complete_with_imports(
     let text_before =
         crate::text::position_to_byte_offset(editor_text, position.line, position.character)
             .and_then(|offset| editor_text.get(..offset))
-            .map(str::to_owned)
+            .map(std::borrow::Cow::Borrowed)
             .unwrap_or_else(|| {
-                line_prefix_at_position(editor_text, position.line, position.character)
+                std::borrow::Cow::Owned(line_prefix_at_position(
+                    editor_text,
+                    position.line,
+                    position.character,
+                ))
             });
     let context = refine_completion_context(detect_completion_context(&text_before));
     let hints = completion_semantic_hints(workspace, &uri, &context);
@@ -219,7 +226,17 @@ fn create_definition_item(
     let parsed =
         sysml_query::syntax::SyntaxService::new().parse_text_with_language(editor_text, language);
     let cursor = edit_shape.replace_range.start.line;
-    let package = innermost_package(&parsed.outline(), cursor);
+    let outline = parsed.outline();
+    let package = innermost_package(&outline, cursor);
+    // Not where a member of that namespace already has the name, of whatever kind.
+    let members = package
+        .as_ref()
+        .map_or(outline.as_slice(), |package| package.children.as_slice());
+    if members.iter().any(|member| {
+        member.name == *prefix || member.short_name.as_deref() == Some(prefix.as_str())
+    }) {
+        return None;
+    }
     let (at, text) = match package.and_then(|package| package.body_range) {
         Some(body) => crate::source_edit::last_member_insertion(editor_text, &body, &declaration)?,
         None => {
@@ -323,6 +340,7 @@ pub fn detect_completion_context(text_before: &str) -> CompletionContext {
                 prefix,
                 qualifier,
                 expected_kinds,
+                only_expected: true,
                 creates,
             };
         }
@@ -363,6 +381,7 @@ pub fn detect_completion_context(text_before: &str) -> CompletionContext {
             prefix,
             qualifier,
             expected_kinds,
+            only_expected: false,
             creates: None,
         };
     }
@@ -562,7 +581,12 @@ fn collect_completion_candidates(
             collect_import_candidates(workspace, uri, context, edit_shape, &mut candidates);
     }
     // A type position offers only what can fill it, and the namespaces a qualified name passes.
-    if let CompletionContext::TypeReference { expected_kinds, .. } = context {
+    if let CompletionContext::TypeReference {
+        expected_kinds,
+        only_expected: true,
+        ..
+    } = context
+    {
         candidates.retain(|candidate| {
             candidate.element_kind.is_some_and(|kind| {
                 expected_kinds.contains(&kind)

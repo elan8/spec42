@@ -1458,6 +1458,14 @@ fn ports_are_connected_by_a_chosen_interface_definition() {
         session.request_with_workspace_edit("spec42/modelEdit", connect("Plant::Shaft"));
     assert!(edit.is_none());
     assert_eq!(refusal_code(&response), "wrong-type");
+    // An interface connects ports, not parts.
+    let parts = json!({
+        "projectUri": uri, "modelDigest": digest, "viewHandle": handle, "value": "",
+        "target": { "kind": "connect", "from": key("engine"), "to": key("gearbox"), "typedBy": "Plant::ShaftLink" },
+    });
+    let (response, edit) = session.request_with_workspace_edit("spec42/modelEdit", parts);
+    assert!(edit.is_none());
+    assert_eq!(refusal_code(&response), "not-connectable");
 }
 
 fn standard_library_fixture(root: &Path) {

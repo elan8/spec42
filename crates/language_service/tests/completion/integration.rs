@@ -489,3 +489,28 @@ fn a_usage_subsetting_slot_offers_no_definition_to_create() {
         .unwrap_or_default();
     assert!(!items.iter().any(|item| item.label.starts_with("Create")));
 }
+
+#[test]
+fn a_name_another_member_already_has_offers_no_definition_to_create() {
+    let path = "taken.sysml";
+    let content = "package P {\n    attribute def Engine;\n    part e : Engine\n}\n";
+    let workspace = single_doc(path, content);
+    let items = complete(&workspace, path, position_at(2, 19))
+        .map(|result| result.items)
+        .unwrap_or_default();
+    assert!(
+        !items.iter().any(|item| item.label.starts_with("Create")),
+        "{:?}",
+        items.iter().map(|item| &item.label).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_type_after_a_keywordless_declaration_is_ranked_not_filtered() {
+    let path = "params.sysml";
+    let content =
+        "package P {\n    enum def Mode;\n    action def Run {\n        in mode : M\n    }\n}\n";
+    let workspace = single_doc(path, content);
+    let labels = completion_labels(&workspace, path, position_at(3, 19));
+    assert!(labels.iter().any(|label| label == "Mode"), "{labels:?}");
+}

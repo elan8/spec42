@@ -19,6 +19,7 @@ fn detects_part_type_reference_context() {
             prefix: "La".to_string(),
             qualifier: None,
             expected_kinds: typed_by("part"),
+            only_expected: true,
             creates: Some("part"),
         }
     );
@@ -33,6 +34,7 @@ fn detects_port_type_reference_context() {
             prefix: "C".to_string(),
             qualifier: None,
             expected_kinds: typed_by("port"),
+            only_expected: true,
             creates: Some("port"),
         }
     );
@@ -47,6 +49,7 @@ fn detects_attribute_type_reference_context() {
             prefix: "M".to_string(),
             qualifier: None,
             expected_kinds: typed_by("attribute"),
+            only_expected: true,
             creates: Some("attribute"),
         }
     );
@@ -67,6 +70,7 @@ fn a_just_typed_colon_opens_a_type_reference_with_an_empty_prefix() {
                 prefix: String::new(),
                 qualifier: None,
                 expected_kinds: typed_by("part"),
+                only_expected: true,
                 creates: Some("part"),
             },
             "{line:?}"
@@ -94,6 +98,7 @@ fn detects_qualified_reference_context() {
             prefix: "La".to_string(),
             qualifier: Some("Pkg".to_string()),
             expected_kinds: typed_by("part"),
+            only_expected: true,
             creates: Some("part"),
         }
     );

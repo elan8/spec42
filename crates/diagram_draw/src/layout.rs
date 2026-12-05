@@ -128,8 +128,18 @@ fn behavior_scene(prepared: &Value, behavior_layout: &Value) -> Value {
             Some(out)
         })
         .collect::<Vec<_>>();
+    let unplaced = as_array(field(prepared, "nodes"))
+        .iter()
+        .map(|node| as_string(field(node, "id"), ""))
+        .filter(|id| positions.get(id).is_none())
+        .collect::<std::collections::HashSet<_>>();
+    // Nor is a line to or from such a node.
     let edges = as_array(field(prepared, "edges"))
         .iter()
+        .filter(|edge| {
+            !unplaced.contains(&as_string(field(edge, "source"), ""))
+                && !unplaced.contains(&as_string(field(edge, "target"), ""))
+        })
         .map(|edge| {
             let id = as_string(field(edge, "id"), "");
             let mut out = edge.clone();
@@ -3967,7 +3977,7 @@ mod drawn_scene_tests {
                 { "id": "placed", "label": "p", "kind": "action" },
                 { "id": "unplaced", "label": "u", "kind": "action" },
             ],
-            "edges": [],
+            "edges": [{ "id": "e", "source": "placed", "target": "unplaced", "kind": "succession" }],
         });
         let layout = json!({ "positions": {
             "placed": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 }
@@ -3978,6 +3988,7 @@ mod drawn_scene_tests {
             .map(|node| as_string(field(node, "id"), ""))
             .collect::<Vec<_>>();
         assert_eq!(ids, ["placed"]);
+        assert!(as_array(field(&scene, "edges")).is_empty());
         serde_json::from_value::<crate::types::LaidOutScene>(scene).expect("a decodable scene");
     }
 }
