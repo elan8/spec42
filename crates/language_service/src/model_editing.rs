@@ -453,7 +453,6 @@ impl<'w, W: WorkspaceSnapshot> Sources<'w, W> {
     }
 }
 
-/// The position `text` ends at when written from `start`.
 /// What a prepared insertion shows to edit: a view's default name, else nothing.
 fn default_name(member: &NewMember) -> String {
     match member {
@@ -533,6 +532,7 @@ fn insert(
     Ok((vec![(location, text)], at))
 }
 
+/// The position `text` ends at when written from `start`.
 fn advance(start: TextPosition, text: &str) -> TextPosition {
     match text.rsplit_once('\n') {
         Some((before, last)) => TextPosition::new(

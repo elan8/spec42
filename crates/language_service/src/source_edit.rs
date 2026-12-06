@@ -69,7 +69,8 @@ pub(crate) fn semicolon_body_insertion(
 }
 
 /// Where and how to write `statement` on its own line right after the declaration that ends at
-/// `declaration`, at the indentation of the line that declaration starts on.
+/// `declaration`, at the indentation of the line that declaration starts on. Written right after
+/// the declaration, on lines of its own, when more follows it on its last line.
 pub(crate) fn after_declaration_insertion(
     text: &str,
     declaration: TextRange,
@@ -77,7 +78,15 @@ pub(crate) fn after_declaration_insertion(
 ) -> (TextPosition, String) {
     let indent = indent(text, declaration.start.line).to_owned();
     let statement = indented(statement, &indent);
-    if (declaration.end.line as usize) + 1 < text.lines().count() || text.ends_with('\n') {
+    let end_line = line(text, declaration.end.line);
+    let rest = crate::text::position_to_byte_offset(end_line, 0, declaration.end.character)
+        .map_or("", |offset| &end_line[offset..])
+        .trim();
+    if !rest.is_empty() && !rest.starts_with("//") {
+        // More is written after the declaration on its line, such as the `}` of a namespace
+        // declared on one line: the line after it may be outside that namespace.
+        (declaration.end, format!("\n{indent}{statement}\n{indent}"))
+    } else if (declaration.end.line as usize) + 1 < text.lines().count() || text.ends_with('\n') {
         (
             TextPosition::new(declaration.end.line + 1, 0),
             format!("{indent}{statement}\n"),

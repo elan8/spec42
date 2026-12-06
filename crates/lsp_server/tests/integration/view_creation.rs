@@ -325,6 +325,18 @@ fn a_part_gets_an_interconnection_and_a_structure_view_right_after_it() {
 }
 
 #[test]
+fn a_view_of_an_element_closed_on_its_line_stays_in_its_package() {
+    let text = "package Plant { part def Pump { part rotor; } }\n";
+    let (mut model, _stdlib, _root) = Model::open(text, json!([]));
+    let (_, view) = model.create("Pump", "Create View: Interconnection View");
+    // Written before the package's `}`, not on the line after it, outside the package.
+    assert!(model.text.trim_end().ends_with("}\n }"), "{}", model.text);
+    assert_eq!(view, "Plant::pumpConnections");
+    let names = model.node_names(&view);
+    assert!(names.iter().any(|node| node == "rotor"), "{names:?}");
+}
+
+#[test]
 fn behaviour_and_use_case_views_show_their_subject() {
     let (mut model, _stdlib, _root) = Model::open(MODEL, json!([]));
     let (inserted, view) = model.create("Modes", "Create View: State Transition View");

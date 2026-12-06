@@ -419,6 +419,8 @@ async function renderCurrent(message: RenderMessage, generation: number, signal:
 
   if (message.placeholder) {
     showLimitations();
+    // A failed or empty panel offers no views of the model it no longer shows.
+    if (!message.loading) showViewSuggestions([]);
     if (!isCurrentRender(generation, signal)) return;
     clearRenderState();
     canvas.replaceChildren(message.loading ? withLoading(message.placeholder) : withText(message.placeholder));

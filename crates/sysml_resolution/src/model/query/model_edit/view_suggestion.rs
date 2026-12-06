@@ -249,7 +249,6 @@ impl<D> SemanticModel<D> {
                 })
             })
         };
-        let mut subjects = Vec::new();
         // Workspace documents only, so the bundled libraries are never walked.
         let workspace = (0..self.storage.documents.len())
             .filter_map(|index| crate::model::DocumentIdx::from_index(index).ok())
@@ -266,6 +265,7 @@ impl<D> SemanticModel<D> {
             })
             .filter(|id| top_level(*id))
             .collect::<Vec<_>>();
+        let mut candidates = Vec::new();
         for id in workspace {
             let members = if self.view_subject_kind(id) == Some(ElementKind::Package) {
                 self.child_declarations(id).to_vec()
@@ -273,21 +273,25 @@ impl<D> SemanticModel<D> {
                 Vec::new()
             };
             for candidate in std::iter::once(id).chain(members) {
-                let Some(symbol) = self.symbol_id(candidate) else {
-                    continue;
-                };
-                let open = self
-                    .view_suggestions(symbol)
-                    .iter()
-                    .any(|suggestion| suggestion.existing.is_none());
-                if let (true, Some(target)) = (open, self.declaration_target(candidate)) {
-                    subjects.push((symbol, target.location));
+                if let (Some(symbol), Some(target)) = (
+                    self.symbol_id(candidate),
+                    self.declaration_target(candidate),
+                ) {
+                    candidates.push((symbol, target.location));
                 }
             }
         }
-        subjects.sort_by(|left, right| self.location_order(&left.1, &right.1));
-        subjects.truncate(limit);
-        subjects.into_boxed_slice()
+        // In source order, so the views of only as many elements as are suggested are sought.
+        candidates.sort_by(|left, right| self.location_order(&left.1, &right.1));
+        candidates
+            .into_iter()
+            .filter(|(symbol, _)| {
+                self.view_suggestions(*symbol)
+                    .iter()
+                    .any(|suggestion| suggestion.existing.is_none())
+            })
+            .take(limit)
+            .collect()
     }
 
     fn view_subject_kind(&self, declaration: DeclarationId) -> Option<ElementKind> {

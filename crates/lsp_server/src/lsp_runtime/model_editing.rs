@@ -375,16 +375,20 @@ impl Backend {
                     node: node.presentation_key.clone(),
                 })
                 .collect::<Vec<_>>();
+            // A view draws one element at many occurrences: each element is asked once.
+            let mut fits = HashMap::new();
             let viewable = context
                 .nodes
                 .iter()
                 .filter(|node| {
                     node.path.last().is_some_and(|element| {
-                        !context
-                            .publication
-                            .edits()
-                            .view_suggestions(*element)
-                            .is_empty()
+                        *fits.entry(*element).or_insert_with(|| {
+                            !context
+                                .publication
+                                .edits()
+                                .view_suggestions(*element)
+                                .is_empty()
+                        })
                     })
                 })
                 .map(|node| ViewEditTarget::CreateView {
