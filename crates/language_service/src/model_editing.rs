@@ -75,15 +75,42 @@ pub fn model_edit(
     let model = workspace
         .published_model()
         .ok_or_else(ModelEditError::stale)?;
-    let plan = model
+    edit_in(&Sources::new(workspace, model), target, value)
+}
+
+/// Which of `targets` can be edited: `model_edit` without a value for each. One check of each
+/// document's text serves them all, and each distinct target is planned once: a view draws one
+/// element at many occurrences, and whether it can be renamed, deleted or given a member does not
+/// depend on which occurrence asks.
+pub fn editable_targets(
+    workspace: &impl WorkspaceSnapshot,
+    targets: impl IntoIterator<Item = EditTarget>,
+) -> Vec<bool> {
+    let Some(model) = workspace.published_model() else {
+        return targets.into_iter().map(|_| false).collect();
+    };
+    let sources = Sources::new(workspace, model);
+    let mut planned = std::collections::HashMap::new();
+    targets
+        .into_iter()
+        .map(|target| {
+            *planned
+                .entry(target.clone())
+                .or_insert_with(|| edit_in(&sources, target, None).is_ok())
+        })
+        .collect()
+}
+
+fn edit_in<W: WorkspaceSnapshot>(
+    sources: &Sources<'_, W>,
+    target: EditTarget,
+    value: Option<&str>,
+) -> Result<ModelEdit, ModelEditError> {
+    let plan = sources
+        .model
         .edits()
         .plan(target.clone(), value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
-    let sources = Sources {
-        workspace,
-        model,
-        current: Default::default(),
-    };
     let mut created = None;
     let (anchor, current, replacements) = match plan {
         EditPlan::Rename {
@@ -232,7 +259,7 @@ pub fn model_edit(
             let authored = sources.slice(body)?;
             let current = documentation_text(authored);
             let replacements = value
-                .map(|text| documentation_body(&sources, body, authored, text))
+                .map(|text| documentation_body(sources, body, authored, text))
                 .transpose()?
                 .into_iter()
                 .map(|text| (body, text))
@@ -285,9 +312,22 @@ struct Sources<'w, W> {
     /// Documents whose editor text was already found to be the published text.
     current:
         std::cell::RefCell<std::collections::BTreeSet<sysml_query::resolved_slice::DocumentId>>,
+    /// The line starts of the documents a location was sought in.
+    lines: std::cell::RefCell<
+        BTreeMap<sysml_query::resolved_slice::DocumentId, std::rc::Rc<crate::text::LineStarts>>,
+    >,
 }
 
-impl<W: WorkspaceSnapshot> Sources<'_, W> {
+impl<'w, W: WorkspaceSnapshot> Sources<'w, W> {
+    fn new(workspace: &'w W, model: &'w PublishedModel) -> Self {
+        Self {
+            workspace,
+            model,
+            current: Default::default(),
+            lines: Default::default(),
+        }
+    }
+
     fn uri(
         &self,
         document: sysml_query::resolved_slice::DocumentId,
@@ -332,8 +372,27 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
 
     fn slice(&self, location: SourceLocation) -> Result<&str, ModelEditError> {
         let text = self.text(location.document)?;
-        let (start, end) = byte_range(text, location.range).ok_or_else(ModelEditError::stale)?;
+        let (start, end) = self.byte_range(location)?;
         Ok(&text[start..end])
+    }
+
+    /// The byte offsets of `location` in its document's published text.
+    fn byte_range(&self, location: SourceLocation) -> Result<(usize, usize), ModelEditError> {
+        let text = self.text(location.document)?;
+        let lines = std::rc::Rc::clone(
+            self.lines
+                .borrow_mut()
+                .entry(location.document)
+                .or_insert_with(|| std::rc::Rc::new(crate::text::LineStarts::new(text))),
+        );
+        let offset =
+            |position: TextPosition| lines.byte_offset(text, position.line, position.character);
+        let range = location.range;
+        let (start, end) = (offset(range.start), offset(range.end));
+        start
+            .zip(end)
+            .filter(|(start, end)| start <= end && text.get(*start..*end).is_some())
+            .ok_or_else(ModelEditError::stale)
     }
 
     /// The edits for `replacements`, provided each document still parses cleanly with them.
@@ -358,8 +417,7 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             let mut candidate = String::with_capacity(source.len());
             let mut cursor = 0;
             for (location, text) in &replacements {
-                let (start, end) =
-                    byte_range(source, location.range).ok_or_else(ModelEditError::stale)?;
+                let (start, end) = self.byte_range(*location)?;
                 if start < cursor {
                     return Err(ModelEditError::new(
                         "overlap",
@@ -512,14 +570,6 @@ fn deletion_range(text: &str, range: TextRange) -> TextRange {
     }
 }
 
-fn byte_range(text: &str, range: TextRange) -> Option<(usize, usize)> {
-    let offset = |position: TextPosition| {
-        crate::text::position_to_byte_offset(text, position.line, position.character)
-    };
-    let (start, end) = (offset(range.start)?, offset(range.end)?);
-    (start <= end && text.get(start..end).is_some()).then_some((start, end))
-}
-
 /// The documentation as the modeller reads it: without the comment's line margins.
 fn documentation_text(body: &str) -> String {
     let lines = body.split('\n').collect::<Vec<_>>();
@@ -569,7 +619,7 @@ fn documentation_body<W: WorkspaceSnapshot>(
         Some((_, tail)) if tail.trim().is_empty() => tail.to_owned(),
         _ => {
             let source = sources.text(body.document)?;
-            let (start, _) = byte_range(source, body.range).ok_or_else(ModelEditError::stale)?;
+            let (start, _) = sources.byte_range(body)?;
             let line = source[..start].rsplit('\n').next().unwrap_or_default();
             let indent = &line[..line.len() - line.trim_start().len()];
             format!("{indent} ")

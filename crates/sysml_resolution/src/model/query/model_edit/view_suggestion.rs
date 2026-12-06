@@ -250,10 +250,23 @@ impl<D> SemanticModel<D> {
             })
         };
         let mut subjects = Vec::new();
-        for id in (0..self.storage.declarations.len())
-            .filter_map(|index| DeclarationId::from_index(index).ok())
-            .filter(|id| top_level(*id) && self.editable_declaration_id(*id))
-        {
+        // Workspace documents only, so the bundled libraries are never walked.
+        let workspace = (0..self.storage.documents.len())
+            .filter_map(|index| crate::model::DocumentIdx::from_index(index).ok())
+            .filter(|document| {
+                self.storage
+                    .document(*document)
+                    .is_some_and(|record| record.role == source_identity::SourceRole::Workspace)
+            })
+            .flat_map(|document| {
+                self.documents
+                    .document_declarations(document)
+                    .iter()
+                    .copied()
+            })
+            .filter(|id| top_level(*id))
+            .collect::<Vec<_>>();
+        for id in workspace {
             let members = if self.view_subject_kind(id) == Some(ElementKind::Package) {
                 self.child_declarations(id).to_vec()
             } else {
@@ -319,47 +332,65 @@ impl<D> SemanticModel<D> {
 
     /// A workspace view that already shows `subject` the way `view` would: typed by the same
     /// view definition, rendered the same way, and exposing the subject in the same form.
+    ///
+    /// Found from the subject's own references, so its cost is the number of references to the
+    /// subject, never the size of the model: an `expose` names the subject, and the view owns the
+    /// `expose`.
     fn existing_view(&self, subject: DeclarationId, view: SuggestedView) -> Option<SymbolId> {
-        let definition = self.library_element(view.definition())?;
-        let definition_symbol = self.symbol_id(definition)?;
+        use crate::model::{DeclarationKind, ReferenceKind};
+        let definition = self.symbol_id(self.library_element(view.definition())?)?;
         let rendering = view
             .rendering()
             .and_then(|rendering| self.symbol_id(self.library_element(rendering)?));
         let exposure = view.exposure();
-        (0..self.storage.declarations.len())
-            .filter_map(|index| DeclarationId::from_index(index).ok())
-            .filter(|id| {
-                self.storage.declaration(*id).is_some_and(|declaration| {
-                    declaration.kind == crate::model::DeclarationKind::ViewUsage
-                })
-            })
-            .filter(|id| self.editable_declaration_id(*id))
-            .filter_map(|id| Some((id, self.symbol_id(id)?)))
-            .find(|(id, symbol)| {
-                let typed = match self.direct_types(*symbol).answer {
-                    crate::QueryAnswer::Resolved(types) => types.iter().any(|typing| {
-                        typing.symbol == definition_symbol
-                            || matches!(
-                                self.all_supertypes(
-                                    typing.symbol,
-                                    crate::SpecializationScope::Subclassification,
-                                )
-                                .answer,
-                                crate::QueryAnswer::Resolved(supertypes)
-                                    if supertypes.contains(&definition_symbol)
-                            )
-                    }),
-                    _ => false,
+        self.reverse_references
+            .references(subject)
+            .iter()
+            .filter_map(|id| {
+                let reference = self.storage.references.get(id.index())?;
+                let form = match (reference.flags.wildcard, reference.flags.recursive) {
+                    (false, false) => Exposure::Element,
+                    (true, false) => Exposure::Members,
+                    (false, true) => Exposure::Recursive,
+                    (true, true) => return None,
                 };
-                let rendered = match self.view_rendering(*symbol).answer {
-                    crate::QueryAnswer::Resolved(found) => {
-                        found.map(|found| found.referenced_rendering) == rendering
-                    }
-                    _ => false,
-                };
-                typed && rendered && self.authored_exposures(*id).contains(&(subject, exposure))
+                let expose = self.storage.declaration(reference.source)?;
+                (reference.kind == ReferenceKind::ViewExpose
+                    && form == exposure
+                    && expose.kind == DeclarationKind::Expose)
+                    .then_some(expose.owner?)
             })
-            .map(|(_, symbol)| symbol)
+            .filter(|owner| {
+                self.storage
+                    .declaration(*owner)
+                    .is_some_and(|declaration| declaration.kind == DeclarationKind::ViewUsage)
+                    && self.editable_declaration_id(*owner)
+            })
+            .filter_map(|owner| self.symbol_id(owner))
+            .find(|candidate| {
+                self.typed_by_definition(*candidate, definition)
+                    && matches!(
+                        self.view_rendering(*candidate).answer,
+                        crate::QueryAnswer::Resolved(found)
+                            if found.as_ref().map(|found| found.referenced_rendering) == rendering
+                    )
+            })
+    }
+
+    /// Whether `view` is typed by `definition`, directly or through a definition that
+    /// specializes it.
+    fn typed_by_definition(&self, view: SymbolId, definition: SymbolId) -> bool {
+        let crate::QueryAnswer::Resolved(types) = self.direct_types(view).answer else {
+            return false;
+        };
+        types.iter().any(|typing| {
+            typing.symbol == definition
+                || matches!(
+                    self.all_supertypes(typing.symbol, crate::SpecializationScope::Subclassification)
+                        .answer,
+                    crate::QueryAnswer::Resolved(supertypes) if supertypes.contains(&definition)
+                )
+        })
     }
 
     fn editable_declaration_id(&self, id: DeclarationId) -> bool {
@@ -367,39 +398,6 @@ impl<D> SemanticModel<D> {
             .declaration(id)
             .and_then(|declaration| self.storage.document(declaration.document))
             .is_some_and(|document| document.role == source_identity::SourceRole::Workspace)
-    }
-
-    /// Each `expose` of `view` whose target resolves, with the form it is written in.
-    fn authored_exposures(&self, view: DeclarationId) -> Vec<(DeclarationId, Exposure)> {
-        use crate::model::{DeclarationKind, ReferenceKind};
-        self.child_declarations(view)
-            .iter()
-            .copied()
-            .filter(|child| {
-                self.storage
-                    .declaration(*child)
-                    .is_some_and(|declaration| declaration.kind == DeclarationKind::Expose)
-            })
-            .flat_map(|exposure| self.outgoing_reference_ids(exposure).iter().copied())
-            .filter_map(|reference_id| {
-                let reference = self.storage.references.get(reference_id.index())?;
-                if reference.kind != ReferenceKind::ViewExpose {
-                    return None;
-                }
-                let crate::resolve::results::ResolutionStatus::Resolved(target) =
-                    self.resolution.outcome(reference_id)?
-                else {
-                    return None;
-                };
-                let form = match (reference.flags.wildcard, reference.flags.recursive) {
-                    (false, false) => Exposure::Element,
-                    (true, false) => Exposure::Members,
-                    (false, true) => Exposure::Recursive,
-                    (true, true) => return None,
-                };
-                Some((target, form))
-            })
-            .collect()
     }
 
     /// `<subject><Suffix>`, starting lower case as a usage's name does, with a number added

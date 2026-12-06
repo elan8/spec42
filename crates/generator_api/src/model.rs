@@ -332,7 +332,19 @@ pub struct GeneratorModelView {
             ),
         >,
     >,
+    /// The semantic projections of the views most recently asked about, newest last. One view's
+    /// nodes, table rows, matrix and layout keys are each read from its projection, and an edit
+    /// asks for several of them, so a view is projected once, not once per question.
+    semantic_views: Mutex<
+        Vec<(
+            String,
+            Arc<sysml_query::resolved_slice::DiagramViewProjection>,
+        )>,
+    >,
 }
+
+/// How many views' semantic projections a model view keeps.
+const SEMANTIC_VIEW_CACHE: usize = 4;
 
 impl std::fmt::Debug for GeneratorModelView {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -375,6 +387,7 @@ impl GeneratorModelView {
             handles: Mutex::new(HashMap::new()),
             diagram_handle_kinds: Mutex::new(HashMap::new()),
             default_view_handles: Mutex::new(HashMap::new()),
+            semantic_views: Mutex::new(Vec::new()),
         })
     }
 
@@ -1228,8 +1241,36 @@ impl GeneratorModelView {
         Ok((document.to_owned(), name.to_owned()))
     }
 
-    /// The semantic projection of catalog view `handle`, as its diagram kind projects it.
+    /// The semantic projection of catalog view `handle`, projected once while it stays among the
+    /// views most recently asked about.
     fn semantic_view(
+        &self,
+        handle: &str,
+    ) -> Result<Arc<sysml_query::resolved_slice::DiagramViewProjection>, ModelQueryError> {
+        let cached = |views: &Vec<(String, Arc<_>)>| {
+            views
+                .iter()
+                .find(|(candidate, _)| candidate == handle)
+                .map(|(_, view)| Arc::clone(view))
+        };
+        if let Some(view) = cached(&self.semantic_views.lock().expect("view cache poisoned")) {
+            return Ok(view);
+        }
+        // Projected outside the lock, so other views stay available meanwhile.
+        let view = Arc::new(self.project_semantic_view(handle)?);
+        let mut views = self.semantic_views.lock().expect("view cache poisoned");
+        if let Some(view) = cached(&views) {
+            return Ok(view);
+        }
+        if views.len() >= SEMANTIC_VIEW_CACHE {
+            views.remove(0);
+        }
+        views.push((handle.to_owned(), Arc::clone(&view)));
+        Ok(view)
+    }
+
+    /// The semantic projection of catalog view `handle`, as its diagram kind projects it.
+    fn project_semantic_view(
         &self,
         handle: &str,
     ) -> Result<sysml_query::resolved_slice::DiagramViewProjection, ModelQueryError> {
@@ -1282,10 +1323,19 @@ impl GeneratorModelView {
     /// the order the rendered grid lists them, and the relationships its cells show.
     pub fn diagram_matrix(&self, handle: &str) -> Result<DiagramMatrix, ModelQueryError> {
         use spec42_generator_protocol::{DiagramGridLayout, DiagramMatrixRows, DiagramRendering};
-        let projection = self.diagram_view(handle)?;
         let unsupported = || {
             ModelQueryError::Unsupported("the selected view is not a relationship matrix".into())
         };
+        // Told from the semantic projection, so a view that is not a matrix is not projected
+        // again for the product.
+        let semantic = self.semantic_view(handle)?;
+        if !matches!(
+            semantic.rendering,
+            Some(sysml_query::resolved_slice::DiagramRendering::Matrix { .. })
+        ) {
+            return Err(unsupported());
+        }
+        let projection = self.diagram_view(handle)?;
         let Some(DiagramRendering::Matrix { selection, .. }) = projection.rendering else {
             return Err(unsupported());
         };
@@ -1298,7 +1348,6 @@ impl GeneratorModelView {
         else {
             return Err(unsupported());
         };
-        let semantic = self.semantic_view(handle)?;
         let occurrences = semantic
             .elements
             .iter()
@@ -1360,7 +1409,8 @@ impl GeneratorModelView {
     ) -> Result<Box<[sysml_query::resolved_slice::DiagramTableRow]>, ModelQueryError> {
         self.semantic_view(handle)?
             .element_table
-            .map(|table| table.rows)
+            .as_ref()
+            .map(|table| table.rows.clone())
             .ok_or_else(|| {
                 ModelQueryError::Unsupported("the selected view has no element table".to_owned())
             })
@@ -1374,12 +1424,25 @@ impl GeneratorModelView {
         handle: &str,
         expanded: &[String],
     ) -> Result<DiagramViewProjection, ModelQueryError> {
+        // A catalog or default view with nothing expanded is the semantic projection that edits
+        // read, so the two share it.
+        if expanded.is_empty()
+            && (self.default_view(handle).is_some()
+                || self
+                    .diagram_handle_kinds
+                    .lock()
+                    .expect("generator handle index poisoned")
+                    .contains_key(handle))
+        {
+            let projection = self.semantic_view(handle)?;
+            return self.diagram_projection(handle, &projection);
+        }
         if let Some((document, kind)) = self.default_view(handle) {
             let projection = outcome(
                 self.model.diagrams().default_view(document, kind),
                 "default diagram view",
             )?;
-            return self.diagram_projection(handle, projection);
+            return self.diagram_projection(handle, &projection);
         }
         let identity = self.resolve_handle(handle)?;
         let kind = self
@@ -1397,7 +1460,7 @@ impl GeneratorModelView {
                 .view_expanding(identity, kind, &is_expanded),
             "diagram view",
         )?;
-        self.diagram_projection(handle, projection)
+        self.diagram_projection(handle, &projection)
     }
 
     /// The summary of a default view, which no element authors: its reference names the document
@@ -1425,7 +1488,7 @@ impl GeneratorModelView {
     fn diagram_projection(
         &self,
         handle: &str,
-        projection: sysml_query::resolved_slice::DiagramViewProjection,
+        projection: &sysml_query::resolved_slice::DiagramViewProjection,
     ) -> Result<DiagramViewProjection, ModelQueryError> {
         let view = match &projection.view {
             DiagramProjectedView::Authored(entry) => DiagramViewSummary {
@@ -1967,6 +2030,7 @@ impl GeneratorModelView {
             .collect::<Result<Vec<_>, ModelQueryError>>()?;
         let rendering = projection
             .rendering
+            .clone()
             .map(|rendering| self.diagram_rendering(rendering))
             .transpose()?;
         let interconnection_metadata = (view.kind == DiagramViewKind::GeneralView
@@ -2030,6 +2094,7 @@ impl GeneratorModelView {
             rendering,
             element_table: projection
                 .element_table
+                .clone()
                 .map(|table| self.diagram_element_table(table))
                 .transpose()?,
             textual_notation: projection

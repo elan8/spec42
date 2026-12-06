@@ -18,33 +18,52 @@ pub fn utf16_len(text: &str) -> u32 {
 /// Positions are expressed in UTF-16 code units, so this helper only returns offsets that
 /// land on valid UTF-8 boundaries.
 pub fn position_to_byte_offset(source: &str, line: u32, character: u32) -> Option<usize> {
-    let lines: Vec<&str> = source.split('\n').collect();
-    let line_str = *lines.get(line as usize)?;
-    let target_utf16 = character;
-    let mut seen_utf16 = 0u32;
-    let mut byte_in_line = line_str.len();
+    let line_start = if line == 0 {
+        0
+    } else {
+        source
+            .match_indices('\n')
+            .nth(line as usize - 1)
+            .map(|(at, _)| at + 1)?
+    };
+    offset_in_line(source, line_start, character)
+}
 
-    for (byte_idx, ch) in line_str.char_indices() {
-        if seen_utf16 == target_utf16 {
-            byte_in_line = byte_idx;
-            break;
+/// Where each line of a text starts, so many positions in one text are converted to byte
+/// offsets without scanning it from the start for each.
+pub struct LineStarts(Box<[usize]>);
+
+impl LineStarts {
+    pub fn new(source: &str) -> Self {
+        Self(
+            std::iter::once(0)
+                .chain(source.match_indices('\n').map(|(at, _)| at + 1))
+                .collect(),
+        )
+    }
+
+    /// [`position_to_byte_offset`] in `source`, the text these line starts were taken from.
+    pub fn byte_offset(&self, source: &str, line: u32, character: u32) -> Option<usize> {
+        offset_in_line(source, *self.0.get(line as usize)?, character)
+    }
+}
+
+/// The byte offset of UTF-16 `character` in the line of `source` starting at `line_start`, which
+/// may also be the line's end.
+fn offset_in_line(source: &str, line_start: usize, character: u32) -> Option<usize> {
+    let rest = source.get(line_start..)?;
+    let line = rest.split('\n').next().unwrap_or_default();
+    let mut seen_utf16 = 0u32;
+    for (byte, ch) in line.char_indices() {
+        if seen_utf16 == character {
+            return Some(line_start + byte);
         }
         seen_utf16 += ch.len_utf16() as u32;
-        if seen_utf16 > target_utf16 {
+        if seen_utf16 > character {
             return None;
         }
     }
-    let line_utf16_len = line_str.encode_utf16().count() as u32;
-    if seen_utf16 != target_utf16 && target_utf16 != line_utf16_len {
-        return None;
-    }
-
-    let line_start = lines
-        .iter()
-        .take(line as usize)
-        .map(|l| l.len() + 1)
-        .sum::<usize>();
-    Some(line_start + byte_in_line)
+    (seen_utf16 == character).then_some(line_start + line.len())
 }
 /// The exact document end, including a final empty line, in UTF-16 editor coordinates.
 pub fn document_end(source: &str) -> TextPosition {

@@ -5,7 +5,7 @@
 //! as one versioned workspace edit. It decides nothing about what is editable: that is the
 //! planner's answer, and the affordances request asks the same planner.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -391,7 +391,7 @@ impl Backend {
                     node: node.presentation_key.clone(),
                 })
                 .collect::<Vec<_>>();
-            context
+            let candidates = context
                 .rows
                 .as_deref()
                 .unwrap_or_default()
@@ -416,11 +416,17 @@ impl Backend {
                 .chain(context.rows.is_some().then_some(ViewEditTarget::AddRow))
                 .chain(cells)
                 .chain(nodes)
-                .filter(|target| {
-                    context.edit_target(target.clone()).is_ok_and(|target| {
-                        language_service::model_editing::model_edit(&snapshot, target, None).is_ok()
-                    })
-                })
+                .filter_map(|target| Some((context.edit_target(target.clone()).ok()?, target)))
+                .collect::<Vec<_>>();
+            // One check of the sources for every target the view could offer.
+            let editable = language_service::model_editing::editable_targets(
+                &snapshot,
+                candidates.iter().map(|(target, _)| target.clone()),
+            );
+            candidates
+                .into_iter()
+                .zip(editable)
+                .filter_map(|((_, target), editable)| editable.then_some(target))
                 .chain(connectable)
                 .chain(viewable)
                 .collect::<Vec<_>>()
@@ -464,10 +470,16 @@ impl Backend {
                     Err(other) => Err(Error::invalid_params(other.to_string())),
                 }
             }
+            let nodes = model.diagram_nodes(&handle).map_err(error)?;
             Ok::<_, Error>(ViewContext {
                 publication,
                 view: model.diagram_view_identity(&handle).map_err(error)?,
-                nodes: model.diagram_nodes(&handle).map_err(error)?,
+                node_keys: nodes
+                    .iter()
+                    .enumerate()
+                    .map(|(index, node)| (node.presentation_key.clone(), index))
+                    .collect(),
+                nodes,
                 rows: optional(model.diagram_table_rows(&handle))?,
                 matrix: optional(model.diagram_matrix(&handle))?,
             })
@@ -484,6 +496,8 @@ struct ViewContext {
     /// `None` for a default view, which the model does not declare.
     view: Option<SymbolId>,
     nodes: Vec<generator_api::DiagramNodeAddress>,
+    /// Where each node's presentation key is in `nodes`.
+    node_keys: HashMap<String, usize>,
     /// `None` for a view that does not render as an element table.
     rows: Option<Box<[DiagramTableRow]>>,
     matrix: Option<generator_api::DiagramMatrix>,
@@ -511,10 +525,9 @@ impl ViewContext {
     /// The semantic target a view address names.
     fn edit_target(&self, target: ViewEditTarget) -> Result<EditTarget> {
         let path = |key: &str| {
-            self.nodes
-                .iter()
-                .find(|candidate| candidate.presentation_key == key)
-                .map(|candidate| candidate.path.clone())
+            self.node_keys
+                .get(key)
+                .map(|&index| self.nodes[index].path.clone())
                 .ok_or_else(|| refusal("unresolved", "The selected diagram node is unavailable."))
         };
         let node = |key: &str| {

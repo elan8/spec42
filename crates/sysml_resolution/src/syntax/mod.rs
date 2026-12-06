@@ -199,6 +199,15 @@ use serde::{Deserialize, Serialize};
 impl ParsedSource {
     /// The document outline, as the grammar sees it.
     pub fn outline(&self) -> Vec<SyntaxOutlineNode> {
+        self.outline_nodes().to_vec()
+    }
+
+    /// The outline, borrowed from this revision, which builds it once.
+    fn outline_nodes(&self) -> &[SyntaxOutlineNode] {
+        self.memoised_outline(|parsed| parsed.project_outline().into_boxed_slice())
+    }
+
+    fn project_outline(&self) -> Vec<SyntaxOutlineNode> {
         fn project(
             parsed: &ParsedSource,
             mut node: SyntaxOutlineNode,
@@ -247,7 +256,7 @@ impl ParsedSource {
                 }
             })
         }
-        find(&self.outline(), start).cloned()
+        find(self.outline_nodes(), start).cloned()
     }
 
     /// Every declaration whose extent covers `line`, outermost first.
@@ -265,7 +274,7 @@ impl ParsedSource {
             }
         }
         let mut out = Vec::new();
-        descend(&self.outline(), line, &mut out);
+        descend(self.outline_nodes(), line, &mut out);
         out
     }
 
