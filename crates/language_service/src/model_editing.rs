@@ -75,15 +75,42 @@ pub fn model_edit(
     let model = workspace
         .published_model()
         .ok_or_else(ModelEditError::stale)?;
-    let plan = model
+    edit_in(&Sources::new(workspace, model), target, value)
+}
+
+/// Which of `targets` can be edited: `model_edit` without a value for each. One check of each
+/// document's text serves them all, and each distinct target is planned once: a view draws one
+/// element at many occurrences, and whether it can be renamed, deleted or given a member does not
+/// depend on which occurrence asks.
+pub fn editable_targets(
+    workspace: &impl WorkspaceSnapshot,
+    targets: impl IntoIterator<Item = EditTarget>,
+) -> Vec<bool> {
+    let Some(model) = workspace.published_model() else {
+        return targets.into_iter().map(|_| false).collect();
+    };
+    let sources = Sources::new(workspace, model);
+    let mut planned = std::collections::HashMap::new();
+    targets
+        .into_iter()
+        .map(|target| {
+            *planned
+                .entry(target.clone())
+                .or_insert_with(|| edit_in(&sources, target, None).is_ok())
+        })
+        .collect()
+}
+
+fn edit_in<W: WorkspaceSnapshot>(
+    sources: &Sources<'_, W>,
+    target: EditTarget,
+    value: Option<&str>,
+) -> Result<ModelEdit, ModelEditError> {
+    let plan = sources
+        .model
         .edits()
         .plan(target.clone(), value)
         .map_err(|refusal| ModelEditError::new(refusal.code(), refusal.message(&target)))?;
-    let sources = Sources {
-        workspace,
-        model,
-        current: Default::default(),
-    };
     let mut created = None;
     let (anchor, current, replacements) = match plan {
         EditPlan::Rename {
@@ -130,56 +157,32 @@ pub fn model_edit(
             };
             // Without a value too, so a member is offered only where it can be placed.
             insertion("")?;
-            let replacements = value
-                .map(|name| {
-                    let statement = match &member {
-                        NewMember::Usage { kind, typed_by } => match typed_by {
-                            Some(definition) => {
-                                format!("{} {name} : {definition};", kind.keyword())
-                            }
-                            None => format!("{} {name};", kind.keyword()),
-                        },
-                        NewMember::Satisfy { requirement, by } => {
-                            format!("satisfy {requirement} by {by};")
-                        }
-                        NewMember::Expose { element } => format!("expose {element};"),
-                        NewMember::Connect {
-                            from,
-                            to,
-                            interface: None,
-                        } => format!("connect {from} to {to};"),
-                        NewMember::Connect {
-                            from,
-                            to,
-                            interface: Some(interface),
-                        } => format!("interface : {interface} connect {from} to {to};"),
-                    };
-                    let (range, text) = insertion(&statement)?;
-                    Ok::<_, ModelEditError>((SourceLocation { range, ..owner }, text))
-                })
-                .transpose()?
-                .into_iter()
-                .collect::<Vec<_>>();
-            if let (Some(qualified_name), Some((location, text)), Some(name)) =
-                (created_name, replacements.first(), value)
-            {
-                // The new member starts at the first non-blank character of the inserted line
-                // that declares it.
-                let declared = [format!(" {name};"), format!(" {name} :")];
-                if let Some(name_at) = declared
-                    .iter()
-                    .find_map(|spelled| text.find(spelled.as_str()))
-                {
-                    let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
-                    let line = &text[line_start..];
-                    let content = line_start + (line.len() - line.trim_start().len());
-                    created = Some((
-                        qualified_name,
-                        advance(location.range.start, &text[..content]),
-                    ));
-                }
-            }
-            (owner, String::new(), replacements)
+            let (replacements, declared) = insert(&member, value, |statement| {
+                let (range, text) = insertion(statement)?;
+                Ok((SourceLocation { range, ..owner }, text))
+            })?;
+            created = declared.and_then(|at| Some((created_name?, at)));
+            (owner, default_name(&member), replacements)
+        }
+        EditPlan::InsertAfter {
+            sibling,
+            member,
+            created: created_name,
+        } => {
+            let text = sources.text(sibling.document)?;
+            let (replacements, declared) = insert(&member, value, |statement| {
+                let (at, text) =
+                    crate::source_edit::after_declaration_insertion(text, sibling.range, statement);
+                Ok((
+                    SourceLocation {
+                        range: TextRange::new(at, at),
+                        ..sibling
+                    },
+                    text,
+                ))
+            })?;
+            created = declared.and_then(|at| Some((created_name?, at)));
+            (sibling, default_name(&member), replacements)
         }
         EditPlan::DeleteDeclaration { declaration } => {
             let current = sources.slice(declaration)?.to_owned();
@@ -256,7 +259,7 @@ pub fn model_edit(
             let authored = sources.slice(body)?;
             let current = documentation_text(authored);
             let replacements = value
-                .map(|text| documentation_body(&sources, body, authored, text))
+                .map(|text| documentation_body(sources, body, authored, text))
                 .transpose()?
                 .into_iter()
                 .map(|text| (body, text))
@@ -309,9 +312,22 @@ struct Sources<'w, W> {
     /// Documents whose editor text was already found to be the published text.
     current:
         std::cell::RefCell<std::collections::BTreeSet<sysml_query::resolved_slice::DocumentId>>,
+    /// The line starts of the documents a location was sought in.
+    lines: std::cell::RefCell<
+        BTreeMap<sysml_query::resolved_slice::DocumentId, std::rc::Rc<crate::text::LineStarts>>,
+    >,
 }
 
-impl<W: WorkspaceSnapshot> Sources<'_, W> {
+impl<'w, W: WorkspaceSnapshot> Sources<'w, W> {
+    fn new(workspace: &'w W, model: &'w PublishedModel) -> Self {
+        Self {
+            workspace,
+            model,
+            current: Default::default(),
+            lines: Default::default(),
+        }
+    }
+
     fn uri(
         &self,
         document: sysml_query::resolved_slice::DocumentId,
@@ -356,8 +372,27 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
 
     fn slice(&self, location: SourceLocation) -> Result<&str, ModelEditError> {
         let text = self.text(location.document)?;
-        let (start, end) = byte_range(text, location.range).ok_or_else(ModelEditError::stale)?;
+        let (start, end) = self.byte_range(location)?;
         Ok(&text[start..end])
+    }
+
+    /// The byte offsets of `location` in its document's published text.
+    fn byte_range(&self, location: SourceLocation) -> Result<(usize, usize), ModelEditError> {
+        let text = self.text(location.document)?;
+        let lines = std::rc::Rc::clone(
+            self.lines
+                .borrow_mut()
+                .entry(location.document)
+                .or_insert_with(|| std::rc::Rc::new(crate::text::LineStarts::new(text))),
+        );
+        let offset =
+            |position: TextPosition| lines.byte_offset(text, position.line, position.character);
+        let range = location.range;
+        let (start, end) = (offset(range.start), offset(range.end));
+        start
+            .zip(end)
+            .filter(|(start, end)| start <= end && text.get(*start..*end).is_some())
+            .ok_or_else(ModelEditError::stale)
     }
 
     /// The edits for `replacements`, provided each document still parses cleanly with them.
@@ -382,8 +417,7 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
             let mut candidate = String::with_capacity(source.len());
             let mut cursor = 0;
             for (location, text) in &replacements {
-                let (start, end) =
-                    byte_range(source, location.range).ok_or_else(ModelEditError::stale)?;
+                let (start, end) = self.byte_range(*location)?;
                 if start < cursor {
                     return Err(ModelEditError::new(
                         "overlap",
@@ -417,6 +451,85 @@ impl<W: WorkspaceSnapshot> Sources<'_, W> {
         }
         Ok(edits)
     }
+}
+
+/// What a prepared insertion shows to edit: a view's default name, else nothing.
+fn default_name(member: &NewMember) -> String {
+    match member {
+        NewMember::View { name, .. } => name.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The source text that declares `member`, named `name` where it is named.
+fn member_statement(member: &NewMember, name: &str) -> String {
+    match member {
+        NewMember::Usage {
+            kind,
+            typed_by: Some(definition),
+        } => format!("{} {name} : {definition};", kind.keyword()),
+        NewMember::Usage {
+            kind,
+            typed_by: None,
+        } => format!("{} {name};", kind.keyword()),
+        NewMember::Satisfy { requirement, by } => format!("satisfy {requirement} by {by};"),
+        NewMember::Expose { element } => format!("expose {element};"),
+        NewMember::Connect {
+            from,
+            to,
+            interface: None,
+        } => format!("connect {from} to {to};"),
+        NewMember::Connect {
+            from,
+            to,
+            interface: Some(interface),
+        } => format!("interface : {interface} connect {from} to {to};"),
+        NewMember::View {
+            definition,
+            expose,
+            rendering,
+            ..
+        } => {
+            let mut statement = format!("view {name} : {definition} {{\n    expose {expose};\n");
+            if let Some(rendering) = rendering {
+                statement.push_str(&format!("    render {rendering};\n"));
+            }
+            statement.push('}');
+            statement
+        }
+    }
+}
+
+/// The replacement that inserts `member`, placed by `place`, and where the member it declares
+/// starts. Nothing without a value; a view given an empty one takes its default name.
+#[allow(clippy::type_complexity)]
+fn insert(
+    member: &NewMember,
+    value: Option<&str>,
+    place: impl Fn(&str) -> Result<(SourceLocation, String), ModelEditError>,
+) -> Result<(Vec<(SourceLocation, String)>, Option<TextPosition>), ModelEditError> {
+    let Some(value) = value else {
+        return Ok((Vec::new(), None));
+    };
+    let name = match member {
+        NewMember::View { name, .. } if value.is_empty() => name.as_ref(),
+        _ => value,
+    };
+    let (location, text) = place(&member_statement(member, name))?;
+    // The new member starts at the first non-blank character of the inserted line that
+    // declares it.
+    let declared = [format!(" {name};"), format!(" {name} :")];
+    let at = declared
+        .iter()
+        .find_map(|spelled| text.find(spelled.as_str()))
+        .filter(|_| !name.is_empty())
+        .map(|name_at| {
+            let line_start = text[..name_at].rfind('\n').map_or(0, |newline| newline + 1);
+            let line = &text[line_start..];
+            let content = line_start + (line.len() - line.trim_start().len());
+            advance(location.range.start, &text[..content])
+        });
+    Ok((vec![(location, text)], at))
 }
 
 /// The position `text` ends at when written from `start`.
@@ -455,14 +568,6 @@ fn deletion_range(text: &str, range: TextRange) -> TextRange {
             TextPosition::new(range.end.line, range.end.character + trailing as u32),
         )
     }
-}
-
-fn byte_range(text: &str, range: TextRange) -> Option<(usize, usize)> {
-    let offset = |position: TextPosition| {
-        crate::text::position_to_byte_offset(text, position.line, position.character)
-    };
-    let (start, end) = (offset(range.start)?, offset(range.end)?);
-    (start <= end && text.get(start..end).is_some()).then_some((start, end))
 }
 
 /// The documentation as the modeller reads it: without the comment's line margins.
@@ -514,7 +619,7 @@ fn documentation_body<W: WorkspaceSnapshot>(
         Some((_, tail)) if tail.trim().is_empty() => tail.to_owned(),
         _ => {
             let source = sources.text(body.document)?;
-            let (start, _) = byte_range(source, body.range).ok_or_else(ModelEditError::stale)?;
+            let (start, _) = sources.byte_range(body)?;
             let line = source[..start].rsplit('\n').next().unwrap_or_default();
             let indent = &line[..line.len() - line.trim_start().len()];
             format!("{indent} ")

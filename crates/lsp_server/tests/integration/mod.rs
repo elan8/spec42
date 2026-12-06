@@ -31,6 +31,8 @@ mod quality_gates;
 mod references;
 mod rename;
 mod semantic_tokens;
+mod view_creation;
+mod view_edit_performance;
 mod workspace;
 
 mod workflow_safety;

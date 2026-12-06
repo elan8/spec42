@@ -35,6 +35,9 @@ struct Inner {
     diagnostics: Box<[SyntaxDiagnostic]>,
     digest: ContentDigest,
     parser_failed: bool,
+    /// The outline in editor positions, built on first use: the revision never changes, and an
+    /// editor asks about one document's declarations many times per request.
+    outline: std::sync::OnceLock<Box<[super::SyntaxOutlineNode]>>,
 }
 
 /// One parsed source revision. Cloning is a reference-count bump.
@@ -173,7 +176,16 @@ impl ParsedSource {
             diagnostics,
             digest,
             parser_failed,
+            outline: std::sync::OnceLock::new(),
         }))
+    }
+
+    /// The outline `build` derives from this revision, built once per revision.
+    pub(crate) fn memoised_outline(
+        &self,
+        build: impl FnOnce(&Self) -> Box<[super::SyntaxOutlineNode]>,
+    ) -> &[super::SyntaxOutlineNode] {
+        self.0.outline.get_or_init(|| build(self))
     }
 
     pub(crate) fn positions(&self) -> &crate::positions::LineIndex {

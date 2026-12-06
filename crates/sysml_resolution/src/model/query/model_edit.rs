@@ -6,8 +6,11 @@
 //! materialized from the syntax tree by the editor layer, never here.
 
 use crate::model::{DeclarationId, DeclarationKind};
+
+mod view_suggestion;
 use crate::{AnnotationForm, NavigationTarget, OccurrenceRole, SourceLocation, SymbolId};
 use source_identity::SourceRole;
+pub use view_suggestion::{SuggestedView, ViewSuggestion};
 
 use crate::model::resolver::SemanticModel;
 
@@ -48,6 +51,12 @@ pub enum EditTarget {
     /// The value `feature` is given where `owner` declares it. A value written on a definition
     /// and inherited by `owner` is not `owner`'s to edit.
     FeatureValue { owner: SymbolId, feature: SymbolId },
+    /// A `view` that shows `subject` as `view`, named by the value or else after its subject,
+    /// declared right after the subject in the same namespace.
+    AddView {
+        subject: SymbolId,
+        view: SuggestedView,
+    },
 }
 
 /// Why an edit cannot be written. Each refusal is final for the publication it was made against.
@@ -73,6 +82,10 @@ pub enum EditRefusal {
     Referenced(Box<[SourceLocation]>),
     /// An end of the new relationship is not an element of the kind that end relates.
     WrongEnd,
+    /// The view does not fit the element, or has nothing of it to show.
+    NotSuggested,
+    /// A view already shows the element that way.
+    ViewExists,
     /// The owner cannot own a member of the requested kind.
     NotOwnable,
     /// The view's filters exclude the element, so exposing it would not show it.
@@ -99,6 +112,8 @@ impl EditRefusal {
             Self::Absent => "absent",
             Self::Referenced(_) => "referenced",
             Self::WrongEnd => "wrong-end",
+            Self::NotSuggested => "not-suggested",
+            Self::ViewExists => "view-exists",
             Self::NotOwnable => "not-ownable",
             Self::Filtered => "filtered",
             Self::AlreadyExposed => "already-exposed",
@@ -179,6 +194,11 @@ impl EditRefusal {
             (Self::WrongEnd, _) => {
                 "A satisfy relationship relates a requirement to a feature that satisfies it."
             }
+            (Self::Absent, EditTarget::AddView { .. }) => {
+                "The element has no declaration to place a view by."
+            }
+            (Self::NotSuggested, _) => "That view does not show this element.",
+            (Self::ViewExists, _) => "A view already shows this element that way. Open it instead."
         }
     }
 }
@@ -201,6 +221,13 @@ pub enum EditPlan {
         member: NewMember,
         /// The qualified name of the element the insertion declares, when it is named and a
         /// value was given: how a view finds it after the edit.
+        created: Option<Box<str>>,
+    },
+    /// A new member right after `sibling`'s declaration, in the same namespace.
+    InsertAfter {
+        sibling: SourceLocation,
+        member: NewMember,
+        /// The qualified name of the element the insertion declares.
         created: Option<Box<str>>,
     },
     /// A whole declaration, removed.
@@ -471,6 +498,14 @@ pub enum NewMember {
         to: Box<str>,
         /// The interface definition, spelled from the owner, for an `interface` usage.
         interface: Option<Box<str>>,
+    },
+    /// A `view` named `name` unless the value names it, typed by the spelled view definition,
+    /// with one `expose` and an optional `render`, each spelled from where it is declared.
+    View {
+        name: Box<str>,
+        definition: Box<str>,
+        expose: Box<str>,
+        rendering: Option<Box<str>>,
     },
 }
 
@@ -819,6 +854,7 @@ impl<D> SemanticModel<D> {
                     body: block.body_source.ok_or(EditRefusal::Incomplete)?,
                 })
             }
+            EditTarget::AddView { subject, view } => self.plan_add_view(subject, view, value),
             EditTarget::FeatureValue { owner, feature } => {
                 let owner = self.editable_declaration(owner)?;
                 let declaration = self.editable_declaration(feature)?;

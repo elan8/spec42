@@ -61,14 +61,15 @@ pub use sysml_resolution::{
     RequirementDerivedFactPrerequisite, RequirementUsageTyping, RequirementVerification,
     ResolvedUnit, SatisfyEndpoint, SatisfyPolarity, SatisfyRelationship, SourceLocation,
     SpecializationCheckKind, SpecializationCheckOutcome, SpecializationCheckPrerequisite,
-    SpecializationScope, StateSubactionKind, SubsettingConformance, SymbolEntry, SymbolId,
-    SymbolToken, TextId, TextPosition, TextRange, TriggerKind, TypeDerivedElementCollection,
-    TypeDerivedFactCollection, TypeDerivedFactKind, TypeDerivedFactOutcome,
-    TypeDerivedFactPrerequisite, TypeDerivedFactValue, TypeDerivedRelationshipCollection,
-    TypeFeaturingCheckKind, TypeFeaturingCheckOutcome, TypeFeaturingCheckPrerequisite,
-    TypeReference, UnitResolution, UnsupportedConstruct, UnsupportedConstructId, UsageKind,
-    ValueKind, VerificationOutcome, VerificationRequirement, ViewExposedElements,
-    ViewExposureObstacle, Visibility, VisibilityProvenance, VisibleMemberRef, VisibleMembers,
+    SpecializationScope, StateSubactionKind, SubsettingConformance, SuggestedView, SymbolEntry,
+    SymbolId, SymbolToken, TextId, TextPosition, TextRange, TriggerKind,
+    TypeDerivedElementCollection, TypeDerivedFactCollection, TypeDerivedFactKind,
+    TypeDerivedFactOutcome, TypeDerivedFactPrerequisite, TypeDerivedFactValue,
+    TypeDerivedRelationshipCollection, TypeFeaturingCheckKind, TypeFeaturingCheckOutcome,
+    TypeFeaturingCheckPrerequisite, TypeReference, UnitResolution, UnsupportedConstruct,
+    UnsupportedConstructId, UsageKind, ValueKind, VerificationOutcome, VerificationRequirement,
+    ViewExposedElements, ViewExposureObstacle, ViewSuggestion, Visibility, VisibilityProvenance,
+    VisibleMemberRef, VisibleMembers,
 };
 
 pub use sysml_resolution::source::RootDigest;
@@ -762,6 +763,17 @@ impl EditQueries<'_> {
     /// Whether an occurrence path ends at a port or part usage a connection can join.
     pub fn connectable(&self, path: &[SymbolId]) -> bool {
         self.model.connectable(path)
+    }
+
+    /// The standard views that fit `subject`, and any authored view that already shows it so.
+    pub fn view_suggestions(&self, subject: SymbolId) -> Box<[ViewSuggestion]> {
+        self.model.view_suggestions(subject)
+    }
+
+    /// Up to `limit` elements to suggest views of in a model without them, each with where its
+    /// name is declared.
+    pub fn suggested_view_subjects(&self, limit: usize) -> Box<[(SymbolId, SourceLocation)]> {
+        self.model.suggested_view_subjects(limit)
     }
 
     /// Plan a model edit a view requested. Without `value`, whether the target can be edited.
