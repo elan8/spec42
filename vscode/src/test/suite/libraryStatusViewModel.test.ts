@@ -143,11 +143,16 @@ describe("libraryStatusViewModel", () => {
     assert.strictEqual(status.stdlib.format, STANDARD_LIBRARY_DEFAULTS.format);
     assert.strictEqual(status.stdlib.packageCount, 1);
     assert.strictEqual(status.stdlib.symbolCount, 10);
-    assert.strictEqual(status.kparLibraries.length, 1);
-    assert.strictEqual(status.kparLibraries[0].id, "domain");
-    assert.strictEqual(status.kparLibraries[0].pinnedVersion, DOMAIN_LIBRARIES_DEFAULTS.version);
-    assert.strictEqual(status.kparLibraries[0].available, true);
-    assert.strictEqual(status.kparLibraries[0].packageCount, 3);
+    // One section per registered library: the domain libraries and the bundled view renderings.
+    assert.deepStrictEqual(
+      status.kparLibraries.map((library) => library.id),
+      KPAR_LIBRARIES_DEFAULTS.map((library) => library.id)
+    );
+    const domain = status.kparLibraries.find((library) => library.id === "domain");
+    assert.ok(domain, "a domain section");
+    assert.strictEqual(domain.pinnedVersion, DOMAIN_LIBRARIES_DEFAULTS.version);
+    assert.strictEqual(domain.available, true);
+    assert.strictEqual(domain.packageCount, 3);
     assert.strictEqual(status.domain.pinnedVersion, DOMAIN_LIBRARIES_DEFAULTS.version);
     assert.strictEqual(status.custom.packageCount, 2);
     assert.deepStrictEqual(status.custom.missingPaths, ["C:/libs/missing"]);

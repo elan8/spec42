@@ -18,6 +18,15 @@ export const KPAR_LIBRARIES_DEFAULTS: readonly KparLibraryDefaults[] = [
     "format": "kpar",
     "artifact": "elan8-domain-libraries-0.10.0.kpar",
     "contentPath": ""
+  },
+  {
+    "id": "renderings",
+    "displayName": "Spec42 view renderings",
+    "version": "1.0.0",
+    "repo": "elan8/spec42",
+    "format": "kpar",
+    "artifact": "",
+    "contentPath": ""
   }
 ] as const;
 

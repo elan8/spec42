@@ -219,9 +219,10 @@ or when the text would not be valid SysML.
 
 ## Requirement traceability matrices
 
-Add the repository's `libraries/diagram-renderings` directory as a custom library path.
-In a Grid view, expose the requirements and the related elements, then select a rendering
-from `Spec42ViewRenderings`.
+The matrix renderings ship with Spec42 in the `Spec42ViewRenderings` library, so no library
+path or import is needed. In a Grid view, expose the requirements and the related elements,
+then select a rendering from `Spec42ViewRenderings`, or let **Create View** on a package of
+requirements write the satisfaction matrix for you.
 
 | Rendering | Rows | Columns |
 | --- | --- | --- |
@@ -231,7 +232,7 @@ from `Spec42ViewRenderings`.
 
 You can define a custom rendering by specializing `asRelationshipMatrix`, one of
 `satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
-or `targetRows`. See [custom library paths](LIBRARIES.md#custom-libraries).
+or `targetRows` in a library of your own. See [custom library paths](LIBRARIES.md#custom-libraries).
 
 ### Editing a satisfaction matrix
 

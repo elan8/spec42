@@ -1,4 +1,4 @@
-//! Smoke tests: config-driven embedded KPAR libraries (domain + method).
+//! Smoke tests: config-driven embedded KPAR libraries (domain and view renderings).
 
 use crate::common::with_isolated_data_dir;
 use spec42::cli::{CheckArgs, Cli, OutputFormat};
@@ -108,5 +108,58 @@ fn embedded_kpar_domain_libraries_resolve_elan8_money_types() {
             "expected no errors in domain libraries smoke model: {:?}",
             report.documents
         );
+    });
+}
+
+/// A satisfaction matrix as Create View writes it: no import, no library path.
+const RENDERINGS_SMOKE_MODEL: &str = r#"package RenderingsSmoke {
+    package Requirements {
+        requirement fast;
+    }
+    part car;
+    satisfy Requirements::fast by car;
+    view requirementsMatrix : StandardViewDefinitions::GridView {
+        expose Requirements::**;
+        expose car;
+        render Spec42ViewRenderings::asSatisfactionMatrix;
+    }
+}
+"#;
+
+#[cfg(feature = "embed-kpar-libraries")]
+#[test]
+fn embedded_view_renderings_resolve_a_matrix_without_a_library_path() {
+    assert!(
+        embedded_entry("renderings").is_some(),
+        "renderings must be present in generated KPAR registry"
+    );
+    assert!(
+        !embedded_archive("renderings").unwrap_or(&[]).is_empty(),
+        "the renderings are packed from this repository, so they are always embedded"
+    );
+
+    with_isolated_data_dir(|| {
+        let temp = TempDir::new().expect("temp workspace");
+        let model_path = temp.path().join("renderings-smoke.sysml");
+        std::fs::write(&model_path, RENDERINGS_SMOKE_MODEL).expect("write smoke model");
+
+        let cli = empty_cli();
+        let doctor = perform_doctor(&cli).expect("doctor");
+        let renderings =
+            doctor_library(&doctor, "renderings").expect("renderings in doctor.kpar_libraries");
+        assert_eq!(renderings.source_kind, "bundled");
+        assert!(renderings.status.is_installed, "{:?}", renderings.status);
+
+        let args = CheckArgs {
+            path: model_path,
+            workspace_root: None,
+            format: OutputFormat::Json,
+            warnings_as_errors: false,
+            baseline: None,
+            strict_diagnostics: false,
+        };
+        let report = perform_check(&cli, &args).expect("check");
+        let codes = diagnostic_codes(&report);
+        assert!(codes.is_empty(), "{codes:?}");
     });
 }
