@@ -3039,20 +3039,49 @@ fn diagram_metadata(
         DiagramViewKind::GeneralView => DiagramViewMetadata::General {
             roots: roots.to_vec(),
         },
-        DiagramViewKind::InterconnectionView => DiagramViewMetadata::Interconnection {
-            parts: ids(&[Metaclass::PartDefinition, Metaclass::PartUsage]),
-            ports: ids(&[
-                Metaclass::PortDefinition,
-                Metaclass::PortUsage,
-                Metaclass::ConjugatedPortDefinition,
-            ]),
-            connectors: ids(&[
-                Metaclass::ConnectionDefinition,
-                Metaclass::ConnectionUsage,
-                Metaclass::BindingConnectorUsage,
-            ]),
-            port_families,
-        },
+        DiagramViewKind::InterconnectionView => {
+            // A `ConnectionDefinition` is a `PartDefinition` (SysML 8.3.13.2), so an exposed
+            // connection or interface definition is the frame its end ports sit on, as an exposed
+            // part definition is. Nested connection definitions stay connectors.
+            let definition_root = |element: &DiagramElement| {
+                matches!(
+                    element.metaclass,
+                    Metaclass::ConnectionDefinition | Metaclass::InterfaceDefinition
+                ) && roots.contains(&element.occurrence)
+            };
+            let parts = elements
+                .iter()
+                .filter(|element| {
+                    matches!(
+                        element.metaclass,
+                        Metaclass::PartDefinition | Metaclass::PartUsage
+                    ) || definition_root(element)
+                })
+                .map(|element| element.occurrence.clone())
+                .collect();
+            let connectors = elements
+                .iter()
+                .filter(|element| {
+                    matches!(
+                        element.metaclass,
+                        Metaclass::ConnectionDefinition
+                            | Metaclass::ConnectionUsage
+                            | Metaclass::BindingConnectorUsage
+                    ) && !definition_root(element)
+                })
+                .map(|element| element.occurrence.clone())
+                .collect();
+            DiagramViewMetadata::Interconnection {
+                parts,
+                ports: ids(&[
+                    Metaclass::PortDefinition,
+                    Metaclass::PortUsage,
+                    Metaclass::ConjugatedPortDefinition,
+                ]),
+                connectors,
+                port_families,
+            }
+        }
         DiagramViewKind::ActionFlowView => {
             // The semantic vocabulary names these kinds as SysML does (`ForkNode`,
             // `AcceptActionUsage`); the generator vocabulary has no variant for some of them

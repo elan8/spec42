@@ -585,10 +585,20 @@ impl SemanticModelBuilder {
         // the same modifier facts every other usage records.
         let prefix = &node.value.ref_prefix;
         let (is_abstract, variation) = definition_prefix_node_modifiers(prefix.variance.as_ref());
+        // `DefaultInterfaceEnd : PortUsage = isEnd ?= 'end' Usage` (SysML 8.2.2.14.1): every end
+        // of an interface is a `PortUsage` (`InterfaceDefinition::interfaceEnd : PortUsage`,
+        // 8.3.14.2). Other connector ends keep the connection-usage placeholder that
+        // `declaration_family` documents.
+        let kind = match self.declarations[owner.index()].kind {
+            DeclarationKind::InterfaceDefinition | DeclarationKind::InterfaceUsage => {
+                DeclarationKind::PortUsage
+            }
+            _ => DeclarationKind::ConnectionUsage,
+        };
         let declaration = self.push_typed_declaration(
             document,
             Some(owner),
-            DeclarationKind::ConnectionUsage,
+            kind,
             name,
             node.span,
             DeclarationFacts {

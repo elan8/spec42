@@ -2012,6 +2012,13 @@ fn interconnection_scene_from_typed_projection(
                         Some(direction) => format!("{direction} {kind}"),
                         None => kind.to_string(),
                     }
+                } else if notation_role == "definition" {
+                    // A definition frame keeps its own keyword (`«part def»`, `«interface def»`).
+                    crate::sysml_node::notation_keyword(
+                        field(element, "metaclass").as_str().unwrap_or_default(),
+                    )
+                    .unwrap_or("part")
+                    .to_string()
                 } else { "part".to_string() },
                 "notationRole": notation_role,
                 "typeName": type_name(element),

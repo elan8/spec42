@@ -177,26 +177,6 @@ fn connection_def_lowers_to_a_declaration() {
 }
 
 #[test]
-fn interface_def_lowers_to_a_declaration() {
-    let output = build_semantic_sexpr(
-        "package Demo {\n\
-         \tport def P;\n\
-         \tinterface def I {\n\
-         \t\tend end1 : P;\n\
-         \t}\n\
-         }\n",
-    );
-    assert!(
-        output.contains("(qualified-name \"Demo::I\"))) (kind interface-def)"),
-        "expected an interface-def declaration, got:\n{output}"
-    );
-    assert!(
-        output.contains("(qualified-name \"Demo::I::end1\"))) (kind connection)"),
-        "expected an owned end declaration under the interface def, got:\n{output}"
-    );
-}
-
-#[test]
 fn view_def_lowers_to_a_declaration() {
     let output = build_semantic_sexpr(
         "package Demo {\n\
