@@ -1874,11 +1874,13 @@ impl PublishedResolution {
             .filter(|edge| edge.kind == DiagramTraceabilityKind::Derivation)
             .map(|edge| edge.origin.clone())
             .collect::<BTreeSet<_>>();
+        // The first element drawing each occurrence: a traceability edge's origin.
+        let mut origin_of = HashMap::<&DiagramOccurrenceIdentity, usize>::new();
+        for (index, element) in elements.iter().enumerate() {
+            origin_of.entry(&element.occurrence_id).or_insert(index);
+        }
         for edge in traceability {
-            let Some(origin) = elements
-                .iter()
-                .position(|element| element.occurrence_id == edge.origin)
-            else {
+            let Some(&origin) = origin_of.get(&edge.origin) else {
                 continue;
             };
             edges.push(DiagramEdge {
@@ -1906,10 +1908,9 @@ impl PublishedResolution {
             }
             let outgoing = outgoing_of
                 .get(&element.occurrence_id)
-                .cloned()
-                .unwrap_or_default();
+                .map_or(&[][..], Vec::as_slice);
             if view_entry.kind() == DiagramViewKind::General && is_use_case(element.kind) {
-                for relationship in &outgoing {
+                for relationship in outgoing {
                     if relationship.kind != DiagramRelationshipKind::IncludeUseCase {
                         continue;
                     }
@@ -1949,7 +1950,7 @@ impl PublishedResolution {
                                 source,
                                 target,
                                 DiagramEdgeKind::Relationship(kind.into()),
-                                &outgoing,
+                                outgoing,
                             ));
                         }
                     }
@@ -1960,7 +1961,7 @@ impl PublishedResolution {
             }
             if let Some(edge) = composed_edge(
                 origin as u32,
-                &outgoing,
+                outgoing,
                 DiagramRelationshipKind::TransitionSource,
                 DiagramRelationshipKind::TransitionTarget,
                 DiagramEdgeKind::Transition,
@@ -1970,7 +1971,7 @@ impl PublishedResolution {
             }
             if let Some(edge) = composed_edge(
                 origin as u32,
-                &outgoing,
+                outgoing,
                 DiagramRelationshipKind::FlowSource,
                 DiagramRelationshipKind::FlowTarget,
                 DiagramEdgeKind::Flow,
@@ -2004,7 +2005,7 @@ impl PublishedResolution {
                             source,
                             target,
                             DiagramEdgeKind::Flow,
-                            &outgoing,
+                            outgoing,
                         ));
                         continue;
                     }
@@ -2145,7 +2146,7 @@ impl PublishedResolution {
                         source,
                         target,
                         DiagramEdgeKind::Succession,
-                        &outgoing,
+                        outgoing,
                     ));
                 }
             }
@@ -2204,7 +2205,7 @@ impl PublishedResolution {
                 view_entry.kind(),
                 DiagramViewKind::General | DiagramViewKind::Grid
             ) {
-                for relationship in &outgoing {
+                for relationship in outgoing {
                     if relationship.provenance != RelationshipProvenance::Authored {
                         continue;
                     }

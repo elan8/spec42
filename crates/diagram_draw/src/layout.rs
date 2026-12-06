@@ -780,6 +780,13 @@ fn layout_nested_general(
         .iter()
         .filter_map(|node| Some((node["id"].as_str()?, node)))
         .collect();
+    // How many drawn nodes carry each id, so an edge can tell how many obstacles it would
+    // collect without collecting them.
+    let mut id_counts: HashMap<&str, usize> = HashMap::new();
+    for id in drawn.iter().filter_map(|node| node["id"].as_str()) {
+        *id_counts.entry(id).or_default() += 1;
+    }
+    let with_id: usize = id_counts.values().sum();
     let rect = |id: &str| {
         by_id.get(id).map(|node| {
             (
@@ -833,9 +840,8 @@ fn layout_nested_general(
         };
         // Every other drawn node is an obstacle, so past the router's limit it would refuse
         // them all: the line is drawn straight without collecting them.
-        let others = drawn.len()
-            - by_id.contains_key(source.as_str()) as usize
-            - (source != target && by_id.contains_key(target.as_str())) as usize;
+        let count = |id: &str| id_counts.get(id).copied().unwrap_or(0);
+        let others = with_id - count(&source) - if source != target { count(&target) } else { 0 };
         let route = if others > crate::ortho_route::MAX_BOXES {
             crate::ortho_route::direct(from, to)
         } else {
@@ -857,8 +863,8 @@ fn layout_nested_general(
                     rect(id)
                 })
                 .collect();
-            // A diagram too large to route, or one with no gap between the ends, still draws the
-            // line: straight between the facing sides, as before routing existed.
+            // A diagram with no gap between the ends still draws the line: straight between
+            // the facing sides, as before routing existed.
             crate::ortho_route::route(from, to, &obstacles, 6.0)
                 .unwrap_or_else(|| crate::ortho_route::direct(from, to))
         };

@@ -132,7 +132,10 @@ fn view_edit_costs() {
         }),
     );
     let expanded_draw = started.elapsed();
-    let expanded_svg = opened["result"]["svg"].as_str().map_or(0, str::len);
+    let expanded_svg = opened["result"]["svg"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{opened}"))
+        .len();
     let svg_bytes = drawn["result"]["svg"]
         .as_str()
         .unwrap_or_else(|| panic!("{drawn}"))
