@@ -92,6 +92,7 @@ fn apply_general_view_disclosure(prepared: &mut Value, state: &DisclosureState) 
     fn visit(
         node: &Value,
         nodes: &[Value],
+        by_id: &HashMap<String, usize>,
         roots: &HashSet<String>,
         expanded: &HashSet<String>,
         visible: &mut HashSet<String>,
@@ -111,20 +112,34 @@ fn apply_general_view_disclosure(prepared: &mut Value, state: &DisclosureState) 
             }
             return false;
         };
-        let Some(parent) = nodes
-            .iter()
-            .find(|candidate| as_string(field(candidate, "id"), "") == owner)
-        else {
+        let Some(parent) = by_id.get(&owner).map(|&index| &nodes[index]) else {
             return false;
         };
-        if !visit(parent, nodes, roots, expanded, visible, visiting) || !expanded.contains(&owner) {
+        if !visit(parent, nodes, by_id, roots, expanded, visible, visiting)
+            || !expanded.contains(&owner)
+        {
             return false;
         }
         visible.insert(id);
         true
     }
+    // The first node with each id, which the owner lookup used to find by scanning.
+    let mut by_id = HashMap::new();
+    for (index, node) in nodes.iter().enumerate() {
+        by_id
+            .entry(as_string(field(node, "id"), ""))
+            .or_insert(index);
+    }
     for node in &nodes {
-        visit(node, &nodes, &roots, &expanded, &mut visible, &mut visiting);
+        visit(
+            node,
+            &nodes,
+            &by_id,
+            &roots,
+            &expanded,
+            &mut visible,
+            &mut visiting,
+        );
     }
 
     let projected_nodes: Vec<Value> = nodes

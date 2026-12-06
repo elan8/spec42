@@ -24,7 +24,7 @@ const BEND_COST: f64 = 40.0;
 /// ends by the shortest way rather than running inside them.
 const INSIDE_COST: f64 = 2.0;
 /// Routing is skipped for a diagram with more boxes than this; the grid grows with their square.
-const MAX_BOXES: usize = 160;
+pub(crate) const MAX_BOXES: usize = 160;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Visit {

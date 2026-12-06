@@ -3364,6 +3364,12 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                 .then_some((field(edge, "source").as_u64()?, role))
         })
         .collect();
+    // The nodes a non-composite membership edge points at: a usage drawn as a reference.
+    let noncomposite_targets: HashSet<u64> = projection_edges
+        .iter()
+        .filter(|edge| field(edge, "kind").as_str() == Some("noncomposite-membership"))
+        .filter_map(|edge| field(edge, "target").as_u64())
+        .collect();
     let mut nodes: Vec<Value> = projection_nodes
         .iter()
         .enumerate()
@@ -3394,10 +3400,7 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             // composite) and of a kind that is composite unless declared `ref`. Ports,
             // attributes, directed features and `perform`/`exhibit`/`include` usages are
             // referential by their kind, so they carry no `ref` keyword (SysML 8.2.3).
-            let reference_membership = projection_edges.iter().any(|edge| {
-                field(edge, "kind").as_str() == Some("noncomposite-membership")
-                    && field(edge, "target").as_u64() == Some(index as u64)
-            });
+            let reference_membership = noncomposite_targets.contains(&(index as u64));
             let authored_reference = reference_membership
                 && field(element, "direction").is_null()
                 && composite_unless_ref(&as_string(field(element, "metaclass"), ""));
