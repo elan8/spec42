@@ -11,6 +11,8 @@
 #   2. GitHub release asset
 #   3. SPEC42_KPAR_LIBRARY_SOURCE_DIR_<ID>
 #   4. Sibling path from pack.siblingRelative
+#
+# A library whose pack.siblingRelative is inside this repository is skipped: the build packs it.
 
 set -euo pipefail
 
@@ -129,6 +131,12 @@ fetch_one() {
   repo="$(library_field "${id}" "c.repo")"
   artifact="$(library_field "${id}" "c.artifact || ('elan8-' + (c.id || '${id}') + '-libraries-' + c.version + '.kpar')")"
   sibling="$(library_field "${id}" "c.pack.siblingRelative")"
+
+  # A library kept in this repository has no release of its own: the build packs it from here.
+  if [[ "${sibling}" != ../* && -f "${repo_root}/${sibling}/.project.json" ]]; then
+    echo "${id} is packed at build time from ${sibling}"
+    return 0
+  fi
 
   local env_bundle="SPEC42_KPAR_LIBRARY_BUNDLE_$(upper_id "${id}")"
   local env_source="SPEC42_KPAR_LIBRARY_SOURCE_DIR_$(upper_id "${id}")"

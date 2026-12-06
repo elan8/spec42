@@ -65,12 +65,18 @@ pub struct LibraryClosureOptions {
     pub seed_packages: Vec<String>,
 }
 
+/// Packages every closure admits whether or not the workspace names them: the standard view
+/// definitions and Spec42's own matrix renderings, bundled with Spec42. Create View offers the
+/// views that fit an element before any view in the model names these packages, so they must be
+/// admitted first. Both are small; `StandardViewDefinitions` brings `Views` with it.
+pub const DEFAULT_SEED_PACKAGES: [&str; 2] = ["StandardViewDefinitions", "Spec42ViewRenderings"];
+
 impl Default for LibraryClosureOptions {
     fn default() -> Self {
         Self {
             bootstrap_sysml_namespace: true,
             bootstrap_typing_references: true,
-            seed_packages: Vec::new(),
+            seed_packages: DEFAULT_SEED_PACKAGES.map(str::to_string).to_vec(),
         }
     }
 }
@@ -854,6 +860,44 @@ mod tests {
         assert!(second
             .iter()
             .any(|seed| seed == "import:ModelingMetadata::*"));
+    }
+
+    /// Create View offers views before the model names any view package, so a closure admits the
+    /// standard view definitions and Spec42's matrix renderings by default.
+    #[test]
+    fn closure_admits_the_view_packages_a_model_has_not_named_yet() {
+        let temp = tempfile::tempdir().unwrap();
+        let lib = temp.path().join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(
+            lib.join("StandardViewDefinitions.sysml"),
+            "standard library package StandardViewDefinitions { view def GeneralView; }",
+        )
+        .unwrap();
+        fs::write(
+            lib.join("Spec42ViewRenderings.sysml"),
+            "library package Spec42ViewRenderings { rendering asSatisfactionMatrix; }",
+        )
+        .unwrap();
+        fs::write(lib.join("Unused.sysml"), "package Unused { part def X; }").unwrap();
+        let closure = authority()
+            .resolve(
+                &workspace(&[("model.sysml", "package App { requirement fast; }")]),
+                &library(&lib),
+                &LibraryClosureOptions::default(),
+            )
+            .unwrap();
+        let paths = paths(&closure);
+        for admitted in [
+            "StandardViewDefinitions.sysml",
+            "Spec42ViewRenderings.sysml",
+        ] {
+            assert!(paths.iter().any(|p| p.ends_with(admitted)), "{paths:?}");
+        }
+        assert!(
+            !paths.iter().any(|p| p.ends_with("Unused.sysml")),
+            "{paths:?}"
+        );
     }
 
     #[test]

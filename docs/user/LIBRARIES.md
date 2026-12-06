@@ -1,6 +1,7 @@
 # Projects and libraries
 
-Spec42 bundles the SysML v2 standard library plus the Elan8 domain libraries. For exact release pins, see [What's included](../reference/WHATS-INCLUDED.md).
+Spec42 bundles the SysML v2 standard library, the Elan8 domain libraries, and its own view
+renderings for relationship matrices. For exact release pins, see [What's included](../reference/WHATS-INCLUDED.md).
 
 ## Standard library
 
@@ -21,6 +22,13 @@ You can:
 Elan8 domain libraries extend the standard library with reusable vocabulary for domain and technical modeling (for example robotics, software, electronics, and communication). They are bundled and available automatically.
 
 See the [Domain libraries](../reference/DOMAIN-LIBRARIES.md) reference for the bundled version and the KPAR package/file tree.
+
+## View renderings
+
+`Spec42ViewRenderings` holds the renderings Spec42 draws as relationship matrices, such as
+`asSatisfactionMatrix`. Standard SysML has no matrix rendering, so these are a Spec42 extension:
+they are bundled with Spec42, versioned with it, and always available, like
+`StandardViewDefinitions`. See [requirement traceability matrices](DIAGRAM-VIEW.md#requirement-traceability-matrices).
 
 ## Custom libraries
 

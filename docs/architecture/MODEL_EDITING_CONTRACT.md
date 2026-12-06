@@ -118,7 +118,7 @@ authored view that already shows it that way:
 | Subject | `SuggestedView` | View |
 |---|---|---|
 | Package holding requirements | `RequirementsTable` | General View, `expose P::*`, `render Views::asElementTable` |
-| Package holding requirements, with `Spec42ViewRenderings` a library | `SatisfactionMatrix` | Grid View, `expose P::**`, `render Spec42ViewRenderings::asSatisfactionMatrix` |
+| Package holding requirements (`Spec42ViewRenderings` is bundled and admitted by default) | `SatisfactionMatrix` | Grid View, `expose P::**`, `render Spec42ViewRenderings::asSatisfactionMatrix` |
 | Package | `PackageContents` | General View, `expose P::*` |
 | Use case definition or usage | `UseCase` | General View, `expose U::**` |
 | Part definition or usage | `PartInterconnection`, `PartStructure` | Interconnection View, `expose X`; General View, `expose X::**` |

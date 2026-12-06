@@ -151,10 +151,10 @@ impl SourceProvider for FileSystemDocumentProvider {
         if roots.is_empty() || workspace.is_empty() {
             return Ok(report);
         }
-        let options = LibraryClosureOptions {
-            seed_packages: self.library_seed_packages.clone(),
-            ..LibraryClosureOptions::default()
-        };
+        let mut options = LibraryClosureOptions::default();
+        options
+            .seed_packages
+            .extend(self.library_seed_packages.iter().cloned());
         let closure = self
             .services
             .library

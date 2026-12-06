@@ -18,6 +18,7 @@ This page is generated from Spec42 product configuration so the docs stay aligne
 | --- | --- | --- | --- |
 | SysML v2 standard library | `2026-04` | `kpar` | [Systems-Modeling/SysML-v2-Release](https://github.com/Systems-Modeling/SysML-v2-Release) |
 | Domain libraries | `0.10.0` | `kpar` | [elan8/sysml-domain-libraries](https://github.com/elan8/sysml-domain-libraries) |
+| Spec42 view renderings | `1.0.0` | `kpar` | [elan8/spec42](https://github.com/elan8/spec42) |
 
 ## Learn more
 

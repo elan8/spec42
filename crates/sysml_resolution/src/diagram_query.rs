@@ -1107,10 +1107,17 @@ impl PublishedResolution {
         let exposed_set = exposed.iter().copied().collect::<BTreeSet<_>>();
         // A recursive expose also exposes everything nested in its target. Those elements are
         // drawn inside their exposed owner, so only an element with no exposed ancestor is a root.
+        // A Grid View draws no owner around its members (SysML 9.2.20.2.5: it arranges the exposed
+        // elements themselves), so there every exposed element is a root: `expose P::**` puts
+        // the requirements in `P` on the grid, not `P` alone.
+        let grid = view_entry.kind() == DiagramViewKind::Grid;
         let roots = exposed_set
             .iter()
             .copied()
             .filter(|element| {
+                if grid {
+                    return true;
+                }
                 let mut owner = all.get(element).and_then(|entry| entry.owner);
                 while let Some(current) = owner {
                     if exposed_set.contains(&current) {

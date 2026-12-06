@@ -371,11 +371,12 @@ fn behaviour_and_use_case_views_show_their_subject() {
 }
 
 #[test]
-fn a_taken_name_is_numbered_and_the_matrix_needs_its_library() {
+fn a_taken_name_is_numbered_and_the_matrix_renders_from_its_library() {
     let text = MODEL.replace(
         "    part def Engine {",
         "    part carConnections;\n    part def Engine {",
     );
+    // The harness has no managed libraries; this path stands in for the bundled renderings.
     let renderings = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../libraries/diagram-renderings")
         .canonicalize()
@@ -394,7 +395,7 @@ fn a_taken_name_is_numbered_and_the_matrix_needs_its_library() {
             "Create View: General View of its contents"
         ]
     );
-    let (inserted, _) = model.create("Requirements", "Create View: Satisfaction matrix");
+    let (inserted, view) = model.create("Requirements", "Create View: Satisfaction matrix");
     assert_eq!(
         inserted,
         concat!(
@@ -404,6 +405,27 @@ fn a_taken_name_is_numbered_and_the_matrix_needs_its_library() {
             "    }\n",
         )
     );
+    // The qualified render target resolves without an import and the view draws as a matrix.
+    let product = model.product(&view);
+    assert_eq!(
+        product["rendering"]["kind"], "relationship-matrix",
+        "{}",
+        product["rendering"]
+    );
+    assert_eq!(
+        product["rendering"]["matrix"]["relationship"],
+        "satisfaction"
+    );
+    // `expose Requirements::**` puts the package's requirements on the grid as its rows, not the
+    // package alone: a grid draws no owner around its members.
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    let rows = product["projection"]["metadata"]["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("matrix rows: {}", product["projection"]["metadata"]))
+        .iter()
+        .map(|row| nodes[row.as_u64().unwrap() as usize]["name"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(rows, [json!("fast"), json!("cheap")]);
 }
 
 #[test]
