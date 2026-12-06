@@ -613,7 +613,7 @@ struct PackedGeneral {
 fn pack_general_members(
     node: &Value,
     nodes: &[Value],
-    parents: &HashMap<String, String>,
+    children_of: &HashMap<String, Vec<usize>>,
     active: &mut HashSet<String>,
 ) -> Result<PackedGeneral, diagram_layout::LayoutError> {
     let id = as_string(field(node, "id"), "");
@@ -627,10 +627,11 @@ fn pack_general_members(
     packed["compartments"] = compartments_to_value(&compartments);
     packed["x"] = json!(0);
     packed["y"] = json!(0);
-    let children = nodes
-        .iter()
-        .filter(|child| parents.get(&as_string(field(child, "id"), "")) == Some(&id))
-        .map(|child| pack_general_members(child, nodes, parents, active))
+    let children = children_of
+        .get(&id)
+        .into_iter()
+        .flatten()
+        .map(|&child| pack_general_members(&nodes[child], nodes, children_of, active))
         .collect::<Result<Vec<_>, _>>()?;
     let mut members = Vec::new();
     if !children.is_empty() {
@@ -711,6 +712,13 @@ fn layout_nested_general(
         }
         None
     };
+    // Each node's children, in node order, which packing used to find by scanning every node.
+    let mut children_of: HashMap<String, Vec<usize>> = HashMap::new();
+    for (index, node) in nodes.iter().enumerate() {
+        if let Some(parent) = parents.get(&as_string(field(node, "id"), "")) {
+            children_of.entry(parent.clone()).or_default().push(index);
+        }
+    }
     let mut packed_roots = Vec::new();
     for root in nodes
         .iter()
@@ -719,7 +727,7 @@ fn layout_nested_general(
         packed_roots.push(pack_general_members(
             root,
             nodes,
-            parents,
+            &children_of,
             &mut HashSet::new(),
         )?);
     }
@@ -823,28 +831,37 @@ fn layout_nested_general(
         } else {
             to
         };
-        let obstacles: Vec<_> = drawn
-            .iter()
-            .filter_map(|node| {
-                let id = node["id"].as_str()?;
-                if id == source || id == target {
-                    return None;
-                }
-                if ancestor(id, &source) || ancestor(id, &target) {
-                    return Some((
-                        num(&node["x"]),
-                        num(&node["y"]),
-                        num(&node["width"]),
-                        num(&node["attributes"]["generalContainerHeaderHeight"]),
-                    ));
-                }
-                rect(id)
-            })
-            .collect();
-        // A diagram too large to route, or one with no gap between the ends, still draws the
-        // line: straight between the facing sides, as before routing existed.
-        let route = crate::ortho_route::route(from, to, &obstacles, 6.0)
-            .unwrap_or_else(|| crate::ortho_route::direct(from, to));
+        // Every other drawn node is an obstacle, so past the router's limit it would refuse
+        // them all: the line is drawn straight without collecting them.
+        let others = drawn.len()
+            - by_id.contains_key(source.as_str()) as usize
+            - (source != target && by_id.contains_key(target.as_str())) as usize;
+        let route = if others > crate::ortho_route::MAX_BOXES {
+            crate::ortho_route::direct(from, to)
+        } else {
+            let obstacles: Vec<_> = drawn
+                .iter()
+                .filter_map(|node| {
+                    let id = node["id"].as_str()?;
+                    if id == source || id == target {
+                        return None;
+                    }
+                    if ancestor(id, &source) || ancestor(id, &target) {
+                        return Some((
+                            num(&node["x"]),
+                            num(&node["y"]),
+                            num(&node["width"]),
+                            num(&node["attributes"]["generalContainerHeaderHeight"]),
+                        ));
+                    }
+                    rect(id)
+                })
+                .collect();
+            // A diagram too large to route, or one with no gap between the ends, still draws the
+            // line: straight between the facing sides, as before routing existed.
+            crate::ortho_route::route(from, to, &obstacles, 6.0)
+                .unwrap_or_else(|| crate::ortho_route::direct(from, to))
+        };
         let point = |p: &(f64, f64)| json!({"x":p.0,"y":p.1});
         let mut routed_edge = edge.clone();
         routed_edge["layout"] = json!({"sections":[{"startPoint":point(&route[0]),"bendPoints":route[1..route.len()-1].iter().map(point).collect::<Vec<_>>(),"endPoint":point(route.last().unwrap())}]});

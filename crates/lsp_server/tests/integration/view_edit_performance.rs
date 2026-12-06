@@ -109,6 +109,34 @@ fn view_edit_costs() {
     let product: serde_json::Value =
         serde_json::from_str(projection["result"]["productJson"].as_str().unwrap()).unwrap();
     let nodes = product["projection"]["nodes"].as_array().unwrap().len();
+    let product_bytes = projection["result"]["productJson"].as_str().unwrap().len();
+    // The webview hands the product back to be laid out and drawn.
+    let started = Instant::now();
+    let drawn = session.request(
+        "spec42/draw",
+        json!({
+            "modelDigest": digest, "viewHandle": handle, "presentationRevision": 1,
+            "product": product, "width": 1200, "height": 800,
+        }),
+    );
+    let draw = started.elapsed();
+    // Every node opened, so the whole view is laid out and drawn.
+    let all: Vec<String> = (0..nodes).map(|index| format!("n:{index}")).collect();
+    let started = Instant::now();
+    let opened = session.request(
+        "spec42/draw",
+        json!({
+            "modelDigest": digest, "viewHandle": handle, "presentationRevision": 2,
+            "product": product, "width": 1200, "height": 800,
+            "disclosure": { "expandedNodeIds": all, "sectionStates": [] },
+        }),
+    );
+    let expanded_draw = started.elapsed();
+    let expanded_svg = opened["result"]["svg"].as_str().map_or(0, str::len);
+    let svg_bytes = drawn["result"]["svg"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{drawn}"))
+        .len();
     let mut affordances = Vec::new();
     let mut targets = 0;
     for _ in 0..3 {
@@ -146,7 +174,7 @@ fn view_edit_costs() {
     }
     actions.sort();
     eprintln!(
-        "bytes={} nodes={nodes} targets={targets} diagram={diagram:?} affordances={affordances:?} codeAction median={:?} max={:?}",
+        "bytes={} nodes={nodes} product={product_bytes} svg={svg_bytes} targets={targets} diagram={diagram:?} draw={draw:?} expandedDraw={expanded_draw:?} expandedSvg={expanded_svg} affordances={affordances:?} codeAction median={:?} max={:?}",
         text.len(),
         actions[actions.len() / 2],
         actions.last().unwrap()

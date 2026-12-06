@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use sysml_contract::{CASE_ACTOR_EDGE, CASE_SUBJECT_EDGE, INCLUDE_USE_CASE_EDGE};
 
@@ -1626,15 +1626,26 @@ impl PublishedResolution {
             .iter()
             .map(|element| (element.semantic_id, element.kind))
             .collect::<BTreeMap<_, _>>();
+        // Each occurrence's projected members, in occurrence order, gathered once rather than by
+        // scanning every occurrence for each owner.
+        let mut members_of = HashMap::<&DiagramOccurrenceIdentity, Vec<_>>::new();
+        for (child_occurrence, (child, projected_owner)) in &occurrences {
+            if let Some(projected_owner) = projected_owner {
+                members_of
+                    .entry(projected_owner)
+                    .or_default()
+                    .push((child_occurrence, child));
+            }
+        }
         for owner in &mut elements {
             let mut grouped = BTreeMap::<
                 (DiagramCompartmentKind, DiagramCompartmentProvenance),
                 Vec<DiagramOccurrenceIdentity>,
             >::new();
-            for (child_occurrence, (child, projected_owner)) in &occurrences {
-                if projected_owner.as_ref() != Some(&owner.occurrence_id) {
-                    continue;
-                }
+            for &(child_occurrence, child) in members_of
+                .get(&owner.occurrence_id)
+                .map_or(&[][..], Vec::as_slice)
+            {
                 if view_entry.kind() == DiagramViewKind::General
                     && is_use_case(owner.kind)
                     && self.case_parameter_edge(*child).is_some()
@@ -1677,6 +1688,20 @@ impl PublishedResolution {
             DiagramRelationshipKind,
             DiagramOccurrenceIdentity,
         )> = Vec::new();
+        // The occurrences of each element the view draws, in element order: the candidates a
+        // relationship end chooses among.
+        let mut drawn_occurrences = HashMap::<SymbolId, Vec<&DiagramOccurrenceIdentity>>::new();
+        for element in &elements {
+            drawn_occurrences
+                .entry(element.semantic_id)
+                .or_default()
+                .push(&element.occurrence_id);
+        }
+        let drawn_occurrences = |semantic_id: SymbolId| {
+            drawn_occurrences
+                .get(&semantic_id)
+                .map_or(&[][..], Vec::as_slice)
+        };
         for element in &elements {
             if let Some(inspection) = usable_value(self.inspect(element.semantic_id)) {
                 for (index, relationship) in inspection.relationships.iter().enumerate() {
@@ -1698,7 +1723,7 @@ impl PublishedResolution {
                             let endpoint = contextual_endpoint(
                                 &element.occurrence_id,
                                 *target,
-                                &elements,
+                                drawn_occurrences(*target),
                                 relationship.authored.as_deref(),
                                 |identity| self.symbol_name(identity),
                             );
@@ -1742,7 +1767,7 @@ impl PublishedResolution {
                                         contextual_endpoint(
                                             &element.occurrence_id,
                                             *candidate,
-                                            &elements,
+                                            drawn_occurrences(*candidate),
                                             relationship.authored.as_deref(),
                                             |identity| self.symbol_name(identity),
                                         )
@@ -1867,14 +1892,22 @@ impl PublishedResolution {
                 source_location: Some(edge.location),
             });
         }
+        // Each occurrence's outgoing relationships, in relationship order.
+        let mut outgoing_of = HashMap::<&DiagramOccurrenceIdentity, Vec<_>>::new();
+        for relationship in &relationships {
+            outgoing_of
+                .entry(&relationship.source)
+                .or_default()
+                .push(relationship);
+        }
         for (origin, element) in elements.iter().enumerate() {
             if derivation_origins.contains(&element.occurrence_id) {
                 continue;
             }
-            let outgoing = relationships
-                .iter()
-                .filter(|relationship| relationship.source == element.occurrence_id)
-                .collect::<Vec<_>>();
+            let outgoing = outgoing_of
+                .get(&element.occurrence_id)
+                .cloned()
+                .unwrap_or_default();
             if view_entry.kind() == DiagramViewKind::General && is_use_case(element.kind) {
                 for relationship in &outgoing {
                     if relationship.kind != DiagramRelationshipKind::IncludeUseCase {
@@ -2126,9 +2159,13 @@ impl PublishedResolution {
                     .model
                     .then_source(element.semantic_id)
                     .map(|source| {
-                        contextual_endpoint(&element.occurrence_id, source, &elements, None, |id| {
-                            self.symbol_name(id)
-                        })
+                        contextual_endpoint(
+                            &element.occurrence_id,
+                            source,
+                            drawn_occurrences(source),
+                            None,
+                            |id| self.symbol_name(id),
+                        )
                     })
                     .and_then(|endpoint| match endpoint.occurrence {
                         DiagramEndpointOccurrence::Resolved(source) => Some(source),
@@ -3283,14 +3320,11 @@ fn authored_chain_score(authored: Option<&str>, names: &[&str]) -> usize {
 fn contextual_endpoint<'a>(
     source: &DiagramOccurrenceIdentity,
     semantic_id: SymbolId,
-    elements: &[DiagramElement],
+    occurrences: &[&DiagramOccurrenceIdentity],
     authored: Option<&str>,
     symbol_name: impl Fn(SymbolId) -> Option<&'a str>,
 ) -> DiagramRelationshipEndpoint {
-    let candidates = elements
-        .iter()
-        .filter(|element| element.semantic_id == semantic_id)
-        .map(|element| &element.occurrence_id);
+    let candidates = occurrences.iter().copied();
     let occurrence = contextual_occurrence(source, candidates, |occurrence| {
         let names = occurrence
             .semantic_path
