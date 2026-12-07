@@ -463,7 +463,8 @@ fn a_type_nothing_fits_offers_to_create_its_definition_in_the_enclosing_package(
     assert_eq!(create.label, "Create part def Wheelz");
     assert_eq!(create.text_edit.as_ref().unwrap().new_text, "Wheelz");
     let edit = &create.additional_edits[0];
-    assert_eq!((edit.range.start.line, edit.range.start.character), (3, 0));
+    // Above the usage it is for.
+    assert_eq!((edit.range.start.line, edit.range.start.character), (2, 0));
     assert_eq!(edit.replacement, "    part def Wheelz;\n");
 
     // Something that fits: no create item.

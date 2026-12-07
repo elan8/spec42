@@ -125,6 +125,17 @@ impl<'m> VisibleMemberRef<'m> {
             .expect("a visible member belongs to an admitted document")
     }
 
+    /// Where the member is declared: the workspace, a library, or the standard library.
+    pub fn source(&self) -> crate::ElementSource {
+        use source_identity::SourceRole;
+        match self.model.declaration_source_role(self.id) {
+            Some(SourceRole::Workspace) => crate::ElementSource::Workspace,
+            Some(SourceRole::StandardLibrary) => crate::ElementSource::StandardLibrary,
+            Some(SourceRole::Library) => crate::ElementSource::Library,
+            Some(SourceRole::External) | None => crate::ElementSource::External,
+        }
+    }
+
     pub fn declaration_range(&self) -> TextRange {
         self.model
             .declaration_identifier_range(self.id)

@@ -356,6 +356,15 @@ impl<D> SemanticModel<D> {
         Some(&self.storage.document(declaration.document)?.identity)
     }
 
+    /// The role of the document that declares this element.
+    pub(crate) fn declaration_source_role(
+        &self,
+        id: DeclarationId,
+    ) -> Option<source_identity::SourceRole> {
+        let declaration = self.storage.declaration(id)?;
+        Some(self.storage.document(declaration.document)?.role)
+    }
+
     /// The settled range of the declaration's identifier.
     pub(crate) fn declaration_identifier_range(&self, id: DeclarationId) -> Option<TextRange> {
         self.documents.declaration_identifier(id)

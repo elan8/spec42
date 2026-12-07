@@ -460,8 +460,35 @@ fn completion_offers_to_create_a_definition_nothing_fits() {
     assert_eq!(
         create["additionalTextEdits"],
         serde_json::json!([{
-            "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 0 } },
+            "range": { "start": { "line": 2, "character": 0 }, "end": { "line": 2, "character": 0 } },
             "newText": "    part def Wheelz;\n"
         }])
+    );
+}
+
+#[test]
+fn a_package_in_a_type_position_opens_its_members() {
+    let mut session = TestSession::new();
+    let uri = "file:///c:/spec42-lsp-tests/package_step.sysml";
+    let content = "package Parts { part def Engine; }\npackage Car {\n    part e : Pa\n}\n";
+    session.initialize_default("test");
+    session.did_open(uri, content, 1);
+    session.barrier();
+
+    let items = completion_items(&mut session, uri, 2, 15);
+    let package = items
+        .iter()
+        .find(|item| item["label"] == "Parts")
+        .unwrap_or_else(|| panic!("the package in {items:?}"));
+    // Accepting it writes `Parts::` and asks the editor for completion again, on its members.
+    assert_eq!(package["textEdit"]["newText"], "Parts::");
+    assert_eq!(
+        package["command"]["command"],
+        "editor.action.triggerSuggest"
+    );
+    let engine = items.iter().find(|item| item["label"] == "Engine");
+    assert!(
+        engine.is_none_or(|engine| engine.get("command").is_none()),
+        "{engine:?}"
     );
 }

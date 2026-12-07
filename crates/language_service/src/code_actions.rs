@@ -12,7 +12,6 @@ use sysml_query::syntax::{ParsedSource, SyntaxOutlineKind, SyntaxOutlineNode, Sy
 use url::Url;
 
 use crate::dto::{TextEditDto, TextEditSuggestion};
-use crate::text::utf16_len;
 use crate::workspace::WorkspaceSnapshot;
 
 /// The fixes for the unresolved or ambiguous reference at `position`.
@@ -439,7 +438,8 @@ impl<'w> PublishedDocument<'w> {
         )
     }
 
-    /// Declare the missing definition as the last member of the namespace the reference is in.
+    /// Declare the missing definition in the namespace the reference is in, above the member that
+    /// holds the reference, so it comes before its first use.
     ///
     /// The reference is one unqualified name, so its authored text is the name to declare.
     fn create_definition_fix(
@@ -452,32 +452,20 @@ impl<'w> PublishedDocument<'w> {
         let keyword = definition_keyword(kind)?;
         let name = self.slice(reference)?;
         let declaration = format!("{keyword} {name};");
-        let edit = match namespace {
-            Some(namespace) => {
-                let body = package(parsed, &namespace)?.body_range?;
-                let (at, text) =
-                    crate::source_edit::last_member_insertion(self.text, &body, &declaration)?;
-                self.insert(at, text)
-            }
-            None => {
-                let line_count = self.text.lines().count() as u32;
-                let end = match line_count.checked_sub(1) {
-                    Some(last) if !self.text.ends_with('\n') => {
-                        TextPosition::new(last, utf16_len(self.line(last)))
-                    }
-                    _ => TextPosition::new(line_count, 0),
-                };
-                let separator = if self.text.ends_with('\n') || self.text.is_empty() {
-                    ""
-                } else {
-                    "\n"
-                };
-                self.insert(end, format!("{separator}{declaration}\n"))
-            }
+        let namespace = match namespace {
+            Some(namespace) => Some(package(parsed, &namespace)?),
+            None => None,
         };
+        let (at, text) = crate::source_edit::above_holding_member(
+            self.text,
+            namespace.as_ref(),
+            &parsed.outline(),
+            reference.start.line,
+            &declaration,
+        )?;
         Some(TextEditSuggestion::new(
             format!("Create `{keyword} {name}`"),
-            vec![edit],
+            vec![self.insert(at, text)],
         ))
     }
 
