@@ -81,6 +81,36 @@ describe("shared renderer", () => {
     target.remove();
   });
 
+  it("drags an interconnection view's container and its parts from where they are drawn", async () => {
+    const svg = `<svg class="sysml-viz-svg" viewBox="0 0 400 200"><g class="viz-root">
+      <g class="ibd-part viz-node viz-node--container" transform="translate(20,20)" data-node-id="n:0"><rect width="300" height="150"></rect></g>
+      <g class="ibd-part viz-node" transform="translate(120,60)" data-node-id="n:1"><rect width="80" height="40"></rect></g>
+    </g></svg>`;
+    const target = host();
+    document.body.append(target);
+    const onNodeMove = vi.fn();
+    const controller = await renderVisualization(target, {title:"View",view:"interconnection-view",nodes:[
+      {id:"n:0",label:"drone",kind:"part"},
+      {id:"n:1",label:"gimbal",kind:"part",attributes:{containerId:"n:0"}},
+    ],edges:[]} as never, {
+      theme: LIGHT_THEME, productIdentity: {modelDigest:"m",viewHandle:"h"}, product: {},
+      requestDraw: async () => svg, viewport: {x:0, y:0, k:1}, onNodeMove,
+    });
+    const press = (type: string, x: number, y: number, on: EventTarget = window) =>
+      on.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y, button: 0, buttons: type === "mouseup" ? 0 : 1}));
+    const container = target.querySelector<SVGGElement>("[data-node-id='n:0']")!;
+    const part = target.querySelector<SVGGElement>("[data-node-id='n:1']")!;
+    press("mousedown", 30, 30, container.querySelector("rect")!);
+    press("mousemove", 45, 40);
+    // Each keeps its own placement, moved by the drag; the part inside follows its container.
+    expect(container.getAttribute("transform")).toBe("translate(15,10) translate(20,20)");
+    expect(part.getAttribute("transform")).toBe("translate(15,10) translate(120,60)");
+    press("mouseup", 45, 40);
+    expect(onNodeMove).toHaveBeenCalledWith("n:0", 15, 10);
+    controller.destroy();
+    target.remove();
+  });
+
   it("preserves each native view frame when mounting, fitting and exporting SVG", async () => {
     for (const [fixture, view] of [
       ["general-view", "general-view"],

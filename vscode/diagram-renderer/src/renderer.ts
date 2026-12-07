@@ -237,6 +237,9 @@ async function renderNativeSvgView(
       const id = group.getAttribute("data-node-id") ?? "";
       const groups = inside(id).flatMap((node) =>
         Array.from(rootNode.querySelectorAll<SVGGElement>(`[data-node-id="${node}"]`)));
+      // An interconnection view places each part by its group's own transform; the drag offset
+      // goes in front of it, so a dragged part moves from where it is drawn.
+      const placed = groups.map((element) => element.getAttribute("transform") ?? "");
       const scale = d3.zoomTransform(svgNode).k || 1;
       const start = { x: event.clientX, y: event.clientY };
       let delta = { dx: 0, dy: 0 };
@@ -249,7 +252,10 @@ async function renderNativeSvgView(
         delta = { dx: (moved.clientX - start.x) / scale, dy: (moved.clientY - start.y) / scale };
         if (!draggedNode && Math.hypot(moved.clientX - start.x, moved.clientY - start.y) < 4) return;
         draggedNode = true;
-        for (const element of groups) element.setAttribute("transform", `translate(${delta.dx},${delta.dy})`);
+        groups.forEach((element, index) => {
+          const offset = `translate(${delta.dx},${delta.dy})`;
+          element.setAttribute("transform", placed[index] ? `${offset} ${placed[index]}` : offset);
+        });
       };
       const drop = (): void => {
         window.removeEventListener("mousemove", move);
