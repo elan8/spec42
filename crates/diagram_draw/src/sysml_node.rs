@@ -1078,14 +1078,19 @@ const NOTATION_KEYWORDS: &[(&str, &str)] = &[
     ("LibraryPackage", "library package"),
 ];
 
+/// The textual-notation keyword of a metaclass (`InterfaceDefinition` → `interface def`).
+pub(crate) fn notation_keyword(metaclass: &str) -> Option<&'static str> {
+    NOTATION_KEYWORDS
+        .iter()
+        .find(|(name, _)| *name == metaclass)
+        .map(|(_, keyword)| *keyword)
+}
+
 pub fn format_stereotype(kind: &str) -> String {
     let (reference, kind) = kind
         .strip_prefix("ref ")
         .map_or((false, kind), |kind| (true, kind));
-    let keyword = NOTATION_KEYWORDS
-        .iter()
-        .find(|(k, _)| *k == kind)
-        .map(|(_, v)| *v);
+    let keyword = notation_keyword(kind);
     let text = keyword
         .map(str::to_string)
         .unwrap_or_else(|| kind.replace('_', " "));
