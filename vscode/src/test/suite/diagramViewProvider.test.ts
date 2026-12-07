@@ -108,9 +108,9 @@ describe("diagram presentation lifecycle", () => {
   });
 
   it("refreshes an empty catalog after a same-digest lifecycle completion", async () => {
-    harness.handler = async () => ({ state: "empty", semanticStateVersion: "1", modelDigest: "model" });
+    harness.handler = async () => ({ state: "empty", semanticStateVersion: "1", modelDigest: "model", nonstandardViews: [] });
     harness.refresh();
-    await until(() => harness.messages.some((message) => message.header?.startsWith("No views are available")));
+    await until(() => harness.messages.some((message) => message.header?.startsWith("The model declares no views yet")));
     harness.handler = async () => ready("first", "2");
     harness.wake();
     await until(() => harness.renders("first") === 1);

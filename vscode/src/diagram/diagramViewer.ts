@@ -667,14 +667,18 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           return;
         case "empty":
           this.presentationState = "empty";
-          this.catalog = { modelDigest: result.modelDigest, views: [], nonstandardViews: [] };
+          const empty = parseDiagramViewCatalog({ modelDigest: result.modelDigest, views: [], nonstandardViews: result.nonstandardViews });
+          this.catalog = empty;
           this.options = [];
           this.expandedBranches.clear();
           this.selection = null;
           this.selectedHandle = undefined;
           this.knownProduct = null;
           this.lastArtifact = undefined;
-          this.postPlaceholder("No views are available: the model declares no view and has no named top-level element to draw. Check source diagnostics.");
+          this.postPlaceholder(result.nonstandardViews.length > 0
+            ? "The model's views are typed by view definitions Spec42 cannot draw; the Views list says why. Create a standard view from an element below, or run Create View... on an element's name."
+            : "The model declares no views yet. Create one from an element below, or run Create View... on an element's name.");
+          void this.loadViewSuggestions(empty, anchorUri);
           return;
         case "unchanged":
           if (!this.lastArtifact) throw new Error("The server reported an unchanged diagram without a retained product.");
@@ -921,7 +925,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
         subjects = (await this.handles.client.sendRequest<{ subjects: ViewSubject[] }>(
           "spec42/viewSuggestions", { projectUri })).subjects;
       } catch {
-        // Without suggestions the panel shows the default views alone.
+        // Without suggestions the panel shows only its message.
       }
     }
     if (catalog !== this.catalog) return;

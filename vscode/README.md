@@ -23,9 +23,8 @@ source (MIT) and fully local.
 ## Diagrams
 
 The **Views** panel draws the views declared in your model, with the standard SysML v2 notation.
-A file without views opens on a default General View of its packages and definitions, and
-**Add View to Model** turns it into a `view` declaration you can refine. Export any view as SVG
-or PNG.
+A model without views opens on suggestions, and **Create View...** declares a fitting standard
+view of any package, part, state, action or use case in one step. Export any view as SVG or PNG.
 
 | Interconnection View | State Transition View |
 | --- | --- |

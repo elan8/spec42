@@ -1,7 +1,6 @@
 # Diagram views
 
-The **Views** panel renders the views of your model as SVG: the views it authors, and a
-default view of every file. It lives in the
+The **Views** panel renders the views your model declares as SVG. It lives in the
 **secondary side bar** (right side of VS Code), in the **Spec42** container next to the
 [Feature Inspector](FEATURE-INSPECTOR.md).
 
@@ -26,30 +25,14 @@ The toolbar dropdown lists every authored view in the model, grouped by their ow
 The selected view kind appears separately; duplicate names include a kind suffix.
 Pick one and the view regenerates in place.
 
-### Default views
+### A model without views
 
-Every file also has a **default view**, listed under **Default views** after the authored
-views as `General View · <file>`. It is a General View of the file's named top-level
-elements, such as its packages and top-level definitions, drawn closed so you can open them
-one at a time. It shows exactly what this authored view would:
+A model that declares no view opens on suggestions: **Create a view of:** lists elements that
+have no view yet, such as top-level packages and definitions, and a click declares a fitting
+standard view of one and opens it. **Create View...** below does the same for any element.
 
-```sysml
-view overview : StandardViewDefinitions::GeneralView {
-    expose Vehicle;
-    expose Trailer;
-}
-```
-
-A file that authors no view opens on its default view, so a model can be drawn before you
-write a view. A file with authored views opens on one of them.
-
-To keep and refine a default view, select it and choose **Add View to Model**. Spec42 appends
-the equivalent `view` declaration to the end of the file, named `overview` (or `overview2`,
-and so on, if that name is taken). It is then an authored view like any other: the text stays
-the only place a view is defined.
-
-The panel shows an empty state only when the model declares no view and has no named
-top-level element to draw.
+If the model's views are all typed by view definitions Spec42 cannot draw, the panel says so,
+and the dropdown lists those views with the reason.
 
 ### Creating a view of an element
 
@@ -95,7 +78,6 @@ restart, or a stalled webview all recover with no user action.
 
 | Button | Action |
 | --- | --- |
-| **Add View to Model** | Shown for a default view: append its `view` declaration to the file. |
 | **Go to definition** | Open the selected view declaration in the editor. |
 | **Home** | Fit and center the whole diagram. |
 | **JSON** | Copy the diagram product to the clipboard. |
@@ -172,7 +154,7 @@ once analysis of the changed text finishes.
 
 The status bar says where a new element was added. A view shows only what it exposes, so a new
 element can be missing from it after the refresh. Spec42 then tells you why: the view does not
-expose it, its filters exclude it, or the view is a default view. **Expose in View** adds an
+expose it, or its filters exclude it. **Expose in View** adds an
 `expose` for the element to the view's declaration, and **Show in Source** opens the new element.
 
 ## Arranging a diagram

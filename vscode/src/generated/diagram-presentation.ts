@@ -15,5 +15,10 @@ export type DiagramPresentationParams = {
  * A project context URI; it need not name an admitted or open source document.
  */
 projectUri: string, selection: DiagramSelection | null, preferredDocumentUri: string | null, expanded: Array<string>, knownProduct: KnownDiagramProduct | null, };
-export type DiagramPresentationResult = { "state": "updating", semanticStateVersion: string, } | { "state": "cancelled", semanticStateVersion: string, } | { "state": "failed", semanticStateVersion: string, message: string, } | { "state": "unavailable", message: string, } | { "state": "superseded" } | { "state": "unchanged", semanticStateVersion: string, } | { "state": "empty", semanticStateVersion: string, modelDigest: string, } | { "state": "ready", semanticStateVersion: string, modelDigest: string, views: Array<DiagramViewChoice>, nonstandardViews: Array<NonstandardViewChoice>, selectedHandle: string, selection: DiagramSelection, productJson: string, expanded: Array<string>, durationUs: number, };
+export type DiagramPresentationResult = { "state": "updating", semanticStateVersion: string, } | { "state": "cancelled", semanticStateVersion: string, } | { "state": "failed", semanticStateVersion: string, message: string, } | { "state": "unavailable", message: string, } | { "state": "superseded" } | { "state": "unchanged", semanticStateVersion: string, } | { "state": "empty", semanticStateVersion: string, modelDigest: string,
+/**
+ * Views the model declares but no standard view definition types, so the editor can say
+ * why it draws nothing.
+ */
+nonstandardViews: Array<NonstandardViewChoice>, } | { "state": "ready", semanticStateVersion: string, modelDigest: string, views: Array<DiagramViewChoice>, nonstandardViews: Array<NonstandardViewChoice>, selectedHandle: string, selection: DiagramSelection, productJson: string, expanded: Array<string>, durationUs: number, };
 export const DIAGRAM_PRESENTATION_METHOD = "spec42/diagramPresentation" as const;
