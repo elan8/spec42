@@ -24,12 +24,24 @@ pub enum ViewAction {
     },
 }
 
-/// The view actions for the element declared at `position`: nothing unless the cursor is on a
-/// declaration's name, in a document the publication was built from.
+/// Where Create View looks for its subject around the cursor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewSubjectAt {
+    /// The element declared on the cursor's line: its keyword, name or type. The light bulb asks
+    /// on every cursor move, so it stays quiet inside bodies.
+    DeclarationLine,
+    /// The innermost element around the cursor that a view fits, as **Create View...** asks.
+    Inside,
+}
+
+/// The view actions for the element at `position`, in a document the publication was built from:
+/// the element whose name is under the cursor, else the innermost element `at` reaches that some
+/// view fits.
 pub fn view_actions(
     workspace: &impl WorkspaceSnapshot,
     document_path: &str,
     position: TextPosition,
+    at: ViewSubjectAt,
 ) -> Vec<ViewAction> {
     let Some(uri) = workspace.resolve_uri_for_path(document_path) else {
         return Vec::new();
@@ -37,17 +49,43 @@ pub fn view_actions(
     let Some(model) = workspace.published_model() else {
         return Vec::new();
     };
-    let QueryAnswer::Resolved(target) = model.navigation().target_at(uri.as_str(), position).answer
+    let fits = |subject: SymbolId| !model.edits().view_suggestions(subject).is_empty();
+    if let QueryAnswer::Resolved(target) =
+        model.navigation().target_at(uri.as_str(), position).answer
+    {
+        let on_name = model.document_identity(target.location.document) == Some(uri.as_str())
+            && target.location.range.start <= position
+            && position <= target.location.range.end;
+        if on_name && fits(target.symbol) {
+            return subject_view_actions(workspace, target.symbol);
+        }
+    }
+    let QueryAnswer::Resolved(symbols) = model.inspection().document_symbols(uri.as_str()).answer
     else {
         return Vec::new();
     };
-    let on_declaration = model.document_identity(target.location.document) == Some(uri.as_str())
-        && target.location.range.start <= position
-        && position <= target.location.range.end;
-    if !on_declaration {
-        return Vec::new();
-    }
-    subject_view_actions(workspace, target.symbol)
+    let mut around = symbols
+        .iter()
+        .filter(|symbol| {
+            let range = symbol.declaration_range;
+            range.start <= position
+                && position <= range.end
+                && (at == ViewSubjectAt::Inside || range.start.line == position.line)
+        })
+        .collect::<Vec<_>>();
+    // Innermost first: the one that starts last; of two starting together, the one ending first.
+    around.sort_by(|a, b| {
+        b.declaration_range
+            .start
+            .cmp(&a.declaration_range.start)
+            .then(a.declaration_range.end.cmp(&b.declaration_range.end))
+    });
+    around
+        .into_iter()
+        .map(|symbol| symbol.identity)
+        .find(|subject| fits(*subject))
+        .map(|subject| subject_view_actions(workspace, subject))
+        .unwrap_or_default()
 }
 
 /// The view actions for `subject`, as a diagram node's menu offers them.
@@ -58,6 +96,7 @@ pub fn subject_view_actions(
     let Some(model) = workspace.published_model() else {
         return Vec::new();
     };
+    let name = model.symbol_name(subject).unwrap_or("the element");
     model
         .edits()
         .view_suggestions(subject)
@@ -78,7 +117,7 @@ pub fn subject_view_actions(
                 )
                 .ok()?;
                 Some(ViewAction::Create {
-                    title: format!("Create View: {}", suggestion.view.label()),
+                    title: format!("Create View of {name}: {}", suggestion.view.label()),
                     edit: Box::new(edit),
                 })
             }

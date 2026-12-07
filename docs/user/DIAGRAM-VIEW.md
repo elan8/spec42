@@ -36,21 +36,24 @@ and the dropdown lists those views with the reason.
 
 ### Creating a view of an element
 
-Put the cursor on the name of a package, part, state, action or use case and choose
-**Create View...** from the editor's context menu, or from the light bulb. Spec42 offers the
-views that fit the element:
+Put the cursor in a package, part, state, action or use case and choose **Create View...** from
+the editor's context menu. The cursor can be on the element's name, keyword or type, or anywhere
+inside its body: Spec42 picks the innermost element a view fits, and the menu names it. The light
+bulb offers the same on the line that declares the element. Spec42 offers the views that fit:
 
 | Element | Views |
 | --- | --- |
 | Package that holds requirements | Requirements table; satisfaction matrix |
 | Package | General View of its contents |
 | Part definition or usage | Interconnection View; General View of its structure |
-| State definition or usage | State Transition View |
-| Action definition or usage | Action Flow View |
+| State definition or usage, including `exhibit state` | State Transition View |
+| Action definition or usage, including `perform action` | Action Flow View |
 | Use case | General View of the use case with its actors and subject |
 
 The new view is declared right after the element, named after it (`carConnections`,
-`requirementsTable`), and opens in the Views panel. It is plain SysML that you can edit like any
+`requirementsTable`), and opens in the Views panel. A view is a package member, so the view of an
+element nested in a definition, such as `part power : Power;` inside `part def Drone`, is declared
+after `Drone` in its package and exposes `Drone::power`. It is plain SysML that you can edit like any
 other view. Where a view already shows the element that way, **Open View** opens it instead.
 
 A model that declares no view yet lists a few of its main elements above the drawing. Choose one

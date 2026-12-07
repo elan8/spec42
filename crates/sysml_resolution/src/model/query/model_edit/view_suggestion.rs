@@ -113,7 +113,10 @@ impl SuggestedView {
         }
     }
 
-    /// The views that fit an element of `kind`, in the order a menu offers them.
+    /// The views that fit an element of `kind`, in the order a menu offers them. Kinds are
+    /// matched exactly, not by conformance: views, renderings and connections are parts too in
+    /// SysML, and a calculation is an action. An `exhibit state` is a state and a `perform`
+    /// action an action.
     fn fitting(kind: ElementKind) -> &'static [Self] {
         match kind {
             ElementKind::Package => &[
@@ -125,8 +128,12 @@ impl SuggestedView {
             ElementKind::PartDefinition | ElementKind::PartUsage => {
                 &[Self::PartInterconnection, Self::PartStructure]
             }
-            ElementKind::StateDefinition | ElementKind::StateUsage => &[Self::StateMachine],
-            ElementKind::ActionDefinition | ElementKind::ActionUsage => &[Self::ActionFlow],
+            ElementKind::StateDefinition
+            | ElementKind::StateUsage
+            | ElementKind::ExhibitStateUsage => &[Self::StateMachine],
+            ElementKind::ActionDefinition
+            | ElementKind::ActionUsage
+            | ElementKind::PerformActionUsage => &[Self::ActionFlow],
             _ => &[],
         }
     }
@@ -179,8 +186,26 @@ impl<D> SemanticModel<D> {
             return Err(EditRefusal::ViewExists);
         }
         // Declared beside its subject, never inside it: a view inside a package it exposes the
-        // members of would show itself.
-        let owner = self.storage.declaration(declaration).and_then(|d| d.owner);
+        // members of would show itself. A view is a package member: one declared in a definition
+        // or usage would be a feature of every occurrence of it, so the view of a nested element
+        // goes after the outermost element holding it, in their package.
+        let mut sibling = declaration;
+        let mut owner = self.storage.declaration(declaration).and_then(|d| d.owner);
+        while let Some(current) = owner {
+            let Some(held_by) = self.storage.declaration(current) else {
+                break;
+            };
+            if matches!(
+                held_by.kind,
+                crate::model::DeclarationKind::Namespace
+                    | crate::model::DeclarationKind::Package
+                    | crate::model::DeclarationKind::LibraryPackage
+            ) {
+                break;
+            }
+            sibling = current;
+            owner = held_by.owner;
+        }
         let name = match value.filter(|name| !name.is_empty()) {
             Some(name) => {
                 self.check_name_in(owner, name, None)?;
@@ -224,7 +249,7 @@ impl<D> SemanticModel<D> {
         };
         Ok(super::EditPlan::InsertAfter {
             sibling: self
-                .declaration_extent(declaration)
+                .declaration_extent(sibling)
                 .ok_or(EditRefusal::Incomplete)?,
             member,
             created,
