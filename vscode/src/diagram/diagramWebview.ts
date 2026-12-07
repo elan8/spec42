@@ -1,3 +1,4 @@
+import { DIAGRAM_EDITING } from "./diagramEditing";
 import { diagramLimitations } from "./diagramLimitations";
 import { populateViewSelect, withExportBackground, type ViewChoice } from "./viewPresentation";
 import { prepareViewData } from "../../diagram-renderer/src/prepare";
@@ -232,8 +233,7 @@ async function mountPrepared(
     viewport,
     abortSignal: signal,
     onNodeClick: openSource,
-    onNodeMove: moveNode,
-    canMoveNode: (nodeId) => frameOf(nodeId) !== undefined,
+    ...(DIAGRAM_EDITING ? { onNodeMove: moveNode, canMoveNode: (nodeId: string) => frameOf(nodeId) !== undefined } : {}),
     loadBranch: (key) => vscode.postMessage({ type: "loadBranch", key }),
   });
   if (!isCurrentRender(generation, signal)) {

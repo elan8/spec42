@@ -38,6 +38,8 @@ async function until(condition: () => boolean): Promise<void> {
 class Harness {
   readonly messages: Array<{ type: string; selectedHandle?: string; error?: string; header?: string }> = [];
   readonly requests: DiagramPresentationParams[] = [];
+  /** Every method the provider sent, whatever it was. */
+  readonly methods: string[] = [];
   private readonly notifications = new Map<string, () => void>();
   private stateListener: ((event: { newState: State }) => void) | undefined;
   private readonly client;
@@ -50,6 +52,7 @@ class Harness {
       onNotification: (method: string, listener: () => void) => { this.notifications.set(method, listener); return new vscode.Disposable(() => this.notifications.delete(method)); },
       onDidChangeState: (listener: (event: { newState: State }) => void) => { this.stateListener = listener; return new vscode.Disposable(() => { this.stateListener = undefined; }); },
       sendRequest: async (method: string, params: DiagramPresentationParams) => {
+        this.methods.push(method);
         assert.equal(method, "spec42/diagramPresentation", "catalog and product use one request");
         this.requests.push(params);
         return this.handler(params);
@@ -77,6 +80,14 @@ describe("diagram presentation lifecycle", () => {
   let harness: Harness;
   beforeEach(() => { harness = new Harness(); });
   afterEach(() => harness.dispose());
+
+  it("draws a view read-only: no edits are offered and no saved layout is read", async () => {
+    harness.refresh();
+    await until(() => harness.renders() === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepStrictEqual([...new Set(harness.methods)], ["spec42/diagramPresentation"]);
+    assert.ok(!harness.messages.some((message) => message.type === "tableEditAffordances"));
+  });
 
   it("waits for a completion wake without polling or opening a source editor", async () => {
     let opened = 0;

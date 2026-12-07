@@ -1,3 +1,4 @@
+import { DIAGRAM_EDITING } from "./diagramEditing";
 import { DIAGRAM_PRODUCT_SCHEMA_VERSION } from "../generated/diagram-product/schemaVersion";
 import * as vscode from "vscode";
 import { diagramLimitations } from "./diagramLimitations";
@@ -712,10 +713,10 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
           this.lastArtifact = { product, productJson: result.productJson, durationUs: result.durationUs, projectUri: anchorUri };
           this.presentationState = "ready";
           this.logPerformance("generated", { modelDigest: result.modelDigest, viewHandle: result.selectedHandle, generationMs: performance.now() - started, serverGenerationMs: result.durationUs / 1000, semanticStateVersion: result.semanticStateVersion });
-          await this.loadLayout(this.lastArtifact, result.selectedHandle);
+          if (DIAGRAM_EDITING) await this.loadLayout(this.lastArtifact, result.selectedHandle);
           if (!current()) return;
           this.postRender();
-          void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
+          if (DIAGRAM_EDITING) void this.loadEditAffordances(this.lastArtifact, result.selectedHandle);
           void this.loadViewSuggestions(catalog, this.lastArtifact.projectUri);
           void this.explainCreated();
           return;
@@ -844,6 +845,7 @@ export class DiagramViewProvider implements vscode.WebviewViewProvider, vscode.D
 
   /** The saved positions of the view being drawn, by presentation key. */
   private drawPositions(modelDigest: string, viewHandle: string): Record<string, LayoutPosition> | undefined {
+    if (!DIAGRAM_EDITING) return undefined;
     const layout = this.layout;
     if (!layout || layout.viewHandle !== viewHandle || layout.modelDigest !== modelDigest) return undefined;
     const positions: Record<string, LayoutPosition> = {};
