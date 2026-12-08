@@ -100,6 +100,10 @@ pub struct SysmlFeatureInspectorInheritedFeatureDto {
     pub feature: SysmlFeatureInspectorElementRefDto,
     pub declared_in: SysmlFeatureInspectorElementRefDto,
     pub is_direct: bool,
+    /// The value the feature has for the inspected element, where one is computed: a mass rolled
+    /// up from that element's own parts, say. Absent when the feature has no value expression.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<SysmlFeatureInspectorEvaluationDto>,
 }
 
 /// The publication's evaluation state for one element, projected at the transport boundary.

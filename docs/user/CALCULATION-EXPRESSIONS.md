@@ -4,9 +4,10 @@ Spec42 distinguishes parsing, semantic resolution and evaluation. A parsed expre
 resolve its references without being executable by the model-level evaluator. A clean
 validation result therefore does not guarantee a computed value.
 
-In VS Code, Spec42 shows computed feature values next to their expressions and inherited roll-up
-results next to the usage that provides the inputs. It also shows types inherited through
-redefinition or subsetting. Both are on by default. Use `spec42.inlayHints.evaluatedValues` and
+In VS Code, Spec42 shows computed feature values next to their expressions. It also shows types
+inherited through redefinition or subsetting. Both are on by default. The values a usage inherits,
+such as a roll-up computed from its own parts, are listed with its inherited features in the
+[Feature Inspector](FEATURE-INSPECTOR.md): select the usage to see them. Use `spec42.inlayHints.evaluatedValues` and
 `spec42.inlayHints.implicitTypes` to control them independently.
 
 To try a computed hint with the bundled models, add
@@ -20,7 +21,8 @@ Define a roll-up such as `attribute totalMass : MassValue = chassis.mass + suppl
 on the architecture. A usage of a specialized architecture can supply different part
 designs through redefinition. Spec42 evaluates the inherited roll-up using the effective
 attribute values of that usage, so candidates can produce different totals from the
-same expression.
+same expression. The Feature Inspector shows each usage's result under its inherited features,
+as `totalMass = 2.3 [kg]`.
 
 Use [model-export](CLI-REFERENCE.md#model-export) to read each candidate's result. When
 an input attribute has no value binding, the export can name it by its authored path,

@@ -262,12 +262,44 @@ fn relationship(
 fn inherited_feature(
     model: &PublishedModel,
     feature: &sysml_query::resolved_slice::InheritedFeature,
+    values: &std::collections::HashMap<SymbolId, EvaluationState>,
 ) -> SysmlFeatureInspectorInheritedFeatureDto {
     SysmlFeatureInspectorInheritedFeatureDto {
         feature: element_ref(model, &feature.feature),
         declared_in: element_ref(model, &feature.declared_in),
         is_direct: feature.is_direct,
+        value: values
+            .get(&feature.feature.identity)
+            .filter(|state| !matches!(state, EvaluationState::NotApplicable))
+            .map(evaluation_state),
     }
+}
+
+/// The values the features of `element` take for it, evaluated with its own bindings: by the
+/// feature as authored and as it is effective there.
+fn contextual_values(
+    model: &PublishedModel,
+    element: SymbolId,
+) -> std::collections::HashMap<SymbolId, EvaluationState> {
+    let QueryAnswer::Resolved(evaluations) =
+        model.evaluation().contextual_evaluations(element).answer
+    else {
+        return std::collections::HashMap::new();
+    };
+    let mut values = std::collections::HashMap::new();
+    for evaluation in evaluations.iter() {
+        if let sysml_query::resolved_slice::ContextualEvaluationOutcome::Resolved(state) =
+            &evaluation.outcome
+        {
+            values
+                .entry(evaluation.effective_element)
+                .or_insert_with(|| state.clone());
+            values
+                .entry(evaluation.authored_element)
+                .or_insert_with(|| state.clone());
+        }
+    }
+    values
 }
 
 /// The inspector is a JSON transport boundary; the published scalar keeps its closed
@@ -308,7 +340,11 @@ fn scalar_json(scalar: &EvaluatedScalar) -> (serde_json::Value, Option<String>) 
 }
 
 fn evaluation(evaluation: &ElementEvaluation) -> SysmlFeatureInspectorEvaluationDto {
-    match &evaluation.state {
+    evaluation_state(&evaluation.state)
+}
+
+fn evaluation_state(state: &EvaluationState) -> SysmlFeatureInspectorEvaluationDto {
+    match state {
         EvaluationState::NotApplicable => SysmlFeatureInspectorEvaluationDto::NotApplicable,
         EvaluationState::NotRun => SysmlFeatureInspectorEvaluationDto::NotRun,
         EvaluationState::Literal(scalar) => {
@@ -562,6 +598,7 @@ pub(crate) fn feature_inspector_element(
     source: Option<DeclarationSource<'_>>,
 ) -> SysmlFeatureInspectorElementDto {
     let inspection = &details.inspection;
+    let values = contextual_values(model, inspection.identity);
     SysmlFeatureInspectorElementDto {
         id: symbol_token_text(model, inspection.identity),
         name: inspection.name.as_deref().unwrap_or_default().to_string(),
@@ -617,7 +654,7 @@ pub(crate) fn feature_inspector_element(
         inherited_features: details
             .inherited_features
             .iter()
-            .map(|feature| inherited_feature(model, feature))
+            .map(|feature| inherited_feature(model, feature, &values))
             .collect(),
         metadata: details
             .metadata

@@ -107,6 +107,16 @@ describe("FeatureInspectorViewModel", () => {
     assert.ok(ancestorOnly.sections.includes("Inherited features"));
   });
 
+  it("shows the value an inherited feature takes for the element", () => {
+    const base = element("Template", "definition");
+    const total = { feature: element("total", "usage"), declaredIn: base, isDirect: true,
+      value: { state: "evaluated" as const, value: 0.655, unit: "kg" } };
+    const label = { feature: element("label", "usage"), declaredIn: base, isDirect: true };
+    const target = element("power", "usage", { inheritedFeatures: [total, label] });
+    const viewModel = buildFeatureInspectorViewModel(result({ kind: "element" }, target));
+    assert.deepStrictEqual(viewModel.inheritedFeatures?.direct, [{ ...total, valueText: "0.655 [kg]" }, label]);
+  });
+
   it("renders a keyword as language help only", () => {
     const input = result({ kind: "keyword", text: "part" }, element("RobotLidar", "definition"));
     input.languageHelp = {

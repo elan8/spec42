@@ -1170,3 +1170,49 @@ fn lsp_feature_inspector_answers_over_recovery_produced_input() {
         Some("notApplicable")
     );
 }
+
+/// A usage's inherited features carry the values they take for it: here a total its definition
+/// computes from an input the usage's type binds.
+#[test]
+fn lsp_feature_inspector_shows_the_values_a_usage_inherits() {
+    let mut session =
+        TestSession::new_with_env(&[("SPEC42_LSP_TEST_NO_STDLIB", std::path::Path::new("1"))]);
+    let uri = "file:///c:/spec42-lsp-tests/feature_inspector_inherited_values.sysml";
+    let content = "package Hints {
+    part def Template {
+        attribute input;
+        attribute total = input + 2;
+        attribute label;
+    }
+    part def Specialized :> Template {
+        attribute :>> input = 4;
+    }
+    part actual : Specialized;
+}";
+    session.initialize_default("feature_inspector_inherited_values");
+    session.did_open(uri, content, 1);
+    session.barrier();
+
+    let response = inspect(&mut session, uri, 9, 10);
+    let element = &response["result"]["containingElement"];
+    assert_eq!(element["name"].as_str(), Some("actual"), "{response}");
+    let inherited = element["inheritedFeatures"]
+        .as_array()
+        .unwrap_or_else(|| panic!("inherited features: {response}"));
+    let feature = |name: &str| {
+        inherited
+            .iter()
+            .find(|entry| entry["feature"]["name"] == name)
+            .unwrap_or_else(|| panic!("{name} in {inherited:#?}"))
+    };
+    assert_eq!(
+        feature("total")["value"],
+        serde_json::json!({ "state": "evaluated", "value": 6 })
+    );
+    // A feature without a value expression carries none.
+    assert!(
+        feature("label").get("value").is_none(),
+        "{:#?}",
+        feature("label")
+    );
+}

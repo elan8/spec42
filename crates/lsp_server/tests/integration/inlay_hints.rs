@@ -65,10 +65,8 @@ fn inlay_hints_show_only_resolved_results_and_follow_settings() {
             .map(|hint| hint["label"].clone())
             .collect::<Vec<_>>()
     };
-    assert_eq!(
-        labels(all),
-        [json!(": Count"), json!("total ⇒ 6"), json!("⇒ 5")]
-    );
+    // A value a usage inherits (`total` of `actual`) is shown in the Feature Inspector, not inline.
+    assert_eq!(labels(all), [json!(": Count"), json!("⇒ 5")]);
     assert_eq!(
         hints(&mut session, uri, 11, 12)[0]["position"],
         json!({
@@ -81,10 +79,7 @@ fn inlay_hints_show_only_resolved_results_and_follow_settings() {
     settings(&mut session, false, true);
     assert_eq!(labels(hints(&mut session, uri, 0, 14)), [json!(": Count")]);
     settings(&mut session, true, false);
-    assert_eq!(
-        labels(hints(&mut session, uri, 0, 14)),
-        [json!("total ⇒ 6"), json!("⇒ 5")]
-    );
+    assert_eq!(labels(hints(&mut session, uri, 0, 14)), [json!("⇒ 5")]);
     settings(&mut session, false, false);
     assert!(hints(&mut session, uri, 0, 14).is_empty());
 }
@@ -132,10 +127,10 @@ fn inlay_hints_render_resolved_units_and_omit_unresolved_units() {
     let all = hints(&mut session, uri.as_str(), 0, 12);
     assert_eq!(
         all.iter().map(|hint| &hint["label"]).collect::<Vec<_>>(),
-        [&json!("total ⇒ 5 [kg]"), &json!("⇒ 5 [kg]")]
+        [&json!("⇒ 5 [kg]")]
     );
     assert_eq!(
-        all[1]["position"]["character"],
+        all[0]["position"]["character"],
         model.lines().nth(9).unwrap().find(';').unwrap()
     );
 }
