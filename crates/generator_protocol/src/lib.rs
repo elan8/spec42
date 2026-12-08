@@ -1332,6 +1332,10 @@ pub struct DiagramElement {
     /// The authored result expression of an anonymous required constraint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required_constraint_text: Option<String>,
+    /// A use case's objective for its `objective` compartment: the objective's documentation,
+    /// else its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_text: Option<String>,
     /// Authored FeatureTyping for compact labels; not the effective-type closure.
     pub typing: DiagramElementTyping,
     pub owner: Option<DiagramOccurrenceIdentity>,
@@ -1888,7 +1892,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x3773149264ebc449,
+            SCHEMA_FINGERPRINT, 0x1b1098f7493f40a4,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1896,7 +1900,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x0353d52cd68a3628,
+            COMPATIBILITY_TOKEN, 0x9dda519780e072d4,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

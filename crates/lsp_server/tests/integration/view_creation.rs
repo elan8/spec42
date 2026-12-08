@@ -640,3 +640,45 @@ fn a_requirements_table_reads_a_usage_without_documentation_as_its_definition() 
         ]
     );
 }
+
+/// SysML Table 23: a use case draws its objective in an `objective` compartment, and its subject
+/// as `«subject» car : Car`, not as the structure of `Car`.
+#[test]
+fn a_use_case_view_draws_its_objective_in_a_compartment_and_its_subject_unexpanded() {
+    let text = "package Shop {
+    part def Car {
+        part engine;
+    }
+    use case def Buy {
+        subject car : Car;
+        actor customer;
+        objective {
+            doc /* Own a car that runs. */
+        }
+    }
+    view buyView : StandardViewDefinitions::GeneralView {
+        expose Buy::**;
+    }
+}
+";
+    let (mut model, _stdlib, _root) = Model::open(text, json!([]));
+    let product = model.product("Shop::buyView");
+    let nodes = product["projection"]["nodes"].as_array().unwrap();
+    let named = |name: &str| nodes.iter().find(|node| node["name"] == name);
+    assert_eq!(
+        named("Buy").expect("the use case")["objective"],
+        "Own a car that runs.",
+        "{nodes:#?}"
+    );
+    assert!(
+        named("objective").is_none(),
+        "no objective node: {nodes:#?}"
+    );
+    for parameter in ["car", "customer"] {
+        assert!(named(parameter).is_some(), "{parameter} in {nodes:#?}");
+    }
+    assert!(
+        named("engine").is_none(),
+        "the subject is not expanded: {nodes:#?}"
+    );
+}

@@ -284,6 +284,11 @@ pub struct DiagramNode {
     #[serde(default)]
     #[ts(optional)]
     pub required_constraint_text: Option<String>,
+    /// A use case's objective for its `objective` compartment: the objective's documentation,
+    /// else its name.
+    #[serde(default)]
+    #[ts(optional)]
+    pub objective: Option<String>,
     pub typing: NodeTyping,
     pub owner: Option<usize>,
     pub source: usize,

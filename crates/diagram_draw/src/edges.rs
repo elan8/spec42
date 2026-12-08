@@ -406,15 +406,19 @@ pub fn draw_edges(
             .as_ref()
             .and_then(|layout| layout.sections.first());
         let path = if edge_kind == CASE_ACTOR && crate::nodes::is_case_actor(&source.attributes) {
-            section.and_then(|section| {
-                let points = section_points(section);
-                if points.len() < 2 {
-                    return None;
-                }
-                let mut attached = crate::nodes::actor_attachment(source, points[0]);
-                attached.extend(points);
-                Some(points_to_path_d(&attached))
-            })
+            crate::nodes::actor_straight_link(source, target)
+                .map(|points| points_to_path_d(&points))
+                .or_else(|| {
+                    section.and_then(|section| {
+                        let points = section_points(section);
+                        if points.len() < 2 {
+                            return None;
+                        }
+                        let mut attached = crate::nodes::actor_attachment(source, points[0]);
+                        attached.extend(points);
+                        Some(points_to_path_d(&attached))
+                    })
+                })
         } else {
             path_from_simple_section(section)
         };

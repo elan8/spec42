@@ -550,6 +550,9 @@ impl NormalizedProduct {
         if let Some(text) = &value.required_constraint_text {
             node["requiredConstraintText"] = json!(text);
         }
+        if let Some(text) = &value.objective_text {
+            node["objective"] = json!(text);
+        }
         Ok(node)
     }
 
@@ -1440,6 +1443,7 @@ mod tests {
             direction: None,
             conjugated: false,
             required_constraint_text: None,
+            objective_text: None,
             state_subaction: None,
             succession_guard: None,
             feature_direction: None,
@@ -1489,6 +1493,7 @@ mod tests {
             direction: None,
             conjugated: false,
             required_constraint_text: None,
+            objective_text: None,
             state_subaction: None,
             succession_guard: None,
             feature_direction: None,
@@ -1572,6 +1577,7 @@ mod tests {
                 direction: None,
                 conjugated: false,
                 required_constraint_text: None,
+                objective_text: None,
                 state_subaction: None,
                 succession_guard: None,
                 feature_direction: None,

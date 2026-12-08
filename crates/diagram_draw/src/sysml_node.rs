@@ -280,6 +280,23 @@ pub fn collect_compartments(
     imports.extend(detail_items(attributes, "imports"));
 
     let mut collapsible_sections = Vec::new();
+    // A use case's objective compartment (SysML Table 23): its documentation, one line each.
+    if let Some(objective) = attributes.get("objective").and_then(Value::as_str) {
+        let items: Vec<DetailItem> = objective
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .filter_map(|line| normalize_detail_item(&Value::String(line.to_owned())))
+            .collect();
+        if !items.is_empty() {
+            collapsible_sections.push(Section {
+                key: "objective".into(),
+                title: "objective".into(),
+                items,
+                collapsed: false,
+            });
+        }
+    }
     if let Some(typed_compartments) = attributes
         .get("typedCompartments")
         .and_then(Value::as_array)
