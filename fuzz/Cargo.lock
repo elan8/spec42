@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "generator_api"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "language_service",
  "serde",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "language_service"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -912,7 +912,7 @@ checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
 name = "source_identity"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "blake3",
  "serde",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "spec42-constraint-manifest"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "clap",
  "quick-xml",
@@ -945,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "spec42-generator-protocol"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "postcard-schema",
  "serde",
@@ -1033,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "sysml_contract"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "serde",
  "source_identity",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "sysml_query"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "sysml_contract",
  "sysml_resolution",
@@ -1049,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "sysml_resolution"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "hashbrown",
  "rayon",
@@ -1063,7 +1063,7 @@ dependencies = [
 
 [[package]]
 name = "sysml_source"
-version = "0.64.0"
+version = "0.65.0"
 dependencies = [
  "globset",
  "ignore",

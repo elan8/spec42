@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.0]
+
+- **Upgrade notes.** Diagram products now use schema 15. Update consumers that read diagram
+  JSON and rebuild WebAssembly generator plugins against the 0.65.0 generator protocol. The
+  ABI number is still 7 and the compatibility token is now `0x9dda519780e072d4`. Model export
+  still uses schema 2. Language clients that called `spec42/editRequirementDocumentation` or
+  `spec42/editTableAttribute` use `spec42/modelEdit` instead, and element table rows no longer
+  carry `editableAttributeColumns`. The bundled domain libraries are 0.10.0: migrate legacy
+  table annotations to its document vocabulary, or pin the previous domain library.
+- **Views follow the SysML `render` selection.** A view's rendering, including an inherited
+  one, chooses how it is drawn: element tables with column views, requirement traceability
+  edges, relationship matrices, tree and textual notation, and interconnection notation for a
+  compatible General View. An unsupported pairing gets a drawing diagnostic. The renderings
+  for satisfaction, verification and derivation matrices ship as the bundled **Spec42 view
+  renderings** library.
+- **Requirements tables and matrices.** Table cells show every attribute value, including
+  inherited and computed ones. A requirement that documents nothing itself shows its
+  definition's documentation, rows follow the order of the model, and the Identifier column
+  is left out when no requirement has a short name. Satisfaction matrices list every exposed
+  requirement and candidate element, and their legend names which end the rows hold.
+- **General Views.** Packages are drawn as folders holding their members, so views that
+  expose packages are no longer nearly empty. Elements that are not nested in one another,
+  such as a specialization tree, are laid out left to right. Use cases are drawn in their
+  standard notation: stick-figure actors, the subject and objective, and labelled include
+  arrows. Satisfy and other relationship usages no longer appear as unnamed boxes when their
+  ends are collapsed.
+- **Create View.** **Create View...** declares a standard view of the package, part, state,
+  action or use case at the cursor, from anywhere in its declaration or body and for nested
+  usages too, and opens it. A model without views opens on these suggestions. The Views pane
+  lists views typed by a non-standard view definition with the reason they cannot be drawn.
+- **The Views pane is read-only.** Diagrams, tables and matrices show the model; the SysML text
+  is the one place it is edited. `spec42 diagram --default` still renders a document's default
+  General View.
+- **Completion.** After `:`, `:>` or `redefines`, completion offers only the definitions or
+  usages that fit the declaration's keyword. Items say where they come from (a file, the
+  domain or rendering libraries, or the standard library) and are ordered workspace first.
+  Choosing a package writes `Package::` and opens its members, offering only what the
+  qualified name can reach. When nothing fits, completion offers to create the missing
+  definition just above the element that uses it.
+- **Computed values.** Evaluated expression values and implicit types show inline, each with
+  its own setting. The Feature Inspector lists the values a part inherits, such as a rolled-up
+  mass.
+- **Diagnostics.** Unresolved references name their target, and value mismatches show the
+  actual and expected types.
+- **Language support.** The forms parsed by sysml-v2-parser 0.62.0 are accepted, including
+  n-ary connect statements, KerML connectors and successions with body-owned ends, nested
+  packages in behaviour and part bodies, structure usages in states, and shared members in
+  views. KerML connectors and bare connect statements keep their authored visibility. An
+  interconnection view that exposes an interface definition draws its end ports and flows.
+- **Performance.** Diagram projection, layout and drawing no longer rescan the whole view for
+  each element, so large views open and redraw markedly faster.
+- **Marketplace.** The VS Code extension is now called "Spec42 – SysML v2 Editor & Diagrams".
+
 ## [0.64.0]
 
 - **Quantities and units.** Units are evaluated by the unit they resolve to, so aliases

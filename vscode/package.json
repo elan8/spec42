@@ -4,7 +4,7 @@
   "publisher": "Elan8",
   "icon": "logo/logo.png",
   "description": "SysML v2 and KerML editor with live validation, the eight standard diagram views and the same analysis engine in the editor, CLI and CI. Free, open source and local.",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "license": "MIT",
   "keywords": [
     "sysml",
