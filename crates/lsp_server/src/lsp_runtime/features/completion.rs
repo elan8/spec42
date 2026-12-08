@@ -190,6 +190,12 @@ fn map_completion_item(dto: CompletionItemDto) -> CompletionItem {
                 .collect()
         }),
         data,
+        // A package inserts `Package::`; completion opens again on its members.
+        command: dto.retrigger.then(|| tower_lsp::lsp_types::Command {
+            title: "Show members".to_owned(),
+            command: "editor.action.triggerSuggest".to_owned(),
+            arguments: None,
+        }),
         ..CompletionItem::default()
     }
 }
@@ -322,6 +328,7 @@ mod tests {
             resolve_documentation: None,
             import: None,
             additional_edits: Vec::new(),
+            retrigger: false,
         });
         assert_eq!(item.kind, Some(CompletionItemKind::SNIPPET));
         assert_eq!(

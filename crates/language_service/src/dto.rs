@@ -134,6 +134,10 @@ pub struct CompletionItemDto {
     /// "create" item adds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub additional_edits: Vec<TextEditDto>,
+    /// Open completion again once the item is accepted: a package inserts `Package::`, and the
+    /// reader goes on to choose one of its members.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retrigger: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

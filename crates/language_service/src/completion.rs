@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use sysml_query::resolved_slice::ElementKind;
+use sysml_query::resolved_slice::{ElementKind, ElementSource};
 use sysml_query::resolved_slice::{TextPosition, TextRange};
 use url::Url;
 
@@ -106,6 +106,9 @@ struct CompletionCandidate {
     element_kind: Option<ElementKind>,
     tier: i32,
     score: i32,
+    /// Where it is declared, ranking the workspace before libraries and those before the standard
+    /// library among otherwise equal candidates.
+    source_rank: u8,
 }
 
 #[derive(Debug, Default)]
@@ -185,8 +188,8 @@ pub fn complete_with_imports(
 }
 
 /// When nothing offered fits the name typed in a type position, an item that keeps the name and
-/// declares the missing definition as the last member of the enclosing package (or at the end of
-/// the document), placed by the same rule as the create-definition quick fix.
+/// declares the missing definition in the enclosing package, above the member the usage is in,
+/// placed by the same rule as the create-definition quick fix.
 fn create_definition_item(
     workspace: &impl WorkspaceSnapshot,
     uri: &Url,
@@ -237,18 +240,13 @@ fn create_definition_item(
     }) {
         return None;
     }
-    let (at, text) = match package.and_then(|package| package.body_range) {
-        Some(body) => crate::source_edit::last_member_insertion(editor_text, &body, &declaration)?,
-        None => {
-            let end = crate::text::document_end(editor_text);
-            let separator = if editor_text.ends_with('\n') || editor_text.is_empty() {
-                ""
-            } else {
-                "\n"
-            };
-            (end, format!("{separator}{declaration}\n"))
-        }
-    };
+    let (at, text) = crate::source_edit::above_holding_member(
+        editor_text,
+        package.as_ref(),
+        &outline,
+        cursor,
+        &declaration,
+    )?;
     Some(CompletionItemDto {
         label: format!("Create {keyword} def {prefix}"),
         kind: Some(CompletionItemKindDto::Snippet),
@@ -274,6 +272,7 @@ fn create_definition_item(
             range: TextRange::new(at, at),
             replacement: text,
         }],
+        retrigger: false,
     })
 }
 
@@ -661,6 +660,7 @@ fn collect_import_candidates(
             element_kind: Some(choice.candidate.kind),
             tier: TIER_WORKSPACE_COMPATIBLE - i32::from(choice.candidate.library),
             score: 0,
+            source_rank: u8::from(choice.candidate.library),
             item: CompletionItemDto {
                 label: name.clone(),
                 kind: Some(element_kind_to_completion_kind(choice.candidate.kind)),
@@ -687,6 +687,7 @@ fn collect_import_candidates(
                     position: choice.range.start,
                 }),
                 additional_edits: Vec::new(),
+                retrigger: false,
             },
         });
     }
@@ -822,9 +823,11 @@ fn snippet_candidate(
             resolve_documentation: Some(documentation),
             import: None,
             additional_edits: Vec::new(),
+            retrigger: false,
         },
         tier: TIER_CONTEXTUAL_SNIPPET,
         score: 0,
+        source_rank: 0,
     }
 }
 
@@ -864,9 +867,11 @@ fn collect_keyword_candidates(
                 resolve_documentation: None,
                 import: None,
                 additional_edits: Vec::new(),
+                retrigger: false,
             },
             tier: TIER_KEYWORD_FALLBACK,
             score: 0,
+            source_rank: 0,
         });
     }
 }
@@ -936,6 +941,19 @@ fn collect_symbol_candidates(
             continue;
         }
         let detail = Some(element_kind_label(member.kind()).to_string());
+        let source = member.source();
+        // A package in a type position is a step towards the type: it inserts `Package::` and
+        // completion opens again on its members.
+        let opens_package = matches!(context, CompletionContext::TypeReference { .. })
+            && matches!(
+                member.kind(),
+                ElementKind::Package | ElementKind::LibraryPackage
+            );
+        let inserted = if opens_package {
+            format!("{name}::")
+        } else {
+            name.clone()
+        };
         let documentation = Some(format!(
             "**{}**\n\nQualified name: `{}`",
             name,
@@ -943,10 +961,26 @@ fn collect_symbol_candidates(
         ));
         let label_details = Some(CompletionItemLabelDetailsDto {
             detail: Some(format!(" - {}", member.kind())),
-            description: member
-                .container_name()
-                .map(ToString::to_string)
-                .or_else(|| Some(member.declaring_document().to_string())),
+            description: Some(match (source, member.container_name()) {
+                (ElementSource::StandardLibrary, Some(owner)) => {
+                    format!("{owner} · standard library")
+                }
+                (ElementSource::StandardLibrary, None) => "standard library".to_owned(),
+                (ElementSource::Library, Some(owner)) => {
+                    format!(
+                        "{owner} · {}",
+                        library_label(workspace, member.declaring_document())
+                    )
+                }
+                (ElementSource::Library, None) => {
+                    library_label(workspace, member.declaring_document())
+                }
+                (_, Some(owner)) => owner.to_owned(),
+                (_, None) => {
+                    let document = member.declaring_document();
+                    document.rsplit('/').next().unwrap_or(document).to_owned()
+                }
+            }),
         });
         let kind = Some(element_kind_to_completion_kind(member.kind()));
         out.push(CompletionCandidate {
@@ -964,7 +998,7 @@ fn collect_symbol_candidates(
                 filter_text: Some(name.clone()),
                 text_edit: Some(CompletionTextEditDto {
                     range: edit_shape.replace_range,
-                    new_text: name.clone(),
+                    new_text: inserted,
                 }),
                 insert_text_format_snippet: false,
                 sort_text: None,
@@ -974,6 +1008,7 @@ fn collect_symbol_candidates(
                 resolve_documentation: documentation,
                 import: None,
                 additional_edits: Vec::new(),
+                retrigger: opens_package,
             },
             tier: if qualifier.is_some() {
                 TIER_CONTEXT_COMPATIBLE_SAME_SCOPE
@@ -987,8 +1022,75 @@ fn collect_symbol_candidates(
                 TIER_GENERIC_SYMBOL
             },
             score: 0,
+            source_rank: match source {
+                ElementSource::Workspace => 0,
+                ElementSource::Library | ElementSource::External => 1,
+                ElementSource::StandardLibrary => 2,
+            },
         });
     }
+}
+
+/// Which library a library document belongs to, as completion names it: a managed library by its
+/// name, any other by the folder of its library root, else "library".
+fn library_label(workspace: &impl WorkspaceSnapshot, document: &str) -> String {
+    library_label_under(workspace.library_paths(), document)
+}
+
+/// [`library_label`] given the library roots.
+fn library_label_under(roots: &[Url], document: &str) -> String {
+    let Some(root) = roots
+        .iter()
+        .filter(|root| document.starts_with(root.as_str().trim_end_matches('/')))
+        .max_by_key(|root| root.as_str().len())
+    else {
+        return "library".to_owned();
+    };
+    let segments = root
+        .path_segments()
+        .map(|segments| {
+            segments
+                .filter(|segment| !segment.is_empty())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    // A managed library is installed at `.../kpar-libraries/<id>/versions/<version>`.
+    if let Some(at) = segments
+        .iter()
+        .position(|segment| *segment == "kpar-libraries")
+    {
+        return match segments.get(at + 1).copied() {
+            Some("domain") => "Elan8 domain".to_owned(),
+            Some("renderings") => "Spec42 renderings".to_owned(),
+            Some(id) => id.to_owned(),
+            None => "library".to_owned(),
+        };
+    }
+    segments
+        .last()
+        .map_or_else(|| "library".to_owned(), |folder| percent_decode(folder))
+}
+
+/// A path segment with its `%XX` escapes decoded, as a folder name reads.
+fn percent_decode(segment: &str) -> String {
+    let bytes = segment.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            if let Some(byte) = segment
+                .get(index + 1..index + 3)
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            {
+                out.push(byte);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The editor icon for a published element kind.
@@ -1210,6 +1312,7 @@ fn rank_completion_candidates(mut candidates: Vec<CompletionCandidate>) -> Vec<C
             .tier
             .cmp(&left.tier)
             .then_with(|| right.score.cmp(&left.score))
+            .then_with(|| left.source_rank.cmp(&right.source_rank))
             .then_with(|| left.label.cmp(&right.label))
     });
 
@@ -1227,4 +1330,34 @@ fn rank_completion_candidates(mut candidates: Vec<CompletionCandidate>) -> Vec<C
             item
         })
         .collect()
+}
+
+#[cfg(test)]
+mod library_label_tests {
+    use super::library_label_under;
+    use url::Url;
+
+    #[test]
+    fn a_library_is_named_by_its_managed_id_or_its_folder() {
+        let roots = [
+            "file:///data/spec42/kpar-libraries/domain/versions/0.10.0",
+            "file:///data/spec42/kpar-libraries/renderings/versions/1.0.0",
+            "file:///work/libs/My%20Parts",
+        ]
+        .map(|root| Url::parse(root).unwrap());
+        let label = |document: &str| library_label_under(&roots, document);
+        assert_eq!(
+            label("file:///data/spec42/kpar-libraries/domain/versions/0.10.0/model/Elan8.sysml"),
+            "Elan8 domain"
+        );
+        assert_eq!(
+            label("file:///data/spec42/kpar-libraries/renderings/versions/1.0.0/Spec42ViewRenderings.sysml"),
+            "Spec42 renderings"
+        );
+        assert_eq!(
+            label("file:///work/libs/My%20Parts/Gears.sysml"),
+            "My Parts"
+        );
+        assert_eq!(label("file:///elsewhere/Other.sysml"), "library");
+    }
 }

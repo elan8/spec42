@@ -172,7 +172,8 @@ fn a_name_nothing_importable_declares_gets_a_definition_of_the_slots_kind() {
     let fixed = apply(source, &fixes[0]);
     assert_eq!(
         fixed,
-        "package Machine {\n    part drive : Secret;\n    port plug : Socket;\n    part def Secret;\n}\n"
+        // Above its use, at the member's indentation.
+        "package Machine {\n    part def Secret;\n    part drive : Secret;\n    port plug : Socket;\n}\n"
     );
 
     let workspace = multi_doc(&[(LIBRARY, COMPONENTS), (PATH, &fixed)]);
@@ -197,11 +198,11 @@ fn a_definition_in_a_one_line_package_is_written_before_its_closing_brace() {
 }
 
 #[test]
-fn a_definition_outside_any_package_is_appended_to_the_document() {
+fn a_definition_outside_any_package_is_declared_above_its_use() {
     let source = "part car : Vehicle;";
     let fixes = reference_fixes(&[(PATH, source)], DiagnosticCode::UnresolvedTypeReference);
     let fixed = apply(source, &fixes[0]);
-    assert_eq!(fixed, "part car : Vehicle;\npart def Vehicle;\n");
+    assert_eq!(fixed, "part def Vehicle;\npart car : Vehicle;");
     assert!(codes(&[(PATH, &fixed)]).is_empty());
 }
 
@@ -564,4 +565,16 @@ fn completion_and_bulk_leave_incomplete_publications_without_import_edits() {
     assert!(language_service::fix_all_missing_imports(&workspace, PATH).is_none());
     let (_, items) = auto_import_items(source, COMPONENTS, "Mot");
     assert!(items.is_empty());
+}
+
+#[test]
+fn a_definition_needed_inside_a_definition_goes_above_that_definition() {
+    let source = "package P {\n    part def Drone {\n        part power : Power;\n    }\n}\n";
+    let fixes = reference_fixes(&[(PATH, source)], DiagnosticCode::UnresolvedTypeReference);
+    let fixed = apply(source, &fixes[0]);
+    assert_eq!(
+        fixed,
+        "package P {\n    part def Power;\n    part def Drone {\n        part power : Power;\n    }\n}\n"
+    );
+    assert!(codes(&[(PATH, &fixed)]).is_empty());
 }

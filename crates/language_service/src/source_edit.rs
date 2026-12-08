@@ -13,6 +13,35 @@ pub(crate) fn indent(text: &str, number: u32) -> &str {
     &line[..line.len() - line.trim_start().len()]
 }
 
+/// Where and how to declare a definition that a reference on `line` needs: on its own line just
+/// above the member of `namespace` (else of the document's `top_level` members) that holds the
+/// reference, at that member's indentation, so the definition comes before its first use. When the
+/// reference is in no member, above its own line. A member that starts on its package's own line
+/// (`package P { part car : Vehicle; }`) leaves no line inside the package above it, so there the
+/// definition goes before the package's closing brace.
+pub(crate) fn above_holding_member(
+    text: &str,
+    namespace: Option<&sysml_query::syntax::SyntaxOutlineNode>,
+    top_level: &[sysml_query::syntax::SyntaxOutlineNode],
+    line: u32,
+    declaration: &str,
+) -> Option<(TextPosition, String)> {
+    let members = namespace.map_or(top_level, |namespace| namespace.children.as_slice());
+    let line = members
+        .iter()
+        .find(|member| member.range.start_line <= line && line <= member.range.end_line)
+        .map_or(line, |member| member.range.start_line);
+    match namespace {
+        Some(namespace) if line <= namespace.range.start_line => {
+            last_member_insertion(text, namespace.body_range.as_ref()?, declaration)
+        }
+        _ => Some((
+            TextPosition::new(line, 0),
+            format!("{}{declaration}\n", indent(text, line)),
+        )),
+    }
+}
+
 /// The indentation of a member of `body`: that of its first non-blank line, or one level deeper
 /// than the line that opens it.
 pub(crate) fn member_indent(text: &str, body: &SyntaxRange) -> String {
