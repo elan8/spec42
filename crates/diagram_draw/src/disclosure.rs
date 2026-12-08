@@ -142,6 +142,36 @@ fn apply_general_view_disclosure(prepared: &mut Value, state: &DisclosureState) 
         );
     }
 
+    // A relationship usage drawn as an edge (a satisfy, a connection) has a node only so the edge
+    // can name it. While an end of its edge is folded away the edge is not drawn, and the node
+    // would show as a loose, usually unnamed box; it stays hidden with its edge.
+    let edges = as_array(field(prepared, "edges"));
+    let drawn = |edge: &&Value| {
+        visible.contains(&as_string(field(edge, "source"), ""))
+            && visible.contains(&as_string(field(edge, "target"), ""))
+    };
+    let relationship_origin = |edge: &&Value| {
+        let origin = as_string(field(field(edge, "attributes"), "originNodeId"), "");
+        (!origin.is_empty()
+            && origin != as_string(field(edge, "source"), "")
+            && origin != as_string(field(edge, "target"), ""))
+        .then_some(origin)
+    };
+    let drawn_origins: HashSet<String> = edges
+        .iter()
+        .filter(drawn)
+        .filter_map(|edge| relationship_origin(&edge))
+        .collect();
+    let folded_origins: Vec<String> = edges
+        .iter()
+        .filter(|edge| !drawn(edge))
+        .filter_map(|edge| relationship_origin(&edge))
+        .filter(|origin| !drawn_origins.contains(origin))
+        .collect();
+    for origin in folded_origins {
+        visible.remove(&origin);
+    }
+
     let projected_nodes: Vec<Value> = nodes
         .iter()
         .filter(|node| visible.contains(&as_string(field(node, "id"), "")))
@@ -264,6 +294,47 @@ mod tests {
             ),
             "expanded"
         );
+    }
+
+    #[test]
+    fn a_relationship_node_stays_hidden_while_its_edge_is_folded_away() {
+        let prepared = || {
+            json!({
+                "view": "general-view",
+                "nodes": [
+                    { "id": "n:0", "label": "Pkg", "attributes": {} },
+                    { "id": "n:1", "label": "need", "attributes": { "owner": 0 } },
+                    { "id": "n:2", "label": "system", "attributes": {} },
+                    { "id": "n:3", "label": "", "attributes": {} }
+                ],
+                "edges": [{
+                    "id": "e:0", "source": "n:2", "target": "n:1",
+                    "attributes": { "originNodeId": "n:3" }
+                }],
+                "meta": {}
+            })
+        };
+        let ids = |view: &Value| {
+            as_array(field(view, "nodes"))
+                .iter()
+                .map(|node| as_string(field(node, "id"), ""))
+                .collect::<Vec<_>>()
+        };
+        let mut collapsed = prepared();
+        apply_general_disclosure(&mut collapsed, &DisclosureState::default());
+        assert_eq!(ids(&collapsed), ["n:0", "n:2"]);
+        assert!(as_array(field(&collapsed, "edges")).is_empty());
+
+        let mut expanded = prepared();
+        apply_general_disclosure(
+            &mut expanded,
+            &DisclosureState {
+                expanded_node_ids: vec!["n:0".into()],
+                section_states: vec![],
+            },
+        );
+        assert_eq!(ids(&expanded), ["n:0", "n:1", "n:2", "n:3"]);
+        assert_eq!(as_array(field(&expanded, "edges")).len(), 1);
     }
 
     #[test]
