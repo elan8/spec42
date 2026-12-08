@@ -418,7 +418,7 @@
           "range": {
             "start": {
               "line": 162,
-              "character": 15
+              "character": 3
             },
             "end": {
               "line": 162,
@@ -433,7 +433,7 @@
           "range": {
             "start": {
               "line": 186,
-              "character": 13
+              "character": 2
             },
             "end": {
               "line": 186,
@@ -448,7 +448,7 @@
           "range": {
             "start": {
               "line": 187,
-              "character": 14
+              "character": 2
             },
             "end": {
               "line": 187,
@@ -498,66 +498,6 @@
             "end": {
               "line": 181,
               "character": 16
-            }
-          }
-        },
-        {
-          "file": "14-Language Extensions/14c-Language Extensions.sysml",
-          "severity": 2,
-          "code": "unsupported_attribute_member",
-          "range": {
-            "start": {
-              "line": 162,
-              "character": 3
-            },
-            "end": {
-              "line": 162,
-              "character": 14
-            }
-          }
-        },
-        {
-          "file": "14-Language Extensions/14c-Language Extensions.sysml",
-          "severity": 2,
-          "code": "unsupported_attribute_member",
-          "range": {
-            "start": {
-              "line": 168,
-              "character": 3
-            },
-            "end": {
-              "line": 168,
-              "character": 13
-            }
-          }
-        },
-        {
-          "file": "14-Language Extensions/14c-Language Extensions.sysml",
-          "severity": 2,
-          "code": "unsupported_attribute_member",
-          "range": {
-            "start": {
-              "line": 174,
-              "character": 3
-            },
-            "end": {
-              "line": 174,
-              "character": 13
-            }
-          }
-        },
-        {
-          "file": "14-Language Extensions/14c-Language Extensions.sysml",
-          "severity": 2,
-          "code": "unsupported_attribute_member",
-          "range": {
-            "start": {
-              "line": 178,
-              "character": 3
-            },
-            "end": {
-              "line": 178,
-              "character": 13
             }
           }
         },
@@ -1004,76 +944,16 @@
         },
         {
           "file": "Cause and Effect Examples/CauseAndEffectExample.sysml",
-          "severity": 1,
-          "code": "recovered_package_body_element",
-          "range": {
-            "start": {
-              "line": 24,
-              "character": 17
-            },
-            "end": {
-              "line": 26,
-              "character": 51
-            }
-          }
-        },
-        {
-          "file": "Cause and Effect Examples/CauseAndEffectExample.sysml",
           "severity": 2,
           "code": "connection_context_invalid",
           "range": {
             "start": {
               "line": 48,
-              "character": 12
+              "character": 1
             },
             "end": {
               "line": 53,
               "character": 2
-            }
-          }
-        },
-        {
-          "file": "Cause and Effect Examples/CauseAndEffectExample.sysml",
-          "severity": 2,
-          "code": "recovery_cascade_suppressed",
-          "range": {
-            "start": {
-              "line": 24,
-              "character": 17
-            },
-            "end": {
-              "line": 26,
-              "character": 51
-            }
-          }
-        },
-        {
-          "file": "Cause and Effect Examples/CauseAndEffectExample.sysml",
-          "severity": 2,
-          "code": "unsupported_package_member",
-          "range": {
-            "start": {
-              "line": 24,
-              "character": 1
-            },
-            "end": {
-              "line": 24,
-              "character": 16
-            }
-          }
-        },
-        {
-          "file": "Cause and Effect Examples/CauseAndEffectExample.sysml",
-          "severity": 2,
-          "code": "unsupported_package_member",
-          "range": {
-            "start": {
-              "line": 45,
-              "character": 1
-            },
-            "end": {
-              "line": 45,
-              "character": 16
             }
           }
         },
@@ -1449,21 +1329,6 @@
             "end": {
               "line": 49,
               "character": 68
-            }
-          }
-        },
-        {
-          "file": "Simple Tests/ConnectionTest.sysml",
-          "severity": 1,
-          "code": "recovered_connection_def_body_element",
-          "range": {
-            "start": {
-              "line": 52,
-              "character": 2
-            },
-            "end": {
-              "line": 53,
-              "character": 2
             }
           }
         },
@@ -2379,51 +2244,6 @@
             "end": {
               "line": 80,
               "character": 35
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 1,
-          "code": "recovered_requirement_body_element",
-          "range": {
-            "start": {
-              "line": 1097,
-              "character": 20
-            },
-            "end": {
-              "line": 1097,
-              "character": 80
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 1,
-          "code": "recovered_requirement_body_element",
-          "range": {
-            "start": {
-              "line": 1218,
-              "character": 20
-            },
-            "end": {
-              "line": 1220,
-              "character": 21
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 1,
-          "code": "unexpected_keyword_in_scope",
-          "range": {
-            "start": {
-              "line": 1083,
-              "character": 16
-            },
-            "end": {
-              "line": 1084,
-              "character": 16
             }
           }
         },
