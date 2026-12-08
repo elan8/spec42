@@ -98,6 +98,42 @@ impl Model {
             .collect()
     }
 
+    /// The titles of the Create View actions where `text` starts on the line holding `line`:
+    /// asked for by kind as **Create View...** does, or, with `light_bulb`, as the light bulb does.
+    fn titles_at(&mut self, line: &str, text: &str, light_bulb: bool) -> Vec<String> {
+        let (line, character) = self
+            .text
+            .lines()
+            .enumerate()
+            .find_map(|(number, content)| {
+                content
+                    .contains(line)
+                    .then(|| (number, content.find(text).expect("text on the line")))
+            })
+            .unwrap_or_else(|| panic!("{line} in the model"));
+        let position = json!({ "line": line, "character": character });
+        let context = if light_bulb {
+            json!({ "diagnostics": [] })
+        } else {
+            json!({ "diagnostics": [], "only": [KIND] })
+        };
+        let response = self.session.request(
+            "textDocument/codeAction",
+            json!({
+                "textDocument": { "uri": self.uri },
+                "range": { "start": position, "end": position },
+                "context": context,
+            }),
+        );
+        response["result"]
+            .as_array()
+            .unwrap_or_else(|| panic!("code actions: {response}"))
+            .iter()
+            .filter(|action| action["kind"] == KIND)
+            .map(|action| action["title"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
     fn titles(&mut self, name: &str) -> Vec<String> {
         self.actions(name)
             .iter()
@@ -209,38 +245,50 @@ fn each_kind_of_element_offers_the_views_that_fit_it() {
     assert_eq!(
         model.titles("Requirements"),
         [
-            "Create View: Requirements table",
-            "Create View: General View of its contents"
+            "Create View of Requirements: Requirements table",
+            "Create View of Requirements: General View of its contents"
         ]
     );
     assert_eq!(
         model.titles("Shop"),
-        ["Create View: General View of its contents"]
+        ["Create View of Shop: General View of its contents"]
     );
     assert_eq!(
         model.titles("Car"),
         [
-            "Create View: Interconnection View",
-            "Create View: General View of its structure"
+            "Create View of Car: Interconnection View",
+            "Create View of Car: General View of its structure"
         ]
     );
     assert_eq!(
         model.titles("Modes"),
-        ["Create View: State Transition View"]
+        ["Create View of Modes: State Transition View"]
     );
-    assert_eq!(model.titles("Drive"), ["Create View: Action Flow View"]);
+    assert_eq!(
+        model.titles("Drive"),
+        ["Create View of Drive: Action Flow View"]
+    );
     assert_eq!(
         model.titles("Buy"),
-        ["Create View: General View of the use case"]
+        ["Create View of Buy: General View of the use case"]
     );
-    // An attribute, or the cursor on a reference, offers none.
-    assert!(model.titles("output").is_empty());
+    // On a port, which no view fits, Create View... offers the views of the part it is in.
+    assert_eq!(
+        model.titles("output"),
+        [
+            "Create View of Engine: Interconnection View",
+            "Create View of Engine: General View of its structure"
+        ]
+    );
 }
 
 #[test]
 fn a_requirements_table_goes_after_its_package_and_lists_the_requirements() {
     let (mut model, _stdlib, _root) = Model::open(MODEL, json!([]));
-    let (inserted, view) = model.create("Requirements", "Create View: Requirements table");
+    let (inserted, view) = model.create(
+        "Requirements",
+        "Create View of Requirements: Requirements table",
+    );
     assert_eq!(
         inserted,
         concat!(
@@ -269,13 +317,14 @@ fn a_requirements_table_goes_after_its_package_and_lists_the_requirements() {
         titles.contains(&"Open View: Shop::requirementsTable".to_owned()),
         "{titles:?}"
     );
-    assert!(!titles.contains(&"Create View: Requirements table".to_owned()));
+    assert!(!titles.contains(&"Create View of Requirements: Requirements table".to_owned()));
 }
 
 #[test]
 fn a_package_view_shows_its_members() {
     let (mut model, _stdlib, _root) = Model::open(MODEL, json!([]));
-    let (inserted, view) = model.create("Shop", "Create View: General View of its contents");
+    let (inserted, view) =
+        model.create("Shop", "Create View of Shop: General View of its contents");
     assert_eq!(
         inserted,
         concat!(
@@ -293,7 +342,7 @@ fn a_package_view_shows_its_members() {
 #[test]
 fn a_part_gets_an_interconnection_and_a_structure_view_right_after_it() {
     let (mut model, _stdlib, _root) = Model::open(MODEL, json!([]));
-    let (inserted, view) = model.create("Car", "Create View: Interconnection View");
+    let (inserted, view) = model.create("Car", "Create View of Car: Interconnection View");
     assert_eq!(
         inserted,
         concat!(
@@ -309,7 +358,7 @@ fn a_part_gets_an_interconnection_and_a_structure_view_right_after_it() {
     let names = model.node_names(&view);
     assert!(names.iter().any(|node| node == "engine"), "{names:?}");
 
-    let (inserted, view) = model.create("Car", "Create View: General View of its structure");
+    let (inserted, view) = model.create("Car", "Create View of Car: General View of its structure");
     assert_eq!(
         inserted,
         concat!(
@@ -328,7 +377,7 @@ fn a_part_gets_an_interconnection_and_a_structure_view_right_after_it() {
 fn a_view_of_an_element_closed_on_its_line_stays_in_its_package() {
     let text = "package Plant { part def Pump { part rotor; } }\n";
     let (mut model, _stdlib, _root) = Model::open(text, json!([]));
-    let (_, view) = model.create("Pump", "Create View: Interconnection View");
+    let (_, view) = model.create("Pump", "Create View of Pump: Interconnection View");
     // Written before the package's `}`, not on the line after it, outside the package.
     assert!(model.text.trim_end().ends_with("}\n }"), "{}", model.text);
     assert_eq!(view, "Plant::pumpConnections");
@@ -339,7 +388,7 @@ fn a_view_of_an_element_closed_on_its_line_stays_in_its_package() {
 #[test]
 fn behaviour_and_use_case_views_show_their_subject() {
     let (mut model, _stdlib, _root) = Model::open(MODEL, json!([]));
-    let (inserted, view) = model.create("Modes", "Create View: State Transition View");
+    let (inserted, view) = model.create("Modes", "Create View of Modes: State Transition View");
     assert_eq!(
         inserted,
         concat!(
@@ -351,11 +400,11 @@ fn behaviour_and_use_case_views_show_their_subject() {
     let names = model.node_names(&view);
     assert!(names.iter().any(|node| node == "idle"), "{names:?}");
 
-    let (_, view) = model.create("Drive", "Create View: Action Flow View");
+    let (_, view) = model.create("Drive", "Create View of Drive: Action Flow View");
     let names = model.node_names(&view);
     assert!(names.iter().any(|node| node == "steer"), "{names:?}");
 
-    let (inserted, view) = model.create("Buy", "Create View: General View of the use case");
+    let (inserted, view) = model.create("Buy", "Create View of Buy: General View of the use case");
     assert_eq!(
         inserted,
         concat!(
@@ -382,7 +431,7 @@ fn a_taken_name_is_numbered_and_the_matrix_renders_from_its_library() {
         .canonicalize()
         .expect("matrix renderings library");
     let (mut model, _stdlib, _root) = Model::open(&text, json!([renderings]));
-    let (inserted, _) = model.create("Car", "Create View: Interconnection View");
+    let (inserted, _) = model.create("Car", "Create View of Car: Interconnection View");
     assert!(
         inserted.starts_with("    view carConnections2 :"),
         "{inserted}"
@@ -390,12 +439,15 @@ fn a_taken_name_is_numbered_and_the_matrix_renders_from_its_library() {
     assert_eq!(
         model.titles("Requirements"),
         [
-            "Create View: Requirements table",
-            "Create View: Satisfaction matrix",
-            "Create View: General View of its contents"
+            "Create View of Requirements: Requirements table",
+            "Create View of Requirements: Satisfaction matrix",
+            "Create View of Requirements: General View of its contents"
         ]
     );
-    let (inserted, view) = model.create("Requirements", "Create View: Satisfaction matrix");
+    let (inserted, view) = model.create(
+        "Requirements",
+        "Create View of Requirements: Satisfaction matrix",
+    );
     assert_eq!(
         inserted,
         concat!(
@@ -447,9 +499,103 @@ fn a_model_suggests_views_of_its_top_level_elements_until_they_have_them() {
         names(&mut model),
         ["Shop", "Requirements", "Engine", "Car", "Modes", "Drive"]
     );
-    model.create("Modes", "Create View: State Transition View");
+    model.create("Modes", "Create View of Modes: State Transition View");
     assert_eq!(
         names(&mut model),
         ["Shop", "Requirements", "Engine", "Car", "Drive", "Buy"]
+    );
+}
+
+const FLEET: &str = "package Fleet {
+    port def Plug;
+    part def Cell {
+        port plug : Plug;
+    }
+    part def Power {
+        part battery : Cell;
+        part distribution : Cell;
+        attribute mass;
+    }
+    state def Modes {
+        entry; then idle;
+        state idle;
+    }
+    part def Drone {
+        part power : Power;
+        exhibit state modes : Modes;
+        connect power.battery.plug to power.distribution.plug;
+    }
+}
+";
+
+#[test]
+fn create_view_finds_the_element_anywhere_on_its_declaration() {
+    let (mut model, _stdlib, _root) = Model::open(FLEET, json!([]));
+    let power = [
+        "Create View of power: Interconnection View",
+        "Create View of power: General View of its structure",
+    ];
+    // The keyword, the name and the type all mean the usage declared on the line.
+    for at in ["part", "power", "Power"] {
+        assert_eq!(
+            model.titles_at("part power : Power;", at, false),
+            power,
+            "on {at}"
+        );
+    }
+    // The light bulb offers it on the declaration's line too.
+    assert_eq!(model.titles_at("part power : Power;", "Power", true), power);
+    // Inside a body, Create View... finds the innermost element a view fits ...
+    assert_eq!(
+        model.titles_at("attribute mass;", "mass", false),
+        [
+            "Create View of Power: Interconnection View",
+            "Create View of Power: General View of its structure"
+        ]
+    );
+    // ... while the light bulb, asking on every cursor move, stays quiet there.
+    assert!(model.titles_at("attribute mass;", "mass", true).is_empty());
+    // An `exhibit state` is a state: it gets a State Transition View.
+    assert_eq!(
+        model.titles_at("exhibit state modes", "modes", false),
+        ["Create View of modes: State Transition View"]
+    );
+}
+
+#[test]
+fn a_view_of_a_nested_part_goes_in_its_package_and_shows_its_connections() {
+    let (mut model, _stdlib, _root) = Model::open(FLEET, json!([]));
+    let (inserted, view) = model.create("power", "Create View of power: Interconnection View");
+    // A package member after the definition that holds the part, not a feature of every drone.
+    assert_eq!(
+        inserted,
+        concat!(
+            "    view powerConnections : StandardViewDefinitions::InterconnectionView {\n",
+            "        expose Drone::power;\n",
+            "    }\n",
+        )
+    );
+    assert!(model.text.contains("        connect power.battery.plug to power.distribution.plug;\n    }\n    view powerConnections"), "{}", model.text);
+    assert_eq!(view, "Fleet::powerConnections");
+    let names = model.node_names(&view);
+    for name in ["battery", "distribution"] {
+        assert!(names.iter().any(|node| node == name), "{name} in {names:?}");
+    }
+    // The connection the drone declares between them is drawn.
+    let product = model.product(&view);
+    assert!(
+        product["projection"]["edges"]
+            .as_array()
+            .is_some_and(|edges| !edges.is_empty()),
+        "{}",
+        product["projection"]["edges"]
+    );
+    // Asked again, it opens the view instead of creating another.
+    assert_eq!(
+        model.titles_at("part power : Power;", "power", false),
+        [
+            "Open View: Fleet::powerConnections",
+            "Create View of power: General View of its structure"
+        ]
     );
 }

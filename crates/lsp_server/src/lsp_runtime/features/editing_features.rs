@@ -255,7 +255,14 @@ pub(crate) fn code_action(
             .map(|entry| entry.document.line_ending().as_str())
             .unwrap_or("\n");
         let position = to_core_position(range.start);
-        for action in language_service::view_actions::view_actions(&snapshot, &path, position) {
+        // Asked for by kind, as Create View... does, it looks for a subject anywhere inside an
+        // element; the light bulb, asking on every cursor move, only on a declaration's line.
+        let at = if only.is_some() {
+            language_service::view_actions::ViewSubjectAt::Inside
+        } else {
+            language_service::view_actions::ViewSubjectAt::DeclarationLine
+        };
+        for action in language_service::view_actions::view_actions(&snapshot, &path, position, at) {
             actions.push(CodeActionOrCommand::CodeAction(view_code_action(
                 action,
                 &uri,
