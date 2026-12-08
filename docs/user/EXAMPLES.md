@@ -11,10 +11,16 @@ A kitchen timer modeled as a SysML v2 state machine. This is the recommended fir
 
 ## drone — Architecture + views
 
-A surveillance drone modeled with a part hierarchy and explicit port connections.
+A surveillance quadrotor drone, the broadest example and a walkthrough of modelling in Spec42:
+subsystems and their port connections, a take-off mass rolled up from each subsystem, the
+flight-mode state machine, the missions as use cases, and the requirements with what satisfies
+them.
 
-- Demonstrates `port def`, `connection def`, and interface definitions.
-- Suggested view: **Interconnection View**.
+- Demonstrates `port def`, `connection def`, interface definitions, `state def`, use cases and
+  `satisfy`.
+- Views in `Views.sysml`: **General View** of the structure and of the missions,
+  **Interconnection View**, **State Transition View**, a requirements table and a satisfaction
+  matrix. Its README walks through the model in the text.
 
 ## webshop — Requirements + behavior
 
