@@ -1,11 +1,8 @@
 //! Standard LSP presentation of settled evaluation and typing queries.
 
-use std::collections::BTreeSet;
-
 use sysml_query::resolved_slice::{
-    ContextualEvaluationOutcome, EffectiveName, EffectiveTypeOrigin, ElementKind, EvaluatedScalar,
-    EvaluationState, PublishedModel, QueryAnswer, RelationshipOutcome, RelationshipProvenance,
-    SymbolEntry, TextPosition, TextRange,
+    EffectiveTypeOrigin, ElementKind, EvaluatedScalar, EvaluationState, PublishedModel,
+    QueryAnswer, RelationshipOutcome, RelationshipProvenance, SymbolEntry, TextPosition, TextRange,
 };
 use tower_lsp::lsp_types::{InlayHint, InlayHintKind, InlayHintLabel, Position, Range, Url};
 
@@ -57,9 +54,6 @@ pub(crate) fn inlay_hint(
                 hints.push(value);
             }
         }
-        if usage && in_range(range, anchor) {
-            hints.extend(inherited_value_hints(model, symbol));
-        }
     }
     hints.sort_by_key(|hint| hint.position);
     hints
@@ -100,54 +94,6 @@ fn authored_value_hint(
     let label = value_label(&evaluation.state, evaluation.resolved_unit.is_some())?;
     let end = evaluation.authored_value_range?.end;
     in_range(range, end).then(|| hint(end, format!("⇒ {label}"), None, true))
-}
-
-fn inherited_value_hints(model: &PublishedModel, usage: &SymbolEntry) -> Vec<InlayHint> {
-    let QueryAnswer::Resolved(evaluations) = model
-        .evaluation()
-        .contextual_evaluations(usage.identity)
-        .answer
-    else {
-        return Vec::new();
-    };
-    let inspection = model.inspection();
-    let mut seen = BTreeSet::new();
-    evaluations
-        .iter()
-        .filter_map(|evaluation| {
-            let ContextualEvaluationOutcome::Resolved(state) = &evaluation.outcome else {
-                return None;
-            };
-            let label = value_label(state, evaluation.resolved_unit.is_some())?;
-            let QueryAnswer::Resolved(authored) =
-                inspection.inspect(evaluation.authored_element).answer
-            else {
-                return None;
-            };
-            // A computed value written in this usage already has a hint at its expression.
-            if authored.owner == Some(usage.identity) {
-                return None;
-            }
-            authored.value?;
-            let QueryAnswer::Resolved(identification) = inspection
-                .effective_identification(evaluation.effective_element)
-                .answer
-            else {
-                return None;
-            };
-            let EffectiveName::Resolved(name) = identification.name else {
-                return None;
-            };
-            seen.insert(evaluation.effective_element).then(|| {
-                hint(
-                    usage.location.range.end,
-                    format!("{name} ⇒ {label}"),
-                    None,
-                    true,
-                )
-            })
-        })
-        .collect()
 }
 
 fn value_label(state: &EvaluationState, resolved_unit: bool) -> Option<String> {

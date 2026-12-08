@@ -18,7 +18,9 @@ Depending on the selected element, the inspector can show:
 - Specialization, subsetting, and redefinition targets.
 - Inherited features declared by immediate types or supertypes. Expand **Show all inherited
   features** to include features declared further up the inheritance chain. Each row identifies
-  its declaring type; local redefinitions and shadowing still apply to the complete list.
+  its declaring type; local redefinitions and shadowing still apply to the complete list. A
+  feature with a value shows the value it takes for the inspected element, such as
+  `mass = 0.655 [kg]` on a usage whose definition rolls its parts' masses up.
 - Incoming and outgoing relationships.
 - Values, evaluated values, units, and quantity types.
 - Metadata, documentation, and source location.

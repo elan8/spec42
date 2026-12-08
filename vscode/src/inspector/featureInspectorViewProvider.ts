@@ -350,6 +350,11 @@ export class FeatureInspectorViewProvider implements vscode.WebviewViewProvider 
       section.appendChild(el('div', 'title', 'Inherited features'));
       function appendFeature(parent, inherited) {
         const row = elementRefRow(inherited.feature);
+        // The value the feature takes for this element, such as a rolled-up mass.
+        if (inherited.valueText) {
+          const name = row.querySelector('.row-name');
+          if (name) name.textContent = (inherited.feature.name || '(unnamed)') + ' = ' + inherited.valueText;
+        }
         const subtitle = row.querySelector('.row-sub');
         if (subtitle) {
           subtitle.textContent = 'Declared in ' +

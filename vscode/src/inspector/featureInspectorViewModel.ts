@@ -39,15 +39,24 @@ export interface FeatureInspectorViewModel {
   referencedFrom?: FeatureInspectorElement;
   value?: FeatureInspectorValueContext;
   inheritedFeatures?: {
-    direct: FeatureInspectorElement["inheritedFeatures"];
-    indirect: FeatureInspectorElement["inheritedFeatures"];
+    direct: InheritedFeatureRow[];
+    indirect: InheritedFeatureRow[];
   };
 }
 
+/** An inherited feature as the inspector lists it, with the value it takes for the element. */
+export type InheritedFeatureRow = NonNullable<FeatureInspectorElement["inheritedFeatures"]>[number] & {
+  valueText?: string;
+};
+
 function inheritedFeatures(element: FeatureInspectorElement) {
+  const rows: InheritedFeatureRow[] = (element.inheritedFeatures || []).map((feature) => {
+    const valueText = evaluatedValueText(feature.value) ?? evaluationStateLabel(feature.value);
+    return valueText === undefined ? feature : { ...feature, valueText };
+  });
   return {
-    direct: (element.inheritedFeatures || []).filter((feature) => feature.isDirect),
-    indirect: (element.inheritedFeatures || []).filter((feature) => !feature.isDirect),
+    direct: rows.filter((feature) => feature.isDirect),
+    indirect: rows.filter((feature) => !feature.isDirect),
   };
 }
 
