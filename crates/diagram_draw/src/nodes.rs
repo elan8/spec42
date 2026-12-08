@@ -69,6 +69,30 @@ pub(crate) fn actor_attachment(node: &LaidOutNode, contact: Point) -> Vec<Point>
     ]
 }
 
+/// A straight line from an actor's arm to the side of `case` facing it, where the case spans the
+/// arm's height beside the actor: how a use case diagram links an actor.
+pub(crate) fn actor_straight_link(actor: &LaidOutNode, case: &LaidOutNode) -> Option<Vec<Point>> {
+    let arm_y = actor.y + ACTOR_ARM_Y;
+    if arm_y < case.y || arm_y > case.y + case.height {
+        return None;
+    }
+    let center = actor.x + actor.width / 2.0;
+    let (arm_x, side_x) = if case.x >= actor.x + actor.width {
+        (center + ACTOR_ARM_HALF_SPAN, case.x)
+    } else if case.x + case.width <= actor.x {
+        (center - ACTOR_ARM_HALF_SPAN, case.x + case.width)
+    } else {
+        return None;
+    };
+    Some(vec![
+        Point { x: arm_x, y: arm_y },
+        Point {
+            x: side_x,
+            y: arm_y,
+        },
+    ])
+}
+
 fn is_case_subject(attributes: &BTreeMap<String, Value>) -> bool {
     attributes.get("caseParameter").and_then(Value::as_str) == Some(CASE_SUBJECT)
 }
@@ -208,7 +232,7 @@ pub fn draw_nodes(nodes: &[LaidOutNode], theme: &Theme) -> Element {
                 height: header_height.unwrap_or(height),
                 node_class: String::new(),
                 data_element_name: &node.label,
-                heading: is_case_subject(&node.attributes).then_some("subject"),
+                heading: is_case_subject(&node.attributes).then_some("«subject»"),
                 stroke_color: stroke_color_for_node(theme),
                 selected: false,
                 chrome,

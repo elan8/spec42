@@ -3424,6 +3424,7 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                     "typingStatus": field(typing, "status"),
                     "typedByName": typed_by_name,
                     "requiredConstraint": field(element, "requiredConstraintText").is_string(),
+                    "objective": field(element, "objective"),
                     "multiplicity": field(element, "multiplicity"),
                     // A port's aggregate flow direction supplies IBD arrows, not an
                     // authored `in`/`out` prefix on the port itself. Directed members

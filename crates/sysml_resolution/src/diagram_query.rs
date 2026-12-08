@@ -127,6 +127,9 @@ pub struct DiagramElement {
     pub name: Option<Box<str>>,
     /// The authored result expression of an anonymous required constraint in a General View.
     pub required_constraint_text: Option<Box<str>>,
+    /// A use case's objective, as its `objective` compartment shows it in a General View
+    /// (SysML Table 23): the objective's documentation, else its name.
+    pub objective_text: Option<Box<str>>,
     /// Authored FeatureTyping for compact labels; not the effective-type closure.
     pub typing: DiagramElementTyping,
     pub owner: Option<DiagramOccurrenceIdentity>,
@@ -1242,6 +1245,14 @@ impl PublishedResolution {
                 .get(&owner_occurrence)
                 .expect("queued diagram occurrence must exist")
                 .0;
+            // A case's subject and actors are drawn as the parameters they are (SysML 8.2.3.22:
+            // `«subject» drone : Drone`, an actor's stick figure), not as the structure of their
+            // types: a use case's subject would otherwise draw the whole system beside it.
+            if view_entry.kind() == DiagramViewKind::General
+                && self.case_parameter_edge(owner).is_some()
+            {
+                continue;
+            }
             // Owned and inherited members: a usage also has the features of its types. A browser
             // presents that membership hierarchy, but only as far as it has been opened -- every
             // branch at once repeated each type's members under every usage, thousands of rows
@@ -1294,6 +1305,16 @@ impl PublishedResolution {
             };
             let mut has_members = false;
             for child in &children {
+                // A use case's objective is drawn in its `objective` compartment, not as a node.
+                if view_entry.kind() == DiagramViewKind::General
+                    && is_use_case(
+                        all.get(&owner)
+                            .map_or(ElementKind::Package, |entry| entry.kind),
+                    )
+                    && self.is_objective(child.identity)
+                {
+                    continue;
+                }
                 // An inherited library port is still a port of this contextual part. Omitting
                 // it removes resolved connector endpoints (e.g. a purchased sensor's data). It
                 // is connected in this occurrence only: an end path that ends at this occurrence
@@ -1577,6 +1598,13 @@ impl PublishedResolution {
                             | crate::EffectiveName::NonConverged => None,
                         })
                         .or_else(|| entry.name.clone()),
+                    objective_text: if view_entry.kind() == DiagramViewKind::General
+                        && is_use_case(entry.kind)
+                    {
+                        self.use_case_objective_text(entry.identity)
+                    } else {
+                        None
+                    },
                     required_constraint_text: if view_entry.kind() == DiagramViewKind::General {
                         self.model
                             .declaration_of(entry.identity)
@@ -3109,6 +3137,40 @@ impl PublishedResolution {
         }
         ends.retain(|end| !workspace.contains(end));
         ends
+    }
+
+    fn is_objective(&self, symbol: SymbolId) -> bool {
+        self.model
+            .declaration_of(symbol)
+            .and_then(|declaration| self.model.effective_membership_role(declaration))
+            == Some(crate::MembershipRole::Objective)
+    }
+
+    /// The documentation of `case`'s objective, else the objective's name.
+    fn use_case_objective_text(&self, case: SymbolId) -> Option<Box<str>> {
+        let declaration = self.model.declaration_of(case)?;
+        let objective = self
+            .model
+            .child_declarations(declaration)
+            .iter()
+            .filter_map(|child| self.model.symbol_id(*child))
+            .find(|child| self.is_objective(*child))?;
+        let QueryAnswer::Resolved(inspection) = self.inspect(objective).answer else {
+            return None;
+        };
+        let text = inspection
+            .documentation
+            .iter()
+            .filter(|doc| doc.form == crate::AnnotationForm::Documentation)
+            .filter_map(|doc| self.text(doc.text))
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n");
+        if text.is_empty() {
+            inspection.name.or_else(|| Some("objective".into()))
+        } else {
+            Some(text.into_boxed_str())
+        }
     }
 
     fn case_parameter_edge(&self, symbol: SymbolId) -> Option<&'static str> {

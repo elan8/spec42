@@ -5,7 +5,7 @@ specification; `crates/generator_sdk` is one implementation of it, not its defin
 guest written in any language that can emit the imports and exports below is equally valid.
 
 <!-- generated:abi-header -->
-Current version: **ABI 7**. Compatibility token: `0x0353d52cd68a3628`.
+Current version: **ABI 7**. Compatibility token: `0x9dda519780e072d4`.
 <!-- /generated:abi-header -->
 
 Expression literals carry an `ExpressionLiteral` with a typed `LiteralValue` (`Boolean`,
