@@ -1031,16 +1031,6 @@ package Values {
     ],
     "rows": [
       {
-        "reference": 0,
-        "source": 3,
-        "cells": [
-          null,
-          "Calculated",
-          null,
-          "total = 3"
-        ]
-      },
-      {
         "reference": 2,
         "source": 0,
         "cells": [
@@ -1048,6 +1038,26 @@ package Values {
           "Limit",
           null,
           "threshold = 21"
+        ]
+      },
+      {
+        "reference": 1,
+        "source": 1,
+        "cells": [
+          null,
+          "Derived",
+          null,
+          "threshold = 21"
+        ]
+      },
+      {
+        "reference": 0,
+        "source": 3,
+        "cells": [
+          null,
+          "Calculated",
+          null,
+          "total = 3"
         ]
       },
       {
@@ -1068,16 +1078,6 @@ package Values {
           "Offset",
           null,
           "delta = -4"
-        ]
-      },
-      {
-        "reference": 1,
-        "source": 1,
-        "cells": [
-          null,
-          "Derived",
-          null,
-          "threshold = 21"
         ]
       }
     ]

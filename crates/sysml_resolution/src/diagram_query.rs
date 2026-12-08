@@ -2680,9 +2680,9 @@ impl PublishedResolution {
                 let QueryAnswer::Resolved(inspection) = self.inspect(*element).answer else {
                     return None;
                 };
-                let mut cells = vec![inspection.short_name, inspection.name];
+                let mut cells = vec![inspection.short_name.clone(), inspection.name.clone()];
                 if documentation {
-                    let text = if is_table_requirement(entry.kind) {
+                    let documented = |inspection: &crate::ElementInspection| {
                         inspection
                             .documentation
                             .iter()
@@ -2691,6 +2691,16 @@ impl PublishedResolution {
                             .map(str::trim)
                             .collect::<Vec<_>>()
                             .join("\n")
+                    };
+                    let text = if is_table_requirement(entry.kind) {
+                        // A requirement usage that documents nothing itself reads as its
+                        // definition does: `requirement endurance : EnduranceReq;`.
+                        let own = documented(&inspection);
+                        if own.is_empty() {
+                            self.requirement_definition_documentation(*element, &documented)
+                        } else {
+                            own
+                        }
                     } else {
                         String::new()
                     };
@@ -2747,10 +2757,34 @@ impl PublishedResolution {
                 })
             })
             .collect::<Vec<_>>();
+        // In the order the model declares them, as a reader lists requirements.
+        let mut rows = rows;
+        rows.sort_by(|left, right| self.model.location_order(&left.source, &right.source));
         DiagramElementTable {
             columns: columns.into_boxed_slice(),
             rows: rows.into_boxed_slice(),
         }
+    }
+
+    /// The documentation of the definitions `usage` is typed by, joined, for a table row whose
+    /// usage documents nothing itself.
+    fn requirement_definition_documentation(
+        &self,
+        usage: SymbolId,
+        documented: &dyn Fn(&crate::ElementInspection) -> String,
+    ) -> String {
+        let QueryAnswer::Resolved(types) = self.direct_types(usage).answer else {
+            return String::new();
+        };
+        types
+            .iter()
+            .filter_map(|typing| match self.inspect(typing.symbol).answer {
+                QueryAnswer::Resolved(definition) => Some(documented(&definition)),
+                _ => None,
+            })
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// The value of `feature` for the row element `row`: its evaluation in that
