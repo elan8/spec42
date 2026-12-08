@@ -2997,10 +2997,20 @@ fn prepare_element_table(
     navigation: &NavigationFn<'_>,
 ) -> Result<Value, String> {
     use diagram_product::wire::ElementTableColumn;
+    // An identifier column no row fills only takes width: a model without short names shows none.
+    let unused = |index: usize| {
+        table
+            .rows
+            .iter()
+            .all(|row| row.cells.get(index).is_none_or(Option::is_none))
+    };
     let columns = table
         .columns
         .iter()
         .enumerate()
+        .filter(|(index, column)| {
+            !matches!(column, ElementTableColumn::Identifier) || !unused(*index)
+        })
         .map(|(index, column)| {
             let label = match column {
                 ElementTableColumn::Identifier => "Identifier",
@@ -3014,7 +3024,7 @@ fn prepare_element_table(
     let mut nodes = Vec::new();
     let mut cells = Vec::new();
     for (index, row) in table.rows.into_iter().enumerate() {
-        if row.cells.len() != columns.len() {
+        if row.cells.len() != table.columns.len() {
             return Err("element table row has a mismatched column count".to_owned());
         }
         let reference = references
@@ -3559,6 +3569,8 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
             .collect::<Vec<_>>(),
         "viewMetadata": metadata,
         "projectionLimitations": field(field(input, "completeness"), "reasons"),
+        // Which end of a matrix's relationships its rows hold: `source` or `target`.
+        "matrixRowEnd": field(field(field(input, "rendering"), "matrix"), "rows"),
     });
     if let Some(sequence_diagram) = sequence_diagram {
         meta["sequenceDiagram"] = sequence_diagram;
