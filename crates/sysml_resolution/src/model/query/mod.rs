@@ -844,14 +844,12 @@ impl ResolvedSemanticModel {
             if scopes.len() > 1 {
                 let candidates = scopes
                     .into_iter()
-                    .map(|scope| {
-                        self.visible_member_records(self.effective_scopes.members(Some(scope)))
-                    })
+                    .map(|scope| self.visible_member_records(&self.qualified_members(scope)))
                     .collect::<Vec<_>>()
                     .into_boxed_slice();
                 return self.query_outcome(QueryAnswer::Ambiguous(candidates));
             }
-            ids.extend_from_slice(self.effective_scopes.members(Some(scopes[0])));
+            ids.extend(self.qualified_members(scopes[0]));
         } else {
             let mut scope = owner;
             loop {
@@ -867,6 +865,39 @@ impl ResolvedSemanticModel {
         }
         let members = self.visible_member_records(&ids);
         self.query_outcome(QueryAnswer::Resolved(members))
+    }
+
+    /// The members a qualified name reaches through `scope`, as `visible_members_named` resolves
+    /// each segment: its public owned members, else its public inherited ones, else what its
+    /// public imports bring in, name by name. A private import is not among them, wherever the
+    /// reference is (KerML 8.2.3.5.3).
+    fn qualified_members(&self, scope: DeclarationId) -> Vec<DeclarationId> {
+        let public = |member: &&DeclarationId| self.memberships.is_public(**member);
+        let mut by_name =
+            std::collections::BTreeMap::<crate::model::NameId, Vec<DeclarationId>>::new();
+        for (name, candidates) in self.direct_names.entries_for_owner(Some(scope)) {
+            by_name
+                .entry(name)
+                .or_default()
+                .extend(candidates.iter().filter(public));
+        }
+        for (name, candidates) in self
+            .resolution
+            .inherited_names
+            .entries_for_owner(Some(scope))
+        {
+            let tier = by_name.entry(name).or_default();
+            if tier.is_empty() {
+                tier.extend(candidates.iter().filter(public));
+            }
+        }
+        for (name, candidates) in self.exported_imports.entries_for_owner(Some(scope)) {
+            let tier = by_name.entry(name).or_default();
+            if tier.is_empty() {
+                tier.extend_from_slice(candidates);
+            }
+        }
+        by_name.into_values().flatten().collect()
     }
 
     /// The declarations a completion request can see, ordered and filtered once.
