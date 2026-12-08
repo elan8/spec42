@@ -19,6 +19,12 @@ const MAX_PLUGIN_BYTES: usize = 16 * 1024 * 1024;
 const MAX_PREPARED_MODULES: usize = 8;
 const MAX_MODEL_VIEWS: usize = 4;
 
+/// Whether the editor's view catalog lists a default view of each document. Off: a view of a
+/// whole file was rarely useful and crowded the Views list, so a model without views opens on
+/// Create View's suggestions instead. The default views come back as a view of the element at the
+/// cursor (#598); `spec42 diagram --default` still renders them.
+const OFFER_DEFAULT_VIEWS: bool = false;
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct GenerateParams {
@@ -247,6 +253,9 @@ pub(crate) enum DiagramPresentationResult {
     Empty {
         semantic_state_version: String,
         model_digest: String,
+        /// Views the model declares but no standard view definition types, so the editor can say
+        /// why it draws nothing.
+        nonstandard_views: Vec<NonstandardViewChoice>,
     },
     Ready {
         semantic_state_version: String,
@@ -659,6 +668,7 @@ impl GeneratorService {
             return Ok(DiagramPresentationResult::Empty {
                 semantic_state_version: version,
                 model_digest: catalog.model_digest,
+                nonstandard_views: catalog.nonstandard_views,
             });
         };
         let selection = DiagramSelection {
@@ -708,13 +718,15 @@ impl GeneratorService {
 
     fn diagram_views_for(model: &GeneratorModelView) -> Result<DiagramViewsResult, String> {
         // Authored views first, so a document that authors one opens on it; then the default
-        // views, which the editor offers beside them.
+        // views, when the editor offers them beside them.
         let mut catalog = model.diagram_views().map_err(|error| error.to_string())?;
-        catalog.extend(
-            model
-                .default_diagram_views()
-                .map_err(|error| error.to_string())?,
-        );
+        if OFFER_DEFAULT_VIEWS {
+            catalog.extend(
+                model
+                    .default_diagram_views()
+                    .map_err(|error| error.to_string())?,
+            );
+        }
         let views = catalog
             .into_iter()
             .map(|view| {
@@ -930,18 +942,18 @@ mod tests {
         let catalog = service
             .diagram_views(Arc::clone(&publication))
             .expect("diagram catalog");
-        // The authored view, then the document's default view.
-        let [view, default] = catalog.views.as_slice() else {
+        // The authored view alone: the editor offers no default views (`OFFER_DEFAULT_VIEWS`).
+        let [view] = catalog.views.as_slice() else {
             panic!(
-                "expected a state-transition view and a default view, got {}",
+                "expected only the state-transition view, got {}",
                 catalog.views.len()
             );
         };
         assert_eq!(view.kind, DiagramViewKind::StateTransitionView);
-        assert!(matches!(
-            default.reference,
-            DiagramReferenceChoice::DefaultView { .. }
-        ));
+        assert!(!catalog
+            .views
+            .iter()
+            .any(|view| matches!(view.reference, DiagramReferenceChoice::DefaultView { .. })));
 
         let diagram = service
             .diagram(

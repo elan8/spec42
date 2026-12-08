@@ -905,7 +905,7 @@ fn edits_report_what_they_created_and_views_can_expose_it() {
             .expect("view")["handle"]
             .clone()
     };
-    let (narrow, default) = (handle("narrow"), handle("General View"));
+    let narrow = handle("narrow");
     let projection = session.request(
         "spec42/diagram",
         json!({ "modelUri": uri, "handle": narrow, "expectedModelDigest": digest }),
@@ -967,36 +967,6 @@ fn edits_report_what_they_created_and_views_can_expose_it() {
     );
     let response = session.request(method, params(&narrow, expose("Vehicle::Car"), None));
     assert_eq!(refusal_code(&response), "already-exposed");
-    // Edits address the view the client rendered last; a default view has no declaration.
-    let rendered = session.request(
-        "spec42/diagram",
-        json!({ "modelUri": uri, "handle": default, "expectedModelDigest": digest }),
-    );
-    let product: serde_json::Value =
-        serde_json::from_str(rendered["result"]["productJson"].as_str().unwrap()).unwrap();
-    let response = session.request(method, params(&default, expose("Vehicle::Spare"), None));
-    assert_eq!(refusal_code(&response), "absent");
-    // Node edits work on a default view as on a declared one.
-    let car = product["projection"]["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|node| node["name"] == "Car")
-        .expect("Car node in the default view")["presentationKey"]
-        .clone();
-    let (response, edit) = session.request_with_workspace_edit(
-        method,
-        params(
-            &default,
-            json!({ "kind": "addUsage", "node": car, "usage": "attribute" }),
-            Some("mass"),
-        ),
-    );
-    assert_eq!(
-        response["result"]["created"]["qualifiedName"], "Vehicle::Car::mass",
-        "{response}"
-    );
-    assert!(edit.is_some());
 }
 
 #[test]
@@ -1561,9 +1531,8 @@ fn diagram_views_returns_the_webshop_catalog_over_the_lsp() {
         .iter()
         .partition(|view| view["reference"]["kind"] == "default-view");
     assert_eq!(views.len(), 7, "LSP response: {response}");
-    // One default view for each of the five documents, after the authored views.
-    assert_eq!(defaults.len(), 5, "LSP response: {response}");
-    assert!(defaults.iter().all(|view| view["namespace"].is_null()));
+    // The editor lists no default views of the documents (#598).
+    assert!(defaults.is_empty(), "LSP response: {response}");
 
     let mut names = views
         .iter()
@@ -1950,6 +1919,7 @@ fn diagram_presentation_selects_and_draws_closed_sources_on_one_publication() {
 }
 
 #[test]
+#[ignore = "the editor offers no default views until they follow the cursor (#598)"]
 fn diagram_presentation_offers_the_default_view_of_a_document_without_views() {
     let stdlib = tempfile::tempdir().unwrap();
     standard_library_fixture(stdlib.path());
@@ -2045,6 +2015,7 @@ fn diagram_presentation_offers_the_default_view_of_a_document_without_views() {
 }
 
 #[test]
+#[ignore = "the editor offers no default views until they follow the cursor (#598)"]
 fn adding_the_default_view_to_the_model_declares_an_equivalent_authored_view() {
     let stdlib = tempfile::tempdir().unwrap();
     standard_library_fixture(stdlib.path());
@@ -2165,12 +2136,8 @@ fn diagram_presentation_reports_a_view_no_standard_view_definition_types() {
         "expanded": [], "knownProduct": null,
     }));
     let result = &response["result"];
-    // The authored view is not drawn, so the document opens on its default view ...
-    assert_eq!(result["state"], "ready", "{response}");
-    assert_eq!(
-        result["selection"]["reference"]["kind"], "default-view",
-        "{response}"
-    );
+    // The authored view is not drawn, so there is no view to open ...
+    assert_eq!(result["state"], "empty", "{response}");
     // ... and the authored view is reported with the definition that types it.
     assert_eq!(
         result["nonstandardViews"],
