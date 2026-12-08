@@ -599,3 +599,44 @@ fn a_view_of_a_nested_part_goes_in_its_package_and_shows_its_connections() {
         ]
     );
 }
+
+#[test]
+fn a_requirements_table_reads_a_usage_without_documentation_as_its_definition() {
+    let text = "package Specs {
+    requirement def EnduranceReq {
+        doc /* Fly for at least 25 minutes. */
+    }
+    package Needs {
+        requirement endurance : EnduranceReq;
+        requirement custom : EnduranceReq {
+            doc /* Its own words. */
+        }
+    }
+}
+";
+    let (mut model, _stdlib, _root) = Model::open(text, json!([]));
+    let (_, view) = model.create("Needs", "Create View of Needs: Requirements table");
+    let product = model.product(&view);
+    let rows = product["elementTable"]["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("an element table: {product}"))
+        .iter()
+        .map(|row| {
+            (
+                row["cells"][1].as_str().unwrap_or_default().to_owned(),
+                row["cells"][2].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    // In source order; a usage that documents nothing shows its definition's documentation.
+    assert_eq!(
+        rows,
+        [
+            (
+                "endurance".to_owned(),
+                "Fly for at least 25 minutes.".to_owned()
+            ),
+            ("custom".to_owned(), "Its own words.".to_owned()),
+        ]
+    );
+}
