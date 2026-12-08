@@ -1041,7 +1041,11 @@ fn library_label(workspace: &impl WorkspaceSnapshot, document: &str) -> String {
 fn library_label_under(roots: &[Url], document: &str) -> String {
     let Some(root) = roots
         .iter()
-        .filter(|root| document.starts_with(root.as_str().trim_end_matches('/')))
+        .filter(|root| {
+            document
+                .strip_prefix(root.as_str().trim_end_matches('/'))
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
         .max_by_key(|root| root.as_str().len())
     else {
         return "library".to_owned();
@@ -1359,5 +1363,10 @@ mod library_label_tests {
             "My Parts"
         );
         assert_eq!(label("file:///elsewhere/Other.sysml"), "library");
+        // A root names only the documents under it, not those of a folder sharing its prefix.
+        assert_eq!(
+            label("file:///work/libs/My%20Parts2/Gears.sysml"),
+            "library"
+        );
     }
 }

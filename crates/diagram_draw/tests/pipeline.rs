@@ -87,6 +87,12 @@ fn element_table_preserves_the_view_kind_and_draws_the_projected_columns() {
     ] {
         assert!(svg.contains(label), "{label} is missing from the table");
     }
+    // Without a short name in any row, the identifier column is left out instead of drawn empty.
+    let mut anonymous = requirements.clone();
+    anonymous["elementTable"]["rows"][0]["cells"][0] = serde_json::Value::Null;
+    let svg = render_svg_from_payload(&anonymous, 800.0, 600.0).expect("table without identifiers");
+    assert!(!svg.contains("Identifier"));
+    assert!(svg.contains("The controller shall measure temperature."));
 
     let parts = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_element_table_interconnection.md"
@@ -189,6 +195,8 @@ fn relationship_matrix_transposes_cells_without_reversing_edges() {
     for label in ["systemNeed", "componentNeed", "vehicle"] {
         assert!(svg.contains(label));
     }
+    // The legend names the ends as the matrix places them.
+    assert!(svg.contains("rows: target · columns: source"), "{svg}");
 
     let unresolved = generated_diagram(include_str!(
         "../../../tests/snapshots/generation/diagram_rendering_matrix_unsupported.md"

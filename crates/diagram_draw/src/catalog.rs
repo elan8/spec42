@@ -413,7 +413,14 @@ fn render_relationship_matrix(
                 .style("font-size", "11px")
                 .style("fill", theme.text_secondary)
                 .text(format!(
-                    "rows: source · columns: target · ● {}",
+                    "{} · ● {}",
+                    // A satisfaction matrix lists the requirements, the relationships' targets,
+                    // as its rows.
+                    if field(&prepared.meta, "matrixRowEnd").as_str() == Some("target") {
+                        "rows: target · columns: source"
+                    } else {
+                        "rows: source · columns: target"
+                    },
                     kinds
                         .iter()
                         .map(|kind| matrix_kind_keyword(kind))
