@@ -37,12 +37,12 @@ and the dropdown lists those views with the reason.
 ### Creating a view of an element
 
 Put the cursor on the name of a package, part, state, action or use case and choose
-**Create View...** from the editor's context menu, or from the light bulb. Right-click an element
-in a diagram for the same menu. Spec42 offers the views that fit the element:
+**Create View...** from the editor's context menu, or from the light bulb. Spec42 offers the
+views that fit the element:
 
 | Element | Views |
 | --- | --- |
-| Package that holds requirements | Requirements table; a satisfaction matrix when `Spec42ViewRenderings` is one of your libraries |
+| Package that holds requirements | Requirements table; satisfaction matrix |
 | Package | General View of its contents |
 | Part definition or usage | Interconnection View; General View of its structure |
 | State definition or usage | State Transition View |
@@ -128,76 +128,12 @@ per release is tracked in the [conformance matrix](../reference/CONFORMANCE-MATR
 each drawn symbol compares with the specification's notation in the
 [diagram notation assessment](../reference/DIAGRAM-NOTATION-ASSESSMENT.md).
 
-## Editing from a diagram
+## Diagrams are read-only
 
-Right-click an element in a General or Interconnection view to change the model from the diagram.
-The menu shows only the edits the language server accepts for that element:
-
-- **Rename...** renames the element and every reference to it, like **Rename Symbol**.
-- **Add Part...**, **Add Port...** and **Add Attribute...** add a usage with the name you enter
-  as the last member of the element. Then choose its type from the definitions that fit, in the
-  workspace and libraries, or **No type**: `part front : Wheel;`. The type is written the way it
-  resolves from that place, with its full qualified name where a shorter one would be ambiguous. An element written as `part def Engine;` gets a body.
-  A port can be added only to an element that can own one, such as a part or port definition.
-- **Connect to...** on a port or part asks for the other end, from the ports and parts the view
-  shows, and adds `connect engine.output to gearbox.input;` to the element both ends are inside,
-  as drawn. A `part drive : Drive;` gets a body for it. When the model has interface definitions,
-  you choose between a plain connection and an interface usage typed by one of them:
-  `interface : ShaftLink connect engine.output to gearbox.input;`.
-- Right-click a drawn connection, `satisfy` or other relationship that is declared on its own and
-  choose **Delete Connection...** to remove that declaration.
-- **Delete...** removes the element's declaration after you confirm. It is refused while
-  another element still refers to it.
-
-Each edit is a normal text change in the editor, so undo reverts it, and the diagram refreshes
-once analysis of the changed text finishes.
-
-The status bar says where a new element was added. A view shows only what it exposes, so a new
-element can be missing from it after the refresh. Spec42 then tells you why: the view does not
-expose it, or its filters exclude it. **Expose in View** adds an
-`expose` for the element to the view's declaration, and **Show in Source** opens the new element.
-
-## Arranging a diagram
-
-Drag elements of a General, Interconnection, Action Flow or State Transition View to arrange it. A moved element takes the
-elements drawn inside it along, and the lines to it are drawn again. In an Interconnection View a
-part's ports move with it, and connectors leave each port straight out of its side (into the part
-when they connect to something inside it). In an Action Flow View, flows between parameters keep
-running from one parameter's box to the other's. Initial and final nodes of a state machine keep
-their automatic place. Everything you did not move keeps its automatic place,
-so elements added to the model later still find a place. **Reset Layout** in the view's toolbar
-menu returns the view to automatic layout.
-
-The layout is saved in `.spec42/layout/` at the root of the project, in a file named after the
-model file that declares the view, so it can be committed and reviewed with the model. Without a
-`.project.json`, the workspace folder is the root and Spec42 asks once before saving there. For a
-file opened outside any folder, the layout lasts until the window is closed.
-
-## Editing from an element table
-
-An element table can change the model it shows. Every edit is a normal text change in VS Code:
-undo reverts it, and the file is reviewed and saved from the editor. The table refreshes once
-analysis of the changed text finishes. The view shows only the actions the language server
-accepts for that table.
-
-- **Rename** renames an element, exactly like **Rename Symbol** in the editor: every reference
-  changes too, and a name already used in the same namespace is refused.
-- **Edit identifier** changes, adds or removes an element's short name (`<R1>`). References
-  written with the old short name change too. Leave the field empty to remove it.
-- **Edit documentation** replaces the text of an element's documentation block. An element with
-  several documentation blocks is edited in the source.
-- **Edit value** replaces the value of the attribute a custom column shows, when that value is
-  written on the row's own element (`attribute limit = 21;`). Enter any SysML expression, such as
-  `24`, `true` or `2 * span`. A value inherited from a definition is edited where it is declared.
-
-- **Add requirement** adds `requirement <name>;` at the end of the package the table exposes
-  with `expose Package::*`. A table that exposes named elements only, or the members of several
-  namespaces, offers no add.
-- **Delete** removes an element's declaration after you confirm. It is refused while another
-  element still refers to it, for example a `satisfy` or an `expose` naming it.
-
-Edits are refused, with a reason, when the model has errors, when the element is in a library,
-or when the text would not be valid SysML.
+The Views panel draws the model; the SysML text is the one place you change it. Rename an element,
+add a part or a `satisfy`, or declare a new view in the editor, and every view, table and matrix
+that shows it refreshes once analysis of the changed text finishes. Views are laid out
+automatically each time they are drawn.
 
 ## Requirement traceability matrices
 
@@ -216,13 +152,8 @@ You can define a custom rendering by specializing `asRelationshipMatrix`, one of
 `satisfactionLinks`, `verificationLinks`, or `derivationLinks`, and either `sourceRows`
 or `targetRows` in a library of your own. See [custom library paths](LIBRARIES.md#custom-libraries).
 
-### Editing a satisfaction matrix
+### Reading a satisfaction matrix
 
 A satisfaction matrix lists every exposed requirement as a row and every other exposed element as
-a column, so empty cells show what could be satisfied. Double-click a cell to toggle it:
-
-- An empty cell adds `satisfy <requirement> by <element>;` to the nearest package that contains
-  both, as a normal text change you can undo.
-- A cell with a `satisfy` written in the model removes that declaration.
-
-A cell whose relationship is inherited or implied, or a `not satisfy`, is edited in the source.
+a column. A filled cell is a `satisfy` of that requirement by that element; empty cells show what
+is not yet claimed. To add or remove one, write or delete the `satisfy` in the text.

@@ -501,6 +501,10 @@
       ],
       "commandPalette": [
         {
+          "command": "spec42.diagram.resetLayout",
+          "when": "spec42.diagram.hasManualLayout"
+        },
+        {
           "command": "spec42.diagram.renameElement",
           "when": "false"
         },
