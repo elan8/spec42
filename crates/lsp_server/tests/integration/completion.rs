@@ -492,3 +492,33 @@ fn a_package_in_a_type_position_opens_its_members() {
         "{engine:?}"
     );
 }
+
+/// After `Pkg::`, completion offers what the qualified name can reach: public members and what
+/// public imports bring in, not what a private import makes visible inside the package only.
+#[test]
+fn a_qualified_type_offers_only_what_the_package_exports() {
+    let mut session = TestSession::new();
+    let uri = "file:///c:/spec42-lsp-tests/package_exports.sysml";
+    let content = "package Parts { part def Engine; }\n\
+package Shared { part def Wheel; }\n\
+package Car {\n    private import Parts::*;\n    public import Shared::*;\n    part def Chassis;\n    private part def Secret;\n}\n\
+package Use {\n    part e : Car::\n}\n";
+    session.initialize_default("test");
+    session.did_open(uri, content, 1);
+    session.barrier();
+
+    let (line, character) = position_for(content, "part e : Car::");
+    let labels = completion_labels(&mut session, uri, line, character);
+    for reachable in ["Chassis", "Wheel"] {
+        assert!(
+            labels.iter().any(|label| label == reachable),
+            "{reachable} in {labels:?}"
+        );
+    }
+    for hidden in ["Engine", "Secret"] {
+        assert!(
+            !labels.iter().any(|label| label == hidden),
+            "{hidden} in {labels:?}"
+        );
+    }
+}
