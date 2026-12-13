@@ -7,10 +7,10 @@ This overview is generated from the bundled KPAR artifact so it matches what Spe
 
 | | |
 | --- | --- |
-| Bundled version | `0.10.0` |
+| Bundled version | `0.12.0` |
 | Format | `kpar` |
-| Artifact | `elan8-domain-libraries-0.10.0.kpar` |
-| Packages / files | 29 packages · 26 source files |
+| Artifact | `elan8-domain-libraries-0.12.0.kpar` |
+| Packages / files | 30 packages · 27 source files |
 | Source | [elan8/sysml-domain-libraries](https://github.com/elan8/sysml-domain-libraries) |
 
 ## Package tree
@@ -68,6 +68,8 @@ Tree of source files inside the KPAR. Package names are scanned from each `.sysm
       - **bindings/**
         - `model/technical/software/bindings/Bindings.sysml` — `Bindings`
       - `model/technical/software/Software.sysml` — `Software`
+    - **thermal/**
+      - `model/technical/thermal/Thermal.sysml` — `Thermal`
   - `model/Elan8.sysml` — `Elan8`
 
 ## In Spec42
