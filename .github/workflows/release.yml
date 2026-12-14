@@ -143,13 +143,13 @@ jobs:
             package_dir: linux-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-15
+          - runner: macos-15-intel
             os_name: darwin
             target: x86_64-apple-darwin
             package_dir: darwin-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-15
+          - runner: macos-15-intel
             os_name: darwin
             target: aarch64-apple-darwin
             package_dir: darwin-arm64
