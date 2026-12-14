@@ -143,13 +143,13 @@ jobs:
             package_dir: linux-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-latest
+          - runner: macos-15-intel
             os_name: darwin
             target: x86_64-apple-darwin
             package_dir: darwin-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-latest
+          - runner: macos-15-intel
             os_name: darwin
             target: aarch64-apple-darwin
             package_dir: darwin-arm64
@@ -181,6 +181,32 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+
+      - name: Provide KPAR ZIP validation on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          tools="$(cygpath -u "$RUNNER_TEMP")/spec42-kpar-tools"
+          mkdir -p "$tools"
+          cat > "$tools/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ "$#" != 2 || "$1" != '-tq' ]]; then
+            echo "Usage: unzip -tq <archive>" >&2
+            exit 2
+          fi
+          python - "$2" <<'PY'
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as archive:
+              damaged = archive.testzip()
+          if damaged is not None:
+              raise SystemExit(f"Corrupt ZIP member: {damaged}")
+          PY
+          EOF
+          chmod +x "$tools/unzip"
+          cygpath -aw "$tools" >> "$GITHUB_PATH"
 
       - name: Prepare SysML stdlib bundle
         shell: bash
