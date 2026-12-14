@@ -143,13 +143,13 @@ jobs:
             package_dir: linux-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-latest
+          - runner: macos-15
             os_name: darwin
             target: x86_64-apple-darwin
             package_dir: darwin-x64
             archive_ext: tar.gz
             binary_ext: ""
-          - runner: macos-latest
+          - runner: macos-15
             os_name: darwin
             target: aarch64-apple-darwin
             package_dir: darwin-arm64
@@ -199,7 +199,11 @@ jobs:
       - name: Fetch SysML stdlib bundle
         if: steps.stdlib-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: bash scripts/fetch-stdlib-bundle.sh
+        run: |
+          if ! bash scripts/fetch-stdlib-bundle.sh; then
+            sleep 5
+            bash -x scripts/fetch-stdlib-bundle.sh
+          fi
 
       - name: Save SysML stdlib bundle cache
         if: steps.stdlib-cache.outputs.cache-hit != 'true'
