@@ -7,9 +7,9 @@ This overview is generated from the bundled KPAR artifact so it matches what Spe
 
 | | |
 | --- | --- |
-| Bundled version | `0.12.0` |
+| Bundled version | `0.12.1` |
 | Format | `kpar` |
-| Artifact | `elan8-domain-libraries-0.12.0.kpar` |
+| Artifact | `elan8-domain-libraries-0.12.1.kpar` |
 | Packages / files | 30 packages · 27 source files |
 | Source | [elan8/sysml-domain-libraries](https://github.com/elan8/sysml-domain-libraries) |
 
