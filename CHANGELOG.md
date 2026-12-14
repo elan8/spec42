@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.1]
+
+- Embed domain libraries 0.12.1, including the thermal package and the typed verification sampling column.
+- Point the examples at the drone modelling demonstration.
+- Update the SHA-2 and WebAssembly tooling dependencies.
+
 ## [0.65.0]
 
 - **Upgrade notes.** Diagram products now use schema 15. Update consumers that read diagram
