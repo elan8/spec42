@@ -13,10 +13,10 @@ export const KPAR_LIBRARIES_DEFAULTS: readonly KparLibraryDefaults[] = [
   {
     "id": "domain",
     "displayName": "Domain libraries",
-    "version": "0.10.0",
+    "version": "0.12.1",
     "repo": "elan8/sysml-domain-libraries",
     "format": "kpar",
-    "artifact": "elan8-domain-libraries-0.10.0.kpar",
+    "artifact": "elan8-domain-libraries-0.12.1.kpar",
     "contentPath": ""
   },
   {
