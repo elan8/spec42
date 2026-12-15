@@ -53,7 +53,7 @@ blake3 = "1"
 sysml-v2-parser = { git = "https://github.com/elan8/sysml-v2-parser.git", rev = "eb6cf5bcadd68073ffe89e3e93fda7bb5d312ed8", features = ["serde"] }
 ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl"] }
 toml = "0.9"
-walkdir = "2"
+walkdir = "3"
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 insta = "1"
 tempfile = "3.27.0"
