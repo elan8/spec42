@@ -18,7 +18,7 @@ use crate::model::ReferenceKind;
 use crate::redefinition_query::RedefinitionCheckKind;
 use crate::redefinition_query::RedefinitionCheckOutcome;
 use crate::redefinition_query::RedefinitionCheckPrerequisite;
-use crate::resolve::end_features::cross_feature_of;
+use crate::resolve::end_features::cross_feature_of_with_outgoing;
 use crate::resolve::end_features::owned_cross_features;
 use crate::resolve::end_features::positional_end_obligations;
 use crate::resolve::end_features::CrossFeature;
@@ -273,10 +273,11 @@ impl<D> SemanticModel<D> {
             self.collect_redefined_members(owned.end, &mut redefined);
             for redefined in redefined {
                 tally.require(
-                    match cross_feature_of(
+                    match cross_feature_of_with_outgoing(
                         &self.storage,
                         &self.resolution.member_access_paths,
                         redefined,
+                        self.outgoing_reference_ids(redefined),
                     ) {
                         Ok(CrossFeature::Resolved(cross)) => Some(
                             cross == owned.cross_feature

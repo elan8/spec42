@@ -2742,10 +2742,11 @@ impl<D> SemanticModel<D> {
                     .get(declaration)
                     .is_some_and(|membership| membership.kind == MembershipKind::Feature) =>
             {
-                match crate::resolve::end_features::cross_feature_of(
+                match crate::resolve::end_features::cross_feature_of_with_outgoing(
                     &self.storage,
                     &self.resolution.member_access_paths,
                     declaration,
+                    self.outgoing_reference_ids(declaration),
                 ) {
                     Ok(crate::resolve::end_features::CrossFeature::Resolved(target)) => {
                         let values = self.symbol_id(target).into_iter().collect::<Vec<_>>();
