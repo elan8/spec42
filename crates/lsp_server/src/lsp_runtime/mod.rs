@@ -615,7 +615,9 @@ impl LanguageServer for Backend {
         &self,
         params: SemanticTokensParams,
     ) -> Result<Option<SemanticTokensResult>> {
-        let state = self.state_for_uri(&params.text_document.uri)?;
+        // Highlighting reads only the editor text and its parse, so it must keep answering while
+        // a rebuild is pending; refusing would leave newly scrolled-in text unhighlighted.
+        let state = self.source_state_for_uri(&params.text_document.uri)?;
         let cfg = self
             .runtime_config
             .get()
@@ -642,7 +644,7 @@ impl LanguageServer for Backend {
         &self,
         params: SemanticTokensRangeParams,
     ) -> Result<Option<SemanticTokensRangeResult>> {
-        let state = self.state_for_uri(&params.text_document.uri)?;
+        let state = self.source_state_for_uri(&params.text_document.uri)?;
         let cfg = self
             .runtime_config
             .get()
@@ -1189,6 +1191,139 @@ mod analysis_policy_tests {
         assert_eq!(
             require_current_analysis(&state).unwrap_err().code,
             tower_lsp::jsonrpc::ErrorCode::InternalError
+        );
+    }
+
+    #[tokio::test]
+    async fn semantic_tokens_answer_while_analysis_is_not_current_and_reject_unparsed_documents() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("model.sysml");
+        let text = "package P {\n  part def Motor;\n}\n";
+        std::fs::write(&source, text).unwrap();
+        let root_url = Url::from_directory_path(temp.path()).unwrap();
+        let uri = crate::common::util::normalize_file_uri(&Url::from_file_path(&source).unwrap());
+
+        let projects = ProjectRegistry::new(
+            sysml_query::Services::default(),
+            None,
+            sysml_query::StandardLibraryAvailability::Unavailable,
+        );
+        projects
+            .configure(vec![root_url], Vec::new(), Vec::new())
+            .await;
+        let handle = projects.handles().pop().unwrap();
+
+        let runtime_config = Arc::new(std::sync::OnceLock::new());
+        runtime_config.set(RuntimeConfig::default()).unwrap();
+        let config = Arc::new(Spec42Config::default());
+        let (service, _socket) = LspService::build(move |client| Backend {
+            client,
+            projects: projects.clone(),
+            config: Arc::clone(&config),
+            start_time: Instant::now(),
+            server_name: "spec42-test".to_string(),
+            runtime_config: Arc::clone(&runtime_config),
+            generator_service: Arc::new(GeneratorService::new()),
+        })
+        .finish();
+        let backend = service.inner();
+
+        let full_params = SemanticTokensParams {
+            work_done_progress_params: WorkDoneProgressParams::default(),
+            partial_result_params: PartialResultParams::default(),
+            text_document: TextDocumentIdentifier { uri: uri.clone() },
+        };
+        let range_params = SemanticTokensRangeParams {
+            work_done_progress_params: WorkDoneProgressParams::default(),
+            partial_result_params: PartialResultParams::default(),
+            text_document: TextDocumentIdentifier { uri: uri.clone() },
+            range: Range {
+                start: Position::new(0, 0),
+                end: Position::new(2, 1),
+            },
+        };
+
+        // Updating, CancelledRetained, and FailedRetained all fail require_current_analysis,
+        // yet semantic token handlers must keep answering from the parsed source snapshot.
+        let uri_for_init = uri.clone();
+        handle
+            .mutate_for_test(move |state| {
+                state.index.insert(
+                    uri_for_init.clone(),
+                    crate::session::state::IndexEntry::for_test(&uri_for_init, text),
+                );
+                state.session.complete_startup();
+            })
+            .await
+            .unwrap();
+        for phase in ["updating", "cancelled", "failed"] {
+            handle
+                .mutate_for_test(move |state| {
+                    state.session.invalidate_inputs();
+                    match phase {
+                        "updating" => {}
+                        "cancelled" => state.session.finish_preparation_cancelled(),
+                        "failed" => state.session.finish_preparation_failure(),
+                        _ => unreachable!(),
+                    }
+                })
+                .await
+                .unwrap();
+            assert!(
+                require_current_analysis(&handle.snapshot()).is_err(),
+                "{phase} must not satisfy require_current_analysis"
+            );
+
+            let full = backend
+                .semantic_tokens_full(full_params.clone())
+                .await
+                .unwrap_or_else(|err| panic!("semantic_tokens_full failed during {phase}: {err:?}"))
+                .expect("expected full semantic tokens");
+            let SemanticTokensResult::Tokens(full_tokens) = full else {
+                panic!("expected full tokens variant");
+            };
+            assert!(!full_tokens.data.is_empty());
+
+            let range = backend
+                .semantic_tokens_range(range_params.clone())
+                .await
+                .unwrap_or_else(|err| {
+                    panic!("semantic_tokens_range failed during {phase}: {err:?}")
+                })
+                .expect("expected range semantic tokens");
+            let SemanticTokensRangeResult::Tokens(range_tokens) = range else {
+                panic!("expected range tokens variant");
+            };
+            assert!(!range_tokens.data.is_empty());
+        }
+
+        // When parsing itself has not finished (syntax is None), both handlers still return
+        // ContentModified rather than empty or lexer-only tokens.
+        let uri_for_mutate = uri.clone();
+        handle
+            .mutate_for_test(move |state| {
+                let mut entry = crate::session::state::IndexEntry::for_test(&uri_for_mutate, text);
+                entry.parsed = None;
+                state.index.insert(uri_for_mutate, entry);
+            })
+            .await
+            .unwrap();
+
+        let full_err = backend
+            .semantic_tokens_full(full_params)
+            .await
+            .expect_err("unparsed document must reject semantic_tokens_full");
+        assert_eq!(
+            full_err.code,
+            tower_lsp::jsonrpc::ErrorCode::ContentModified
+        );
+        let range_err = backend
+            .semantic_tokens_range(range_params)
+            .await
+            .expect_err("unparsed document must reject semantic_tokens_range");
+        assert_eq!(
+            range_err.code,
+            tower_lsp::jsonrpc::ErrorCode::ContentModified
         );
     }
 }
