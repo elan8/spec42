@@ -8,6 +8,26 @@ use workspace::{
 const SYSTEMS_RESOURCE: &str = "https://www.omg.org/spec/SysML/20250201/Systems-Library.kpar";
 const ANALYSIS_RESOURCE: &str = "https://www.omg.org/spec/SysML/20250201/Analysis-Library.kpar";
 
+/// The version the bundled standard library has for `resource`, read from the pinned release's
+/// config so a release bump does not leave a literal behind.
+fn bundled_version(resource: &str) -> String {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../config/standard-library.json"))
+            .expect("standard-library config");
+    config["projects"]
+        .as_array()
+        .expect("projects")
+        .iter()
+        .find(|project| {
+            project["resources"]
+                .as_array()
+                .is_some_and(|resources| resources.iter().any(|entry| entry == resource))
+        })
+        .and_then(|project| project["version"].as_str())
+        .unwrap_or_else(|| panic!("no bundled library for {resource}"))
+        .to_owned()
+}
+
 #[test]
 fn installed_sysand_sources_and_source_scope_are_admitted_by_the_batch_loader() {
     let temp = tempfile::tempdir().unwrap();
@@ -165,7 +185,11 @@ fn bundled_project_satisfies_exact_manifest_usage() {
     let temp = tempfile::tempdir().expect("tempdir");
     let model = temp.path().join("Model.sysml");
     std::fs::write(&model, "package Model;").expect("write model");
-    write_project(temp.path(), SYSTEMS_RESOURCE, "2.0.0");
+    write_project(
+        temp.path(),
+        SYSTEMS_RESOURCE,
+        &bundled_version(SYSTEMS_RESOURCE),
+    );
     let engine = EngineBuilder::default()
         .cache_dir(temp.path().join("cache"))
         .embed_standard_library()
@@ -217,7 +241,7 @@ fn bundled_project_satisfies_exact_manifest_usage() {
         ProjectDependencyResolution::Satisfied {
             selected_version,
             ..
-        } if selected_version == "2.0.0"
+        } if *selected_version == bundled_version(SYSTEMS_RESOURCE)
     ));
     assert!(
         has_document_under(&snapshot, &systems_root),
@@ -369,5 +393,7 @@ fn version_mismatch_is_an_external_workspace_error() {
         )
         .expect_err("mismatch must fail");
     assert!(error.to_string().contains("version-mismatch"));
-    assert!(error.to_string().contains("2.0.0"));
+    assert!(error
+        .to_string()
+        .contains(&bundled_version(SYSTEMS_RESOURCE)));
 }
