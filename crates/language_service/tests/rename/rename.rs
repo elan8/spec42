@@ -164,3 +164,91 @@ fn prepare_rename_rejects_comments() {
         "prepareRename should reject comment positions"
     );
 }
+
+const CONNECTED_PRINTER: &str = "package PrinterDemo {
+    port def TemperatureLink;
+    port def PowerLink;
+    part def Hotend {
+        port sensor : TemperatureLink;
+        port heatCommand : ~PowerLink;
+    }
+    part def Controller {
+        port sensor : ~TemperatureLink;
+        port heatCommand : PowerLink;
+    }
+    part def Printer {
+        part hotend : Hotend;
+        part controller : Controller;
+        connect hotend.sensor to controller.sensor;
+        connect controller.heatCommand to hotend.heatCommand;
+    }
+}";
+
+fn renamed(content: &str, edits: &[language_service::TextEditDto]) -> String {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut sorted: Vec<_> = edits.iter().collect();
+    sorted
+        .sort_by_key(|edit| std::cmp::Reverse((edit.range.start.line, edit.range.start.character)));
+    let mut out: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+    for edit in sorted {
+        let line = &mut out[edit.range.start.line as usize];
+        let (start, end) = (
+            edit.range.start.character as usize,
+            edit.range.end.character as usize,
+        );
+        line.replace_range(start..end, &edit.replacement);
+    }
+    out.join("\n")
+}
+
+#[test]
+fn rename_usage_from_declaration_updates_connection_endpoint_chains() {
+    let path = "rename/printer.sysml";
+    let workspace = single_doc(path, CONNECTED_PRINTER);
+
+    let pos = position_for_within(
+        CONNECTED_PRINTER,
+        "part controller : Controller",
+        "controller",
+    );
+    let edits = apply_rename(&workspace, path, pos, "temperatureController").expect("valid rename");
+
+    let result = renamed(CONNECTED_PRINTER, &edits);
+    assert!(
+        result.contains("part temperatureController : Controller;"),
+        "{result}"
+    );
+    assert!(
+        result.contains("connect hotend.sensor to temperatureController.sensor;"),
+        "{result}"
+    );
+    assert!(
+        result.contains("connect temperatureController.heatCommand to hotend.heatCommand;"),
+        "{result}"
+    );
+}
+
+#[test]
+fn rename_usage_from_connection_chain_occurrence_updates_declaration_and_chains() {
+    let path = "rename/printer.sysml";
+    let workspace = single_doc(path, CONNECTED_PRINTER);
+
+    let pos = position_for_within(CONNECTED_PRINTER, "to controller.sensor", "controller");
+    let edits = apply_rename(&workspace, path, pos, "temperatureController").expect("valid rename");
+
+    let result = renamed(CONNECTED_PRINTER, &edits);
+    assert!(
+        result.contains("part temperatureController : Controller;"),
+        "{result}"
+    );
+    assert!(
+        result.contains("connect hotend.sensor to temperatureController.sensor;"),
+        "{result}"
+    );
+    assert!(
+        result.contains("connect temperatureController.heatCommand to hotend.heatCommand;"),
+        "{result}"
+    );
+    // The definition `Controller` and the unrelated `sensor` features keep their names.
+    assert!(result.contains("part def Controller {"), "{result}");
+}

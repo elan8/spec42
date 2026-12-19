@@ -373,6 +373,19 @@ impl DocumentIndex {
             .map(|(_, range)| *range)
     }
 
+    /// The name of the segment of one authored reference that `position` falls on.
+    pub(crate) fn reference_segment_at(
+        &self,
+        id: AuthoredReferenceId,
+        position: TextPosition,
+    ) -> Option<NameId> {
+        let (start, end) = *self.reference_identifiers.get(id.index())?;
+        self.reference_identifier_entries[start as usize..end as usize]
+            .iter()
+            .find(|(_, range)| range.start <= position && position <= range.end)
+            .map(|(segment, _)| *segment)
+    }
+
     /// The declarations one document authored, as the settled slice rather than a corpus scan.
     pub(crate) fn document_declarations(&self, document: DocumentIdx) -> &[DeclarationId] {
         match self.declarations.get(document.index()) {
