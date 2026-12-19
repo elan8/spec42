@@ -574,6 +574,9 @@ impl SemanticModelBuilder {
         if let RenderingUsageBody::Brace { elements, .. } = body {
             for element in elements {
                 match &element.value {
+                    RenderingUsageBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     RenderingUsageBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -647,6 +650,9 @@ impl SemanticModelBuilder {
         };
         for element in elements {
             match &element.value {
+                RenderingDefBodyElement::Dependency(node) => {
+                    self.lower_dependency(document, Some(declaration), node)?;
+                }
                 RenderingDefBodyElement::ExtendedDefinition(node) => {
                     self.lower_extended_definition(document, Some(declaration), node)?;
                 }

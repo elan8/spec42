@@ -21,9 +21,9 @@ package Predicates {
         interface def Link;
         interface link : Link;
     }
-    view noParts { expose Elements::*; filter not @SysML::PartUsage; }
-    view onlyParts { expose Elements::*; filter not not @SysML::PartUsage; }
-    view unknown { expose Elements::*; filter not @Missing; }
+    view noParts { expose Elements::*; filter not (@SysML::PartUsage); }
+    view onlyParts { expose Elements::*; filter not not (@SysML::PartUsage); }
+    view unknown { expose Elements::*; filter not (@Missing); }
     view onlyConnections { expose Elements::*; filter @SysML::ConnectionUsage; }
 }
 ~~~
@@ -74,7 +74,7 @@ package Predicates {
         (severity warning)
         (code "unresolved_reference")
         (source "semantic")
-        (range (start 11 51) (end 11 58))
+        (range (start 11 52) (end 11 59))
       )
     )
   )
@@ -83,7 +83,7 @@ package Predicates {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3e8069637d8652cffce3bab000eeef13d03090879ec997b04ad73caf089472fa") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2881630ac3c0bc450db6e30d695a80e6730a0ea7479a98d67720c7480159248e") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::Elements"))) (kind package) (membership (kind owning) (visibility default)))
@@ -166,10 +166,10 @@ package Predicates {
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/sysml_view_filter_negation.md") (path (named (kind package) (name "Predicates")) (named (kind view) (name "unknown")) (anonymous (kind expose) (ordinal 0))))) (target (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::unknown"))) (provenance implied))
   )
   (evaluation
-    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::noParts"))) (form view) (state unsupported) (start 9 46) (end 9 67))
+    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::noParts"))) (form view) (state unsupported) (start 9 46) (end 9 69))
     (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::onlyConnections"))) (form view) (state unsupported) (start 12 54) (end 12 77))
-    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::onlyParts"))) (form view) (state unsupported) (start 10 48) (end 10 73))
-    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::unknown"))) (form view) (state unsupported) (start 11 46) (end 11 58))
+    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::onlyParts"))) (form view) (state unsupported) (start 10 48) (end 10 75))
+    (filter (owner (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::unknown"))) (form view) (state unsupported) (start 11 46) (end 11 60))
   )
 )
 ~~~
@@ -391,7 +391,7 @@ package Predicates {
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::Elements::Signal")))))
     )
   )
-  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 9 51) (end 9 67)) (probe (position 9 51))
+  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 9 52) (end 9 68)) (probe (position 9 52))
     (reference (id (source (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::noParts"))) (kind filterMetadataTest) (ordinal 0) (authored-target "SysML::PartUsage")
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::PartUsage")))))
     )
@@ -411,7 +411,7 @@ package Predicates {
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::Elements")))))
     )
   )
-  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 10 57) (end 10 73)) (probe (position 10 57))
+  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 10 58) (end 10 74)) (probe (position 10 58))
     (reference (id (source (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::onlyParts"))) (kind filterMetadataTest) (ordinal 0) (authored-target "SysML::PartUsage")
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::PartUsage")))))
     )
@@ -421,7 +421,7 @@ package Predicates {
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::Elements")))))
     )
   )
-  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 11 51) (end 11 58)) (probe (position 11 51))
+  (query (document "memory://snapshot/sysml_view_filter_negation.md") (range (start 11 52) (end 11 59)) (probe (position 11 52))
     (reference (id (source (node (document "memory://snapshot/sysml_view_filter_negation.md") (qualified-name "Predicates::unknown"))) (kind filterMetadataTest) (ordinal 0) (authored-target "Missing")
       (outcome (status unresolved)))
     )

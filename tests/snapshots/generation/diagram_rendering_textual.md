@@ -19,7 +19,7 @@ package Text {
     part unrelated;
     view selected : GeneralView {
         expose Assembly;
-        filter not @SysML::AttributeUsage;
+        filter not (@SysML::AttributeUsage);
         render Views::asTextualNotation;
     }
 }
@@ -36,7 +36,7 @@ package Text {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9a44c8030561e31188878fbffcc2bb8e4510ed19e52e1f4fa64b6f3f35a35518") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d28b3aff4cb9efda2934ab5bf7b31f726676e305f449a87718416e10462ca400") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_textual.md") (path (named (kind package) (name "Text")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -85,7 +85,7 @@ package Text {
     (relationship (kind subsetting) (source (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text::unrelated"))) (target (node (document "memory://snapshot/sysml.library/parts.md") (qualified-name "Parts::parts"))) (provenance implied))
   )
   (evaluation
-    (filter (owner (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text::selected"))) (form view) (state unsupported) (start 9 15) (end 9 41))
+    (filter (owner (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text::selected"))) (form view) (state unsupported) (start 9 15) (end 9 43))
   )
 )
 ~~~
@@ -214,7 +214,7 @@ package Text {
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/standard_view_definitions.md") (qualified-name "StandardViewDefinitions::GeneralView")))))
     )
   )
-  (query (document "memory://snapshot/diagram_rendering_textual.md") (range (start 9 20) (end 9 41)) (probe (position 9 20))
+  (query (document "memory://snapshot/diagram_rendering_textual.md") (range (start 9 21) (end 9 42)) (probe (position 9 21))
     (reference (id (source (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text::selected"))) (kind filterMetadataTest) (ordinal 0) (authored-target "SysML::AttributeUsage")
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::AttributeUsage")))))
     )
@@ -236,7 +236,7 @@ package Text {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:ce9d1898213615bac1c44f45dcd098112ba91da23f5afaa8dff269a4c8292d95",
+  "modelDigest": "blake3:add204a1d86aba8e7e2c488e820af483589bc17b6b78165e22b0253f8713b89c",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_rendering_textual.md",

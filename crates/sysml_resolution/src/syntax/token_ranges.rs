@@ -924,12 +924,39 @@ fn collect_semantic_ranges_attribute_body(
     }
 }
 
+/// A `requirement` usage's typing, name and nested body members, wherever the body that owns it
+/// admits one.
+fn collect_semantic_ranges_requirement_usage(
+    ctx: &RangeCtx<'_>,
+    ru_node: &Node<sysml_v2_parser::ast::RequirementUsage>,
+    out: &mut Vec<(SyntaxRange, SyntaxRole)>,
+) {
+    push_view_typing_ranges(ctx, ru_node.value.typing.as_deref(), out);
+    push_usage_name_type_spans(
+        ctx.source,
+        &ru_node.span,
+        ru_node.value.name,
+        None::<&str>,
+        None,
+        out,
+    );
+    match &ru_node.body {
+        RequirementDefBody::Brace { elements, .. } => {
+            for element in elements {
+                collect_semantic_ranges_requirement_def_body_element(ctx, element, out);
+            }
+        }
+        RequirementDefBody::Semicolon { .. } => {}
+    }
+}
+
 fn collect_semantic_ranges_attribute_body_element(
     ctx: &RangeCtx<'_>,
     node: &Node<AttributeBodyElement>,
     out: &mut Vec<(SyntaxRange, SyntaxRole)>,
 ) {
     match &node.value {
+        AttributeBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         AttributeBodyElement::AttributeDef(attribute) => {
             push_usage_name_type_spans(
                 ctx.source,
@@ -958,6 +985,14 @@ fn collect_semantic_ranges_attribute_body_element(
         AttributeBodyElement::OccurrenceUsage(_)
         | AttributeBodyElement::SuccessionUsage(_)
         | AttributeBodyElement::Connect(_) => {}
+        AttributeBodyElement::RequirementUsage(ru_node) => {
+            collect_semantic_ranges_requirement_usage(ctx, ru_node, out)
+        }
+        AttributeBodyElement::Satisfy(satisfy) => {
+            collect_semantic_ranges_satisfy(ctx, satisfy, out)
+        }
+        // No token of its own, as in a part definition body.
+        AttributeBodyElement::ConcernUsage(_) => {}
         AttributeBodyElement::ExtendedDefinition(node) => {
             collect_extended_definition(ctx, node, out)
         }
@@ -1238,6 +1273,7 @@ fn collect_semantic_ranges_state_def_body_element(
 ) {
     use StateDefBodyElement as SDBE;
     match &node.value {
+        StateDefBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         SDBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
         SDBE::Package(package) => {
             collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
@@ -1306,6 +1342,7 @@ fn collect_semantic_ranges_occurrence_body_element(
 ) {
     use OccurrenceBodyElement as OBE;
     match &node.value {
+        OccurrenceBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         OBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
         OBE::Package(package) => {
             collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
@@ -1378,6 +1415,11 @@ fn collect_semantic_ranges_occurrence_body_element(
             }
         }
         OBE::Satisfy(satisfy) => collect_semantic_ranges_satisfy(ctx, satisfy, out),
+        OBE::RequirementUsage(ru_node) => {
+            collect_semantic_ranges_requirement_usage(ctx, ru_node, out)
+        }
+        // No token of its own, as in a part definition body.
+        OBE::ConcernUsage(_) => {}
         OBE::Perform(perform) => collect_semantic_ranges_perform(ctx, perform, out),
         OBE::Error(_)
         | OBE::AssertConstraint(_)
@@ -1561,23 +1603,7 @@ fn collect_semantic_ranges_part_def_body_element(
         }
         PDBE::Annotating(member) => collect_semantic_ranges_annotating(member, out),
         PDBE::RequirementUsage(ru_node) => {
-            push_view_typing_ranges(ctx, ru_node.value.typing.as_deref(), out);
-            push_usage_name_type_spans(
-                ctx.source,
-                &ru_node.span,
-                ru_node.value.name,
-                None::<&str>,
-                None,
-                out,
-            );
-            match &ru_node.body {
-                RequirementDefBody::Brace { elements, .. } => {
-                    for element in elements {
-                        collect_semantic_ranges_requirement_def_body_element(ctx, element, out);
-                    }
-                }
-                RequirementDefBody::Semicolon { .. } => {}
-            }
+            collect_semantic_ranges_requirement_usage(ctx, ru_node, out)
         }
         PDBE::FlowUsage(flow) => collect_semantic_ranges_flow_usage(ctx, flow, out),
         PDBE::ActionUsage(usage) => collect_semantic_ranges_action_usage(ctx, usage.as_ref(), out),

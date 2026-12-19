@@ -34,7 +34,7 @@ use sysml_v2_parser::ast::{
     CollectionOperator, CollectionOperatorBody, CollectionOperatorParameterTerminator,
     ConstraintDef, ConstraintDefBody, ConstraintDefBodyElement,
     ConstraintUsage as ParserConstraintUsage, Expression, MembershipKind as ParserMembershipKind,
-    Node, RequireConstraint, SequenceExpressionList,
+    Node, RequireConstraint, SequenceExpressionList, TypeCheckKind,
 };
 
 use crate::lower::facts::ExpressionOperandRole;
@@ -531,7 +531,12 @@ impl SemanticModelBuilder {
                 }
                 Ok(())
             }
-            Expression::Classification { metaclass } => {
+            // `@Type`: the operand-less classification test a filter condition spells.
+            Expression::TypeCheck {
+                kind: TypeCheckKind::At,
+                operand: None,
+                type_name: metaclass,
+            } => {
                 let span = self.documents[document.index()]
                     .parsed
                     .qualified_reference(*metaclass)
@@ -693,6 +698,9 @@ impl SemanticModelBuilder {
         if let ConstraintDefBody::Brace { elements, .. } = body {
             for element in elements {
                 match &element.value {
+                    ConstraintDefBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     ConstraintDefBodyElement::Error(error) => {
                         self.push_recovery(document, error.span);
                         self.mark_result_expressions_incomplete(declaration)?;
@@ -1295,6 +1303,9 @@ impl SemanticModelBuilder {
         element: &Node<CalcDefBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            CalcDefBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(declaration), node)?;
+            }
             CalcDefBodyElement::Error(error) => {
                 self.push_recovery(document, error.span);
                 self.mark_result_expressions_incomplete(declaration)?;

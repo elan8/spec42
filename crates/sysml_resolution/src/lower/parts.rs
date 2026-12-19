@@ -514,6 +514,9 @@ impl SemanticModelBuilder {
         element: &Node<PartUsageBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            PartUsageBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             PartUsageBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
@@ -1159,6 +1162,9 @@ impl SemanticModelBuilder {
         element: &Node<AttributeBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            AttributeBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             AttributeBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
@@ -1208,6 +1214,15 @@ impl SemanticModelBuilder {
             )?,
             AttributeBodyElement::ItemUsage(item_usage) => {
                 self.lower_item_usage(document, Some(owner), item_usage)?;
+            }
+            AttributeBodyElement::RequirementUsage(requirement_usage) => {
+                self.lower_requirement_usage(document, Some(owner), requirement_usage)?;
+            }
+            AttributeBodyElement::ConcernUsage(concern_usage) => {
+                self.lower_concern_usage(document, Some(owner), concern_usage)?;
+            }
+            AttributeBodyElement::Satisfy(node) => {
+                self.lower_satisfy(document, owner, UnsupportedFamily::AttributeMember, node)?;
             }
             AttributeBodyElement::AssertConstraint(node) => {
                 self.lower_assert_constraint_member(document, owner, node)?
@@ -1997,6 +2012,9 @@ impl SemanticModelBuilder {
         element: &Node<OccurrenceBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            OccurrenceBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             OccurrenceBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
@@ -2072,6 +2090,12 @@ impl SemanticModelBuilder {
                     UnsupportedFamily::OccurrenceDefinitionMember,
                     node,
                 )?;
+            }
+            OccurrenceBodyElement::RequirementUsage(requirement_usage) => {
+                self.lower_requirement_usage(document, Some(owner), requirement_usage)?;
+            }
+            OccurrenceBodyElement::ConcernUsage(concern_usage) => {
+                self.lower_concern_usage(document, Some(owner), concern_usage)?;
             }
             OccurrenceBodyElement::Allocate(node) => {
                 self.lower_allocate(

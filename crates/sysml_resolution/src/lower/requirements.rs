@@ -1788,6 +1788,9 @@ impl SemanticModelBuilder {
         };
         for element in elements {
             match &element.value {
+                UseCaseDefBodyElement::Dependency(node) => {
+                    self.lower_dependency(document, Some(owner), node)?;
+                }
                 UseCaseDefBodyElement::ExtendedDefinition(node) => {
                     self.lower_extended_definition(document, Some(owner), node)?;
                 }
