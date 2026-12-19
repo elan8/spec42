@@ -1209,6 +1209,15 @@ impl SemanticModelBuilder {
             AttributeBodyElement::ItemUsage(item_usage) => {
                 self.lower_item_usage(document, Some(owner), item_usage)?;
             }
+            AttributeBodyElement::RequirementUsage(requirement_usage) => {
+                self.lower_requirement_usage(document, Some(owner), requirement_usage)?;
+            }
+            AttributeBodyElement::ConcernUsage(concern_usage) => {
+                self.lower_concern_usage(document, Some(owner), concern_usage)?;
+            }
+            AttributeBodyElement::Satisfy(node) => {
+                self.lower_satisfy(document, owner, UnsupportedFamily::AttributeMember, node)?;
+            }
             AttributeBodyElement::AssertConstraint(node) => {
                 self.lower_assert_constraint_member(document, owner, node)?
             }
@@ -2072,6 +2081,12 @@ impl SemanticModelBuilder {
                     UnsupportedFamily::OccurrenceDefinitionMember,
                     node,
                 )?;
+            }
+            OccurrenceBodyElement::RequirementUsage(requirement_usage) => {
+                self.lower_requirement_usage(document, Some(owner), requirement_usage)?;
+            }
+            OccurrenceBodyElement::ConcernUsage(concern_usage) => {
+                self.lower_concern_usage(document, Some(owner), concern_usage)?;
             }
             OccurrenceBodyElement::Allocate(node) => {
                 self.lower_allocate(
