@@ -34,7 +34,8 @@ impl<D> SemanticModel<D> {
         connector: DeclarationId,
     ) -> Vec<ConnectorEndSource> {
         let mut wired = Vec::new();
-        // Bare SysML ends are published as references on the connector itself.
+        // Bare SysML ends are published as references on the connector itself; a `bind` carries
+        // its two as `BindSource` and `BindTarget`.
         for &id in self.outgoing_reference_ids(connector) {
             if self
                 .storage
@@ -43,7 +44,10 @@ impl<D> SemanticModel<D> {
                 .is_some_and(|reference| {
                     matches!(
                         reference.kind,
-                        ReferenceKind::ConnectorEnd | ReferenceKind::MemberAccessOperand
+                        ReferenceKind::ConnectorEnd
+                            | ReferenceKind::MemberAccessOperand
+                            | ReferenceKind::BindSource
+                            | ReferenceKind::BindTarget
                     )
                 })
             {
@@ -68,7 +72,19 @@ impl<D> SemanticModel<D> {
                 unwired.push(source);
             }
         }
-        wired.sort_by_key(|(id, _)| id.index());
+        // A `bind a = b` states its source before its target, whichever reference lowering
+        // created first.
+        let rank = |id: &AuthoredReferenceId| match self
+            .storage
+            .references
+            .get(id.index())
+            .map(|r| r.kind)
+        {
+            Some(ReferenceKind::BindSource) => 0,
+            Some(ReferenceKind::BindTarget) => 1,
+            _ => 0,
+        };
+        wired.sort_by_key(|(id, _)| (rank(id), id.index()));
         wired
             .into_iter()
             .map(|(_, source)| source)

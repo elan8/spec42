@@ -160,6 +160,59 @@ fn cli_model_export_distinguishes_connections_between_shared_port_definitions() 
     });
 }
 
+/// #625: a `bind` is listed in `projection.connectors` as a `binding` connector, with the
+/// resolved feature chain of its far end, so binds to the same port of different sub-parts differ.
+#[test]
+fn cli_model_export_lists_binding_connectors_with_their_feature_chains() {
+    with_isolated_data_dir(|| {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("binds.sysml");
+        std::fs::write(
+            &path,
+            "package Repro {
+            port def P;
+            part def Source { port o : P; }
+            part def Box {
+                port o1 : P;
+                port o2 : P;
+                part s1 : Source;
+                part s2 : Source;
+                bind o1 = s1.o;
+                bind o2 = s2.o;
+                connect s1.o to s2.o;
+            }
+        }",
+        )
+        .unwrap();
+        let output = run_spec42_json(&["model-export", path.to_str().unwrap(), "--format", "json"]);
+        let connectors = output["projection"]["connectors"].as_array().unwrap();
+        let bindings: Vec<_> = connectors
+            .iter()
+            .filter(|connector| connector["kind"] == "binding")
+            .collect();
+        assert_eq!(bindings.len(), 2, "{connectors:#?}");
+        assert_eq!(connectors.len(), 3);
+        for (binding, (near, far)) in bindings.iter().zip([("o1", "s1"), ("o2", "s2")]) {
+            let ends = binding["ends"].as_array().unwrap();
+            assert_eq!(ends.len(), 2);
+            assert_eq!(ends[0]["endpoint"]["kind"], "feature");
+            assert_eq!(
+                ends[0]["endpoint"]["target"]["qualified_name"],
+                format!("Repro::Box::{near}")
+            );
+            let chain = &ends[1]["endpoint"];
+            assert_eq!(chain["kind"], "feature-chain");
+            assert_eq!(chain["authored"], format!("{far}::o"));
+            assert_eq!(
+                chain["root"]["qualified_name"],
+                format!("Repro::Box::{far}")
+            );
+            assert_eq!(chain["terminal"]["qualified_name"], "Repro::Source::o");
+            assert_eq!(chain["path"].as_array().unwrap().len(), 2);
+        }
+    });
+}
+
 #[test]
 fn cli_diagram_warns_when_a_filter_excludes_the_exposed_root() {
     with_isolated_data_dir(|| {

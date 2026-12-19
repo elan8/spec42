@@ -6901,3 +6901,90 @@ fn referenced_projection_follows_library_types_and_specializations_transitively(
         ]
     );
 }
+
+/// Spec42 #625: the model projection lists each `bind` as a `binding` connector with its two
+/// ends' resolved feature chains, so binds to the same-typed port of different sub-parts stay
+/// distinguishable. The structural `connections` query keeps to `connect` / `interface`.
+#[test]
+fn model_projection_publishes_binding_connectors_with_their_feature_chains() {
+    let published = publication_for(&[(
+        "memory://binds.sysml",
+        "package Repro {\n\
+         \tport def P;\n\
+         \tpart def Source { port o : P; }\n\
+         \tpart def Box {\n\
+         \t\tport o1 : P;\n\
+         \t\tport o2 : P;\n\
+         \t\tpart s1 : Source;\n\
+         \t\tpart s2 : Source;\n\
+         \t\tbind o1 = s1.o;\n\
+         \t\tbind o2 = s2.o;\n\
+         \t\tconnect s1.o to s2.o;\n\
+         \t}\n\
+         }",
+    )]);
+    let projection = settled(published.model_projection(usize::MAX));
+    let kinds: Vec<_> = projection.connectors.iter().map(|c| c.kind).collect();
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| **kind == ConnectorKind::Binding)
+            .count(),
+        2,
+        "{kinds:?}"
+    );
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| **kind == ConnectorKind::Connection)
+            .count(),
+        1
+    );
+
+    let roots: Vec<_> = projection
+        .connectors
+        .iter()
+        .filter(|connector| connector.kind == ConnectorKind::Binding)
+        .map(|connector| {
+            assert_eq!(connector.ends.len(), 2, "{connector:?}");
+            // `bind o1 = s1.o`: the plain feature first, then the chain through the sub-part.
+            assert!(matches!(
+                connector.ends[0].endpoint,
+                ConnectorEndpoint::Feature(RelationshipTarget::Resolved(_))
+            ));
+            let ConnectorEndpoint::FeatureChain {
+                root,
+                terminal,
+                authored,
+                path,
+            } = &connector.ends[1].endpoint
+            else {
+                panic!("expected a feature chain, got {:?}", connector.ends);
+            };
+            assert!(matches!(terminal, RelationshipTarget::Resolved(_)));
+            assert_eq!(path.len(), 2);
+            let RelationshipTarget::Resolved(root) = root else {
+                panic!("expected a resolved root, got {root:?}");
+            };
+            (
+                published.qualified_name(*root).map(str::to_owned),
+                authored.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        roots,
+        [
+            (Some("Repro::Box::s1".to_owned()), "s1::o".to_owned()),
+            (Some("Repro::Box::s2".to_owned()), "s2::o".to_owned()),
+        ]
+    );
+
+    // The structural query is unchanged: bindings are not wires.
+    let box_def = identity_of(&published, "memory://binds.sysml", "Repro::Box");
+    let graph = settled(published.connections(box_def));
+    assert!(graph
+        .connectors
+        .iter()
+        .all(|connector| connector.kind == ConnectorKind::Connection));
+}
