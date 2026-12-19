@@ -23,7 +23,7 @@ require_no_diagnostics=true
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5eaae91bed42d9332a6a2d018ad47fd09f550e29849bc4d49eb3983c9ff1a42d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5b50ba1cc9d5eec416f691ae7e941a14ae7077edba30e9d020cd747dbffd998f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (qualified-name "TicketMachineCases"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (path (named (kind package) (name "TicketMachineCases")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "StandardViewDefinitions::GeneralView") (import (shape membership) (recursive false))))))
@@ -133,7 +133,7 @@ require_no_diagnostics=true
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (path (named (kind package) (name "TicketMachineCases")) (named (kind view) (name "ticketServices")) (anonymous (kind expose) (ordinal 2))))) (target (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (qualified-name "TicketMachineCases::ticketServices"))) (provenance implied))
   )
   (evaluation
-    (filter (owner (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (qualified-name "TicketMachineCases::purchaseOnly"))) (form view) (state unsupported) (start 26 15) (end 26 36))
+    (filter (owner (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (qualified-name "TicketMachineCases::purchaseOnly"))) (form view) (state unsupported) (start 26 15) (end 26 38))
   )
 )
 ~~~
@@ -453,7 +453,7 @@ require_no_diagnostics=true
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/standard_view_definitions.md") (qualified-name "StandardViewDefinitions::GeneralView")))))
     )
   )
-  (query (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (range (start 26 20) (end 26 36)) (probe (position 26 20))
+  (query (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (range (start 26 21) (end 26 37)) (probe (position 26 21))
     (reference (id (source (node (document "memory://snapshot/tests/fixtures/use_case_general_view.sysml") (qualified-name "TicketMachineCases::purchaseOnly"))) (kind filterMetadataTest) (ordinal 0) (authored-target "SysML::PartUsage")
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::PartUsage")))))
     )
@@ -490,7 +490,7 @@ require_no_diagnostics=true
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:c0e48df9c04c17de77a59174c64aa93471597e802bdd06ff4311ecc229bdba17",
+  "modelDigest": "blake3:6b446fe07c1e03d29ae8c6be87e1ff6c2e1d99381094aea168c14ed2aeab6e3a",
   "documents": [
     {
       "uri": "memory://snapshot/tests/fixtures/use_case_general_view.sysml",

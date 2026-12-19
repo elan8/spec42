@@ -514,6 +514,9 @@ impl SemanticModelBuilder {
         element: &Node<PartUsageBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            PartUsageBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             PartUsageBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
@@ -1159,6 +1162,9 @@ impl SemanticModelBuilder {
         element: &Node<AttributeBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            AttributeBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             AttributeBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }
@@ -2006,6 +2012,9 @@ impl SemanticModelBuilder {
         element: &Node<OccurrenceBodyElement>,
     ) -> Result<(), ConstructionError> {
         match &element.value {
+            OccurrenceBodyElement::Dependency(node) => {
+                self.lower_dependency(document, Some(owner), node)?;
+            }
             OccurrenceBodyElement::ExtendedDefinition(node) => {
                 self.lower_extended_definition(document, Some(owner), node)?;
             }

@@ -19,7 +19,7 @@ package Filters {
     part def Assembly { part child : Component; item cargo : Cargo; }
     view selected : InterconnectionView {
         expose Assembly;
-        filter not (@SysML::ItemUsage and not @SysML::PartUsage);
+        filter not (@SysML::ItemUsage and not (@SysML::PartUsage));
     }
 }
 ~~~
@@ -44,7 +44,7 @@ package Filters {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:31e6eb9d108593a550fb88651ae8746a2019c00a8a1c1bb2ae746620ba3110ce") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2bf659b2c307cf65acb144e8f20b48d0f85bd9456398cac8842819c085122e12") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Filters"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Filters")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -99,7 +99,7 @@ package Filters {
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Filters")) (named (kind view) (name "selected")) (anonymous (kind expose) (ordinal 0))))) (target (node (document "memory://snapshot/model.sysml") (qualified-name "Filters::selected"))) (provenance implied))
   )
   (evaluation
-    (filter (owner (node (document "memory://snapshot/model.sysml") (qualified-name "Filters::selected"))) (form view) (state unsupported) (start 7 15) (end 7 64))
+    (filter (owner (node (document "memory://snapshot/model.sysml") (qualified-name "Filters::selected"))) (form view) (state unsupported) (start 7 15) (end 7 66))
   )
 )
 ~~~
@@ -231,7 +231,7 @@ package Filters {
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::ItemUsage")))))
     )
   )
-  (query (document "memory://snapshot/model.sysml") (range (start 7 47) (end 7 63)) (probe (position 7 47))
+  (query (document "memory://snapshot/model.sysml") (range (start 7 48) (end 7 64)) (probe (position 7 48))
     (reference (id (source (node (document "memory://snapshot/model.sysml") (qualified-name "Filters::selected"))) (kind filterMetadataTest) (ordinal 1) (authored-target "SysML::PartUsage")
       (outcome (status resolved) (target (node (document "memory://snapshot/sysml.library/sys_ml.md") (qualified-name "SysML::Systems::PartUsage")))))
     )
@@ -248,7 +248,7 @@ package Filters {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:57f8b49e98a3f327af06999fb558136608262ba3e1080a76e6a16e7a868057d4",
+  "modelDigest": "blake3:63adb1df333de88734eb52d9ca91120c9e66f2d1bfa8ca89c2e4480a6031b4c5",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

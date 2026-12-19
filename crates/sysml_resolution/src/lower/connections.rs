@@ -71,6 +71,9 @@ impl SemanticModelBuilder {
         if let PortDefBody::Brace { elements, .. } = &node.value.body {
             for element in elements {
                 match &element.value {
+                    PortDefBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     PortDefBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -222,6 +225,9 @@ impl SemanticModelBuilder {
         if let PortBody::Brace { elements, .. } = &node.value.body {
             for element in elements {
                 match &element.value {
+                    PortBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     PortBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -436,6 +442,9 @@ impl SemanticModelBuilder {
         if let ConnectionDefBody::Brace { elements, .. } = body {
             for element in elements {
                 match &element.value {
+                    ConnectionDefBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     ConnectionDefBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -882,6 +891,9 @@ impl SemanticModelBuilder {
         if let InterfaceDefBody::Brace { elements, .. } = body {
             for element in elements {
                 match &element.value {
+                    InterfaceDefBodyElement::Dependency(node) => {
+                        self.lower_dependency(document, Some(declaration), node)?;
+                    }
                     InterfaceDefBodyElement::ExtendedDefinition(node) => {
                         self.lower_extended_definition(document, Some(declaration), node)?;
                     }
@@ -1104,6 +1116,9 @@ impl SemanticModelBuilder {
         }
         for element in body.members() {
             match &element.value {
+                InterfaceUsageBodyElement::Dependency(node) => {
+                    self.lower_dependency(document, Some(declaration), node)?;
+                }
                 InterfaceUsageBodyElement::ExtendedDefinition(node) => {
                     self.lower_extended_definition(document, Some(declaration), node)?;
                 }

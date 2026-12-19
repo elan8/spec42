@@ -867,7 +867,9 @@ pub(super) fn walk_expression_reference_targets(
         Expression::UnaryOp { operand, .. } => {
             walk_expression_reference_targets(document, operand, out);
         }
-        Expression::Classification { metaclass } => {
+        // `operand @@ Metaclass`: both operands are references, and the metaclass is a type.
+        Expression::MetaClassification { operand, metaclass } => {
+            push_optional_type_reference(reference_text(document, Some(*operand)).as_deref(), out);
             push_optional_type_reference(
                 reference_text(document, Some(*metaclass)).as_deref(),
                 out,

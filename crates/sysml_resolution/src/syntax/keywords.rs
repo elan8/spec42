@@ -23,9 +23,9 @@ mod tests {
 
     #[test]
     fn the_table_is_the_normative_set_sorted_for_binary_search() {
-        assert_eq!(RESERVED_KEYWORDS.len(), 128);
+        assert_eq!(RESERVED_KEYWORDS.len(), 129);
         assert!(RESERVED_KEYWORDS.windows(2).all(|pair| pair[0] < pair[1]));
-        for keyword in ["about", "def", "import", "package", "xor"] {
+        for keyword in ["about", "def", "import", "new", "package", "xor"] {
             assert!(is_reserved_keyword(keyword), "{keyword}");
         }
         for identifier in ["position", "provides", "requires", "value"] {

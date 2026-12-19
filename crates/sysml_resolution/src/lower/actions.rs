@@ -24,19 +24,17 @@ use crate::model::DeclarationId;
 use crate::model::DeclarationKind;
 use crate::model::DocumentIdx;
 use crate::model::MembershipKind;
-use crate::model::NameId;
 use crate::model::ReferenceKind;
 use crate::model::Visibility;
-use std::sync::Arc;
 use sysml_v2_parser::ast::{
     ActionBodyParameter, ActionBranchBody, ActionDef, ActionDefBody, ActionDefBodyElement,
     ActionUsage as ParserActionUsage, ActionUsageBody, ActionUsageBodyElement, ActionUsageKeyword,
-    AssignStmt, ControlNodeDeclaration, DefinitionBody, DefinitionBodyElement, Expression,
-    FirstMergeBody, FirstMergeBodyElement, FirstStmt, FlowDeclaration, FlowDef, FlowUsage,
-    FlowUsageKind, ForLoop, GuardedSuccession, IfStmt, MembershipKind as ParserMembershipKind,
-    Node, Perform as ParserPerform, PerformActionTarget, PerformBody, PerformBodyElement,
+    AssignStmt, DefinitionBody, DefinitionBodyElement, Expression, FirstMergeBody,
+    FirstMergeBodyElement, FirstStmt, FlowDeclaration, FlowDef, FlowUsage, FlowUsageKind, ForLoop,
+    GuardedSuccession, IfStmt, MembershipKind as ParserMembershipKind, Node,
+    Perform as ParserPerform, PerformActionTarget, PerformBody, PerformBodyElement,
     PerformInOutBinding, SendPayload, Span, SuccessionUsage, TerminateStmt, ThenAction, ThenTarget,
-    TransitionAccept,
+    TransitionAccept, UsageDeclaration,
 };
 
 impl SemanticModelBuilder {
@@ -273,7 +271,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionDefinitionMember,
                 DeclarationKind::Merge,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -283,7 +281,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionDefinitionMember,
                 DeclarationKind::Decide,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -293,7 +291,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionDefinitionMember,
                 DeclarationKind::Join,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -303,7 +301,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionDefinitionMember,
                 DeclarationKind::Fork,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -750,7 +748,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionUsageMember,
                 DeclarationKind::Merge,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -760,7 +758,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionUsageMember,
                 DeclarationKind::Decide,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -770,7 +768,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionUsageMember,
                 DeclarationKind::Join,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -780,7 +778,7 @@ impl SemanticModelBuilder {
                 UnsupportedFamily::ActionUsageMember,
                 DeclarationKind::Fork,
                 node.span,
-                &node.value.declaration,
+                node.value.declaration.as_ref(),
                 &node.value.prefix,
                 &node.value.body,
             )?,
@@ -1119,71 +1117,44 @@ impl SemanticModelBuilder {
         family: UnsupportedFamily,
         decl_kind: DeclarationKind,
         span: Span,
-        control_declaration: &ControlNodeDeclaration,
+        control_declaration: Option<&Node<UsageDeclaration>>,
         prefix: &sysml_v2_parser::ast::ControlNodePrefix,
         body: &FirstMergeBody,
     ) -> Result<(), ConstructionError> {
-        // `ControlNodeDeclaration` is the node's own declaration, not a reference to another
-        // element: `merge continue;` declares a MergeNode named `continue`, while `merge;`
-        // declares an anonymous one. An unsupported declaration surface stays visible as an
-        // unsupported member rather than being lowered as though it named something.
-        let name = match control_declaration {
-            ControlNodeDeclaration::Anonymous => None,
-            ControlNodeDeclaration::Named(expression) => {
-                match self.control_node_declared_name(document, expression)? {
-                    Some(name) => Some(name),
-                    None => {
-                        self.push_unsupported(document, family, expression.span);
-                        None
-                    }
-                }
-            }
+        // `UsageDeclaration` is the node's own declaration, not a reference to another element:
+        // `merge continue;` declares a MergeNode named `continue`, `merge;` declares an anonymous
+        // one, and a short name, multiplicity or specialization (`fork f [*] :> g;`) is part of
+        // the same declaration, as for every other usage.
+        let usage = control_declaration.map(|node| &node.value);
+        let name = match usage {
+            Some(usage) => self.intern_declaration_name(document, usage.identification.name)?,
+            None => None.into(),
         };
-        let declaration = self.push_typed_declaration(
-            document,
-            Some(owner),
-            decl_kind,
-            name,
-            span,
-            DeclarationFacts {
-                modifiers: control_node_prefix_modifiers(prefix),
-                direction: direction_node_fact(prefix.ref_prefix.direction.as_ref()),
-                portion_kind: portion_kind_node_fact(prefix.portion.as_ref()),
-                ..DeclarationFacts::none()
-            },
-        )?;
+        let mut facts = DeclarationFacts {
+            modifiers: control_node_prefix_modifiers(prefix),
+            direction: direction_node_fact(prefix.ref_prefix.direction.as_ref()),
+            portion_kind: portion_kind_node_fact(prefix.portion.as_ref()),
+            ..DeclarationFacts::none()
+        };
+        if let Some(usage) = usage {
+            facts.short_name = self.intern_short_name(document, usage.identification.short_name)?;
+            facts.multiplicity = multiplicity_facts(usage.multiplicity.as_ref());
+            facts.modifiers.ordered = usage.multiplicity_modifiers.is_ordered();
+            facts.modifiers.nonunique = !usage.multiplicity_modifiers.is_unique();
+        }
+        let declaration =
+            self.push_typed_declaration(document, Some(owner), decl_kind, name, span, facts)?;
         self.push_membership(
             declaration,
             MembershipKind::Feature,
             Visibility::Default,
             span,
         )?;
+        if let Some(usage) = usage {
+            self.lower_usage_declaration_clauses(document, declaration, usage, false, None)?;
+        }
         self.lower_usage_extension_keywords(document, declaration, &prefix.extension_keywords)?;
         self.lower_first_merge_body(document, declaration, family, body)
-    }
-
-    /// The declared name of a control node, when its declaration is the simple identifier the
-    /// SysML control-node surface admits. A qualified or computed expression is not a declaration
-    /// this lowering can honor, and returns `None` so the caller can report it explicitly.
-    pub(crate) fn control_node_declared_name(
-        &mut self,
-        document: DocumentIdx,
-        expression: &Node<Expression>,
-    ) -> Result<Option<NameId>, ConstructionError> {
-        let Expression::FeatureRef(target) = &expression.value else {
-            return Ok(None);
-        };
-        let parsed = Arc::clone(&self.documents[document.index()].parsed);
-        let reference = parsed
-            .qualified_reference(*target)
-            .ok_or(ConstructionError::InvalidParserReference)?;
-        if reference.segments.len() != 1 || reference.metadata.is_absolute {
-            return Ok(None);
-        }
-        let decoded = reference
-            .segment_decoded_text(0)
-            .ok_or(ConstructionError::InvalidParserReference)?;
-        self.intern_declared_name(decoded.as_ref())
     }
 
     /// Lowers a `decide`/`merge`/`fork`/`join` node's optional braced body (BNF
@@ -1230,7 +1201,7 @@ impl SemanticModelBuilder {
                         family,
                         DeclarationKind::Merge,
                         node.span,
-                        &node.value.declaration,
+                        node.value.declaration.as_ref(),
                         &node.value.prefix,
                         &node.value.body,
                     )?,
@@ -1240,7 +1211,7 @@ impl SemanticModelBuilder {
                         family,
                         DeclarationKind::Decide,
                         node.span,
-                        &node.value.declaration,
+                        node.value.declaration.as_ref(),
                         &node.value.prefix,
                         &node.value.body,
                     )?,
@@ -1250,7 +1221,7 @@ impl SemanticModelBuilder {
                         family,
                         DeclarationKind::Join,
                         node.span,
-                        &node.value.declaration,
+                        node.value.declaration.as_ref(),
                         &node.value.prefix,
                         &node.value.body,
                     )?,
@@ -1260,7 +1231,7 @@ impl SemanticModelBuilder {
                         family,
                         DeclarationKind::Fork,
                         node.span,
-                        &node.value.declaration,
+                        node.value.declaration.as_ref(),
                         &node.value.prefix,
                         &node.value.body,
                     )?,
@@ -1469,7 +1440,7 @@ impl SemanticModelBuilder {
                 family,
                 DeclarationKind::Merge,
                 merge_stmt.span,
-                &merge_stmt.value.declaration,
+                merge_stmt.value.declaration.as_ref(),
                 &merge_stmt.value.prefix,
                 &merge_stmt.value.body,
             )?,
@@ -1479,7 +1450,7 @@ impl SemanticModelBuilder {
                 family,
                 DeclarationKind::Fork,
                 fork_stmt.span,
-                &fork_stmt.value.declaration,
+                fork_stmt.value.declaration.as_ref(),
                 &fork_stmt.value.prefix,
                 &fork_stmt.value.body,
             )?,
@@ -1489,7 +1460,7 @@ impl SemanticModelBuilder {
                 family,
                 DeclarationKind::Join,
                 join_stmt.span,
-                &join_stmt.value.declaration,
+                join_stmt.value.declaration.as_ref(),
                 &join_stmt.value.prefix,
                 &join_stmt.value.body,
             )?,
@@ -1499,7 +1470,7 @@ impl SemanticModelBuilder {
                 family,
                 DeclarationKind::Decide,
                 decision_stmt.span,
-                &decision_stmt.value.declaration,
+                decision_stmt.value.declaration.as_ref(),
                 &decision_stmt.value.prefix,
                 &decision_stmt.value.body,
             )?,

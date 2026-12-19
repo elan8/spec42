@@ -956,6 +956,7 @@ fn collect_semantic_ranges_attribute_body_element(
     out: &mut Vec<(SyntaxRange, SyntaxRole)>,
 ) {
     match &node.value {
+        AttributeBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         AttributeBodyElement::AttributeDef(attribute) => {
             push_usage_name_type_spans(
                 ctx.source,
@@ -1272,6 +1273,7 @@ fn collect_semantic_ranges_state_def_body_element(
 ) {
     use StateDefBodyElement as SDBE;
     match &node.value {
+        StateDefBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         SDBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
         SDBE::Package(package) => {
             collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)
@@ -1340,6 +1342,7 @@ fn collect_semantic_ranges_occurrence_body_element(
 ) {
     use OccurrenceBodyElement as OBE;
     match &node.value {
+        OccurrenceBodyElement::Dependency(dep) => collect_semantic_ranges_dependency(ctx, dep, out),
         OBE::ExtendedDefinition(node) => collect_extended_definition(ctx, node, out),
         OBE::Package(package) => {
             collect_semantic_ranges_nested_package(ctx, &package.identification, &package.body, out)

@@ -5,7 +5,7 @@
 pub use sysml_query::syntax::{is_reserved_keyword, RESERVED_KEYWORDS};
 
 /// Normative reserved-word sequence from OMG SysML 2.0 Part 1,
-/// 8.2.2.1.2, "Reserved Keywords".
+/// 8.2.2.1.2, "Reserved Keywords", as of the pinned `2026-05` release (which adds `new`).
 ///
 /// Keep this independent of [`RESERVED_KEYWORDS`]: the test below detects additions,
 /// omissions, and accidental reordering against the published language grammar.
@@ -16,7 +16,7 @@ assign assume at attribute bind binding by calc case comment concern connect con
 constraint crosses decide def default defined dependency derived do doc else end entry enum event \
 exhibit exit expose false filter first flow for fork frame from hastype if implies import in include \
 individual inout interface istype item join language library locale loop merge message meta metadata \
-nonunique not null objective occurrence of or ordered out package parallel part perform port private \
+new nonunique not null objective occurrence of or ordered out package parallel part perform port private \
 protected public redefines ref references render rendering rep require requirement return satisfy send \
 snapshot specializes stakeholder standard state subject subsets succession terminate then timeslice to \
 transition true until use variant variation verification verify via view viewpoint when while xor";
@@ -464,6 +464,10 @@ pub fn keyword_help(keyword: &str) -> Option<KeywordHelp> {
         "ordered" => (
             "Feature modifier: the feature's multiple values have a significant order.",
             Some("`part items : Item[*] ordered;`"),
+        ),
+        "new" => (
+            "Constructs a new instance of a type; reserved as a name since the 2026-05 grammar.",
+            Some("`attribute a : Vehicle = new Vehicle();`"),
         ),
         "nonunique" => (
             "Feature modifier: the feature may hold duplicate values.",

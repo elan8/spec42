@@ -1,7 +1,7 @@
 //! Phase 5: classifying an authored expression into the shape evaluation folds.
 
 use sysml_v2_parser::{
-    ast::{BinaryOperator, Expression, UnaryOperator},
+    ast::{BinaryOperator, Expression, TypeCheckKind, UnaryOperator},
     ParsedDocument,
 };
 
@@ -160,6 +160,13 @@ pub(crate) fn classify_constraint_node(
             let operand = classify_constraint_node(parsed, &operand.value, ordinal)?;
             Some(EvalNode::Unary(op.clone(), Box::new(operand)))
         }
+        // The operand-less `@Type` metadata classification has no evaluation; it stays an
+        // unsupported node, as it was before the parser spelled it as a `TypeCheck`.
+        Expression::TypeCheck {
+            kind: TypeCheckKind::At,
+            operand: None,
+            ..
+        } => None,
         Expression::TypeCheck { operand, .. } => {
             let mut children = Vec::with_capacity(1);
             if let Some(operand) = operand {
@@ -190,7 +197,12 @@ pub(crate) fn classify_filter_predicate(
 ) -> FilterPredicate {
     match node {
         Expression::LiteralBoolean(value) => FilterPredicate::Boolean(*value),
-        Expression::Classification { .. } => {
+        // `@Type`: the operand-less classification test a filter condition spells.
+        Expression::TypeCheck {
+            kind: TypeCheckKind::At,
+            operand: None,
+            ..
+        } => {
             let ordinal = *metadata_ordinal;
             *metadata_ordinal = metadata_ordinal.saturating_add(1);
             FilterPredicate::Metadata(ordinal)
@@ -346,6 +358,13 @@ pub(crate) fn classify_calc_node(
             let operand = classify_calc_node(parsed, &operand.value, ordinal)?;
             Some(EvalNode::Unary(op.clone(), Box::new(operand)))
         }
+        // The operand-less `@Type` metadata classification has no evaluation; it stays an
+        // unsupported node, as it was before the parser spelled it as a `TypeCheck`.
+        Expression::TypeCheck {
+            kind: TypeCheckKind::At,
+            operand: None,
+            ..
+        } => None,
         Expression::TypeCheck { operand, .. } => {
             let mut children = Vec::with_capacity(1);
             if let Some(operand) = operand {

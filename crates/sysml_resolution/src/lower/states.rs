@@ -121,6 +121,9 @@ impl SemanticModelBuilder {
         };
         for element in elements {
             match &element.value {
+                StateDefBodyElement::Dependency(node) => {
+                    self.lower_dependency(document, Some(owner), node)?;
+                }
                 StateDefBodyElement::ExtendedDefinition(node) => {
                     self.lower_extended_definition(document, Some(owner), node)?;
                 }

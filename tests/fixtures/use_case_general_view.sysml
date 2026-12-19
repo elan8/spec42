@@ -24,6 +24,6 @@ package TicketMachineCases {
 
     view purchaseOnly : GeneralView {
         expose buyTicket::**;
-        filter not @SysML::PartUsage;
+        filter not (@SysML::PartUsage);
     }
 }
