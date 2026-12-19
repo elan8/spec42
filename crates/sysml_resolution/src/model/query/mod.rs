@@ -5486,7 +5486,7 @@ impl<D> SemanticModel<D> {
             schema_version: MODEL_PROJECTION_SCHEMA_VERSION,
             envelope,
             elements: elements.into_boxed_slice(),
-            connectors: self.all_connectors(),
+            connectors: self.projected_connectors(true, |_| true),
             truncation: ProjectionTruncation {
                 elements_total,
                 elements_returned,
@@ -5654,7 +5654,7 @@ impl<D> SemanticModel<D> {
             Err(outcome) => return outcome,
         };
         let connectors =
-            self.projected_connectors(|id| self.is_descendant_or_self(root_declaration, id));
+            self.projected_connectors(false, |id| self.is_descendant_or_self(root_declaration, id));
         self.resolved_outcome(PublishedConnectionGraph { root, connectors })
     }
 
@@ -5853,12 +5853,17 @@ impl<D> SemanticModel<D> {
     /// The whole-workspace form of [`Self::connection_graph`], for the model projection. Not
     /// root-scoped: every connector, each with the same resolved ends `connection_graph` reports.
     pub(crate) fn all_connectors(&self) -> Box<[PublishedConnector]> {
-        self.projected_connectors(|_| true)
+        self.projected_connectors(false, |_| true)
     }
 
     /// Projects every connector declaration that `keep` admits, in canonical order.
+    ///
+    /// `with_bindings` adds the `bind` statements, each with its two ends in authored order. The
+    /// structural queries and the diagram routes leave them out: a binding is not a wire, and a
+    /// view would draw an edge for each one.
     fn projected_connectors(
         &self,
+        with_bindings: bool,
         keep: impl Fn(DeclarationId) -> bool,
     ) -> Box<[PublishedConnector]> {
         let mut connectors = self
@@ -5867,7 +5872,10 @@ impl<D> SemanticModel<D> {
             .iter()
             .enumerate()
             .filter_map(|(index, declaration)| {
-                let kind = connector_kind(declaration.kind)?;
+                let kind = connector_kind(declaration.kind).or_else(|| {
+                    (with_bindings && is_binding_declaration(declaration.kind))
+                        .then_some(ConnectorKind::Binding)
+                })?;
                 let id = DeclarationId::from_index(index).ok()?;
                 keep(id).then_some(())?;
                 self.project_connector(id, declaration, kind)
@@ -5956,7 +5964,15 @@ impl<D> SemanticModel<D> {
         let Some(reference) = self.storage.references.get(reference_id.index()) else {
             return ConnectorEndpoint::Feature(RelationshipTarget::Unsupported);
         };
-        let dotted = reference.kind == ReferenceKind::MemberAccessOperand || reference.flags.dotted;
+        // A dotted `bind` end keeps its `BindSource` / `BindTarget` role, so it is a chain by
+        // the per-hop outcomes the resolver published for it rather than by its kind.
+        let dotted = reference.kind == ReferenceKind::MemberAccessOperand
+            || reference.flags.dotted
+            || self
+                .resolution
+                .member_access_paths
+                .get(&reference_id)
+                .is_some_and(|path| path.len() > 1);
         let terminal = self.settled_relationship_target(reference_id);
         if !dotted {
             return ConnectorEndpoint::Feature(terminal);
@@ -6655,6 +6671,11 @@ pub(crate) fn connector_kind(kind: DeclarationKind) -> Option<ConnectorKind> {
         }
         _ => None,
     }
+}
+
+/// A `bind` statement or a KerML `binding` member: two ends asserted to be the same feature.
+fn is_binding_declaration(kind: DeclarationKind) -> bool {
+    matches!(kind, DeclarationKind::Bind | DeclarationKind::KermlBinding)
 }
 
 fn is_state_machine(kind: DeclarationKind) -> bool {
