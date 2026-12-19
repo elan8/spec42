@@ -518,6 +518,9 @@ impl<D> SemanticModel<D> {
         for reference_id in leaf_ranges_containing(&positions.references, position) {
             match self.resolution.outcome(reference_id) {
                 Some(ResolutionStatus::Resolved(target)) => {
+                    // A feature chain resolves to its last hop, but the cursor may be on an
+                    // earlier one: `controller` in `controller.sensor` names `controller`.
+                    let target = self.chain_hop_at(reference_id, position).unwrap_or(target);
                     if let Some(target) = self.declaration_target(target) {
                         reference_matches.push(target);
                     }
@@ -561,6 +564,29 @@ impl<D> SemanticModel<D> {
             0 => self.query_outcome(QueryAnswer::Unresolved),
             1 => self.resolved_outcome(declarations.remove(0)),
             _ => self.query_outcome(QueryAnswer::Ambiguous(declarations.into_boxed_slice())),
+        }
+    }
+
+    /// The declaration an earlier hop of a dotted feature chain resolved to, when `position` is on
+    /// that hop rather than the chain's last one.
+    fn chain_hop_at(
+        &self,
+        reference_id: AuthoredReferenceId,
+        position: TextPosition,
+    ) -> Option<DeclarationId> {
+        let hops = self.resolution.member_access_paths.get(&reference_id)?;
+        let reference = self.storage.references.get(reference_id.index())?;
+        let (segments, _) = self.storage.paths.get(reference.path)?;
+        let name = self
+            .documents
+            .reference_segment_at(reference_id, position)?;
+        let hop = segments.iter().position(|segment| *segment == name)?;
+        if hop + 1 >= hops.len() {
+            return None;
+        }
+        match hops.get(hop)? {
+            ResolutionStatus::Resolved(target) => Some(*target),
+            _ => None,
         }
     }
 
