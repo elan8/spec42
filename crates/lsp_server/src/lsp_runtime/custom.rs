@@ -130,7 +130,7 @@ pub(crate) fn sysml_library_search_result(
     // Startup can admit a library document to the publication before the search-only index pass.
     // Build any missing entries from that same publication, retaining the parser-backed search
     // projection only for documents deliberately not admitted to semantic construction.
-    let mut search_symbols = state.semantic_symbols.clone();
+    let mut search_symbols = state.semantic_symbols.to_vec();
     search_symbols.extend(
         state
             .recovery_search_symbols
@@ -271,7 +271,7 @@ pub(crate) fn clear_document_store_state(state: &mut ServerState) -> (usize, usi
     let docs = state.index().len();
     let syms = state.semantic_symbols.len() + state.recovery_search_symbols.len();
     state.index_mut().clear();
-    state.recovery_search_symbols.clear();
+    state.recovery_search_symbols = std::sync::Arc::default();
     (docs, syms)
 }
 

@@ -2123,9 +2123,9 @@ fn diagram_presentation_reports_a_view_no_standard_view_definition_types() {
         ),
     )
     .unwrap();
-    let uri = url::Url::from_file_path(root.join("model.sysml"))
-        .unwrap()
-        .to_string();
+    let file_uri = url::Url::from_file_path(root.join("model.sysml")).unwrap();
+    let uri = file_uri.to_string();
+    let expected_document = sysml_query::source::normalize_uri(&file_uri).to_string();
     let mut session = TestSession::new_with_env(&[("SPEC42_LSP_TEST_STDLIB", stdlib.path())]);
     session.initialize_with_root(
         "diagram-nonstandard-view-test",
@@ -2143,7 +2143,7 @@ fn diagram_presentation_reports_a_view_no_standard_view_definition_types() {
         result["nonstandardViews"],
         serde_json::json!([{
             "reference": {
-                "kind": "qualified-name", "document": uri,
+                "kind": "qualified-name", "document": expected_document,
                 "qualifiedName": "Views::tree", "sourceDomain": "workspace",
             },
             "name": "tree",
