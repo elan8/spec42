@@ -47,7 +47,7 @@ package Model {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c58bd6547634b69b32e7660c5a4fc5b6a54f6e188688dc031b35f64bbccc81c2") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:94aacaccf063f8e54f32b8ee19f4df5c7771e7566c177707d5f3d19f2c70cdfc") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/repeated_derivation_connections.md") (qualified-name "Model"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/repeated_derivation_connections.md") (path (named (kind package) (name "Model")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "RequirementDerivation") (import (shape namespace) (recursive false))))))

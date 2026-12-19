@@ -33,7 +33,7 @@ package PartsTable {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:08b27ab3d88f3d713a293591929344741c99075138b42c9de3fc54bc1c65a8c8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4d497bb34e99fda48ca0e91b282ea140cf85d0430dd4046999fd8ba62c3f3f56") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_element_table_interconnection.md") (qualified-name "PartsTable"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_element_table_interconnection.md") (path (named (kind package) (name "PartsTable")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -202,7 +202,7 @@ package PartsTable {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6fb962a414c639ca9fdb14bd74ad9a19c63691ddf5407597c622bbc1794ecb12",
+  "modelDigest": "blake3:213d277a98e8e5e682ce6a2b2da8d93ef446c4868e2e8e2c649e1fa7b7166426",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_element_table_interconnection.md",

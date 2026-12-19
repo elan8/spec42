@@ -40,7 +40,7 @@ package Dispatch {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b0846ff1b654c9281e2511d8150b2207ab04379c180d87d55d5d90ecc76e6009") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f37d22dffa6bd32aaac6293477851a54b41e390be591f45edf5b9235cd2be9bb") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Dispatch"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Dispatch")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -642,7 +642,7 @@ package Dispatch {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:f7844444ee24739a8837f437baa9e565ca5518996f3ab2a3bfce95f195311042",
+  "modelDigest": "blake3:bb8d1e05e1b6db185be1d83186f6ceae2a4697b86cd047ffcaa89f27e36a9476",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

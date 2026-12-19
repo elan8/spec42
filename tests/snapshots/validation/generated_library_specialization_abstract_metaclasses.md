@@ -56,7 +56,7 @@ package GeneratedAbstractSpecializationMetaclasses {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1f4e1448a0e3a3b43c30a17aa2dcf128bb4bf1ac83bc29fe71296b9561c00695") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5a09c2027bfbe5ebe40eac7cc4cbe279c27d5c517a30f3e999156b66ef3d0927") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_abstract_metaclasses.md") (qualified-name "GeneratedAbstractSpecializationMetaclasses"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_abstract_metaclasses.md") (qualified-name "GeneratedAbstractSpecializationMetaclasses::Sum"))) (kind kerml-expression) (membership (kind feature) (visibility default)))

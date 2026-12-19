@@ -26,7 +26,7 @@ use workspace::{
 /// KPAR archives in `config/standard-library.json`. Update on a standard-library bump.
 const EXPECTED_KPAR_COUNT: usize = 10;
 
-/// Source documents the pinned `2026-04` bundle unpacks to. Update on a standard-library bump;
+/// Source documents the pinned `2026-05` bundle unpacks to. Update on a standard-library bump;
 /// a change here is a deliberate inventory change that belongs in the same commit.
 const EXPECTED_DOCUMENT_COUNT: usize = 94;
 

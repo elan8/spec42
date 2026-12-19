@@ -36,7 +36,7 @@ package Checks {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:776042df1d22a0c9d7aacd9607d01c563ff7b4cd2ff6a7f1714d184a3a816fc5") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c88493081bca29780e362cc3c5bad3c34928c50023ae5fb83ad8d8ad04621bde") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Checks"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Checks")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -616,7 +616,7 @@ package Checks {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:37ec93c6da225a9b8949024779805ea4df6c0e4d99fe270c3e36e2bda62fc9a9",
+  "modelDigest": "blake3:867f91ce994967da01abe9a289434a8ced8b99fd6e4c8995e783a8e2cd9d2d17",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

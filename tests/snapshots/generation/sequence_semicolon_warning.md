@@ -41,7 +41,7 @@ package WarningView {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:24cb2420bae45173f76f7d6481a259a176eed2d69ceb3ee6a793f4e2c8ff8ccf") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a58f3d7a7a39c5c10ca179c7b698794eae7c399f9f7fd1aafeb4a59fabb6e4b2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "WarningView"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "WarningView")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -311,7 +311,7 @@ package WarningView {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:880fea6937da1203c584e7bbe7583b0c2fe332725ba804b3676a08bf0ebffb6e",
+  "modelDigest": "blake3:8fc5832ace361efbff645926725d5352d97e2abfa6035c93352b58824285367e",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

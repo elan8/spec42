@@ -39,7 +39,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c9c29766e38a31aec41dbe94c452196472d3914499b916576374e45003827a6b") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7d51c40319c60a51555975f353c1e90a0ecedf11d8e6d400e15a3e10c0932bc4") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/examples/webshop/Views.sysml") (qualified-name "WebShopViews"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/examples/webshop/Views.sysml") (path (named (kind package) (name "WebShopViews")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -14034,7 +14034,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:8f0e2472171cf2f81fe3207d45e03ba86c351471cb2bceaa0689c130cb05b398",
+  "modelDigest": "blake3:cf809fb21772d918bb2664b9b17cd40776d25863718f99b364f06013f2e68494",
   "documents": [
     {
       "uri": "memory://snapshot/examples/webshop/Views.sysml",

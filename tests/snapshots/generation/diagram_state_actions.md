@@ -46,7 +46,7 @@ package Oven {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:bd27673c02184e1bb13ef8498896e2a7fe52232dc63e457646dddcae3284dda8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8fea9755439cd3db699185bcdc6d71df09e8cc8753f54c3a8a53c7cd36e98487") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Oven"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Oven")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -866,7 +866,7 @@ package Oven {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:e4db17aa7a1c795c76b5920956a1cf2132e3e8b22798c518e37c4f6dcfc9a70c",
+  "modelDigest": "blake3:66eee8d7b477a1cb8cf02acd94f09ad53c22f656c32944a5d32599d808c61a33",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

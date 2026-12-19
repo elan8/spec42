@@ -37,7 +37,7 @@ part def Trailer;
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:dbfdbf3a558ffa87fc518ceb2f65bbc624cbd24f8612e5cd5b3284116cf95db7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:34a39a20098667fbfc43029e19189a39a9a1010161832d16c36d6a53e5b8d4b1") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_default_view.md") (qualified-name "Catalog"))) (kind library-package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_default_view.md") (qualified-name "Catalog::Battery"))) (kind part-def) (membership (kind owning) (visibility default)))
@@ -346,7 +346,7 @@ part def Trailer;
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:daf407744f452ba663a72d1b54322ace12fdb49a90942e8b6136ba4b9ef9a9f0",
+  "modelDigest": "blake3:05e5ca0088220905ffe2d1c8d38486a4a8e04063ab7ade5d0840a62b5006adfa",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_default_view.md",

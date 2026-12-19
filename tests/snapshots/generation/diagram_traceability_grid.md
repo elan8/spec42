@@ -45,7 +45,7 @@ package Trace {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d90ad9dc338c895d1fbcd3b4e42492214f8a91a61c9ed847d3552e3dd6e7fc6c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e1a50730703315fb1d0ef894d951bfe9ae4f22790354b841fd875a9854fae339") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_traceability_grid.md") (qualified-name "Trace"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_traceability_grid.md") (path (named (kind package) (name "Trace")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -740,7 +740,7 @@ package Trace {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:07802ce9587d817ead77aeedc7e422205f74f2cce1e97043ff7fcb82642c53fa",
+  "modelDigest": "blake3:46ff5aa53512f27c0eac1684ec091ff34e065c6d760546474179bff2da41bd86",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_traceability_grid.md",

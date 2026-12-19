@@ -1307,7 +1307,9 @@ mod tests {
     #[test]
     fn library_root_url_matches_normalized_document_uris_under_it() {
         let temp = tempfile::tempdir().unwrap();
-        let lib_dir = temp.path().join("Kernel_Semantic_Library-1.0.0");
+        let lib_dir = temp
+            .path()
+            .join("Kernel_Semantic_Library-1.1.0-dev.20260501");
         fs::create_dir(&lib_dir).unwrap();
         let lib_file = lib_dir.join("Links.kerml");
         fs::write(&lib_file, "package Links;").unwrap();

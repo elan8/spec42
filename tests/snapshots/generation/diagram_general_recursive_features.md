@@ -37,7 +37,7 @@ package Tree {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b476e334f559878e7a3e5369ad98b16a64f1b5bc060fedd64001f09aea9ecfe8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ba604fef3e1c7995f4a321e9cc0bc0a0016803ff72a8b67a786d9f4aad1ee579") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Tree"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Tree")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -644,7 +644,7 @@ package Tree {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:7df6efe5793c45688934ce5169553484e8d535a42e5f20db47b119146a8aba1b",
+  "modelDigest": "blake3:b99790872ed46b703ca1f76f7ca1ad638c9b7a83bebe9e3dfdc3567d60660b73",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -65,7 +65,7 @@ package Mult {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f109f9f2c9e6e9c644c1c26382d76751ead145e2e568c36a22d83ec5b95688c8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ba0fe474c3e0b88d4473cbd7859ced77080bffe391a12a8cfb06d885aadd969a") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/multiplicity.md") (qualified-name "Mult"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/multiplicity.md") (path (named (kind package) (name "Mult")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

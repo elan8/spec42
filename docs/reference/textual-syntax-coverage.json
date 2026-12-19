@@ -1,21 +1,21 @@
 {
   "source": {
     "repository": "https://github.com/Systems-Modeling/SysML-v2-Release",
-    "version": "2026-04",
+    "version": "2026-05",
     "parserRevision": "d0a07639cb11eb2cab9e988be9a8e733b63b0474",
     "sysmlBnf": "tools/sysml_reference/SysML-textual-bnf.kebnf",
     "kermlBnf": "tools/sysml_reference/KerML-textual-bnf.kebnf",
-    "sysmlBnfSha256": "sha256:6ad22f90cd5e4f1a9aed2fefdf3b96cd3e71d42607b093d7623f36c997c20d8a",
-    "kermlBnfSha256": "sha256:526ba72d147e91a47dc5ccdc3fa1587e920bc15a64114daf41756e99b2dbfe7a"
+    "sysmlBnfSha256": "sha256:4a3b143252e3d8ed4700fc4a94c0e1b32595cc6f64e61a65b483b19871691289",
+    "kermlBnfSha256": "sha256:74d16960a97e1c7b90248cefe3fb41549a154b29df4d3442165dc9e611394fd8"
   },
   "counts": {
-    "productions": 640,
-    "sysml": 350,
+    "productions": 641,
+    "sysml": 351,
     "kerml": 290,
     "supported": 40,
     "recovered": 0,
     "unsupported": 0,
-    "untested": 600
+    "untested": 601
   },
   "productions": [
     {
@@ -1209,6 +1209,14 @@
     {
       "grammar": "SysML",
       "production": "FilterPackage",
+      "status": "untested",
+      "notes": "",
+      "issue": null,
+      "forms": []
+    },
+    {
+      "grammar": "SysML",
+      "production": "FilterPackageImport",
       "status": "untested",
       "notes": "",
       "issue": null,

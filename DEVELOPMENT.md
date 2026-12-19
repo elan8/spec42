@@ -133,7 +133,7 @@ bash scripts/fetch-kpar-libraries-bundle.sh
 Optional override for a custom stdlib cache directory:
 
 ```powershell
-$env:SPEC42_STDLIB_KPAR_DIR = 'C:\path\to\sysml-stdlib-kpar-2026-04'
+$env:SPEC42_STDLIB_KPAR_DIR = 'C:\path\to\sysml-stdlib-kpar-2026-05'
 cargo build -p spec42
 ```
 
@@ -456,7 +456,7 @@ After building the optimized host, run `npm ci` in `vscode/diagram-renderer` and
 native view. No benchmark command downloads VS Code or model libraries. For example, from `vscode`:
 
 ```powershell
-node scripts/benchmark-view-refresh.mjs --code C:/tools/VSCode/Code.exe --server ../target/release/spec42.exe --workspace ../../sysml-robot-vacuum-cleaner --document ../../sysml-robot-vacuum-cleaner/model/Root.sysml --library-input ../.cache/sysml-stdlib-kpar-2026-04 --library-input ../../sysml-domain-libraries/model --output ../target/editor-view-robot.json
+node scripts/benchmark-view-refresh.mjs --code C:/tools/VSCode/Code.exe --server ../target/release/spec42.exe --workspace ../../sysml-robot-vacuum-cleaner --document ../../sysml-robot-vacuum-cleaner/model/Root.sysml --library-input ../.cache/sysml-stdlib-kpar-2026-05 --library-input ../../sysml-domain-libraries/model --output ../target/editor-view-robot.json
 ```
 
 Supply every admitted external source/archive root with `--library-input`, and the same pinned bundle

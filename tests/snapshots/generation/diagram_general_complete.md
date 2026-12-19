@@ -28,7 +28,7 @@ package GeneralExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9f0c29d35310de05c0b0b725df02f9ca1707783512ea28066a3c976d8c39916e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:59f3e5019407ce3b1e781f6bfb55d1ef5ce541aca817e64d718311b0a0b77186") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_complete.md") (qualified-name "GeneralExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_complete.md") (path (named (kind package) (name "GeneralExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -145,7 +145,7 @@ package GeneralExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:436bbb982420d8876be9a3347cf7b50599ed4fdf229be80b9093ce6ace587e69",
+  "modelDigest": "blake3:05f6d042bf430e93197301a3508b4b267c7a28101decdbe808ab7a375c9722eb",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_complete.md",

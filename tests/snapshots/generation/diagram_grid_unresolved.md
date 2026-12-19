@@ -34,7 +34,7 @@ package GridNegative {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3b77d8e2b536145620d8b3aa06fdcdf16181edd750cc258d75be49d2db9d2197") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:049adbce346d156a5dbe5d63ffcc03546c24791c2a2ca5fc49c331921433b6e9") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_grid_unresolved.md") (qualified-name "GridNegative"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_grid_unresolved.md") (path (named (kind package) (name "GridNegative")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -136,7 +136,7 @@ package GridNegative {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:5b72e0d1c3dc6cddb5f0e414294a4b737af2b9d7eaf4bbe5d359ae9ecd97b8c0",
+  "modelDigest": "blake3:de23295d7d0fdfaa93e137bf92838792139dd20d21bccaadd8457977c6ccf012",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_grid_unresolved.md",

@@ -38,7 +38,7 @@ package IfActionSpecialization {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:934833336f48720dd9e2615b90dd4f0fe3111a9b95e2649cb575e5a0de20426f") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0c3f094d64849729c48fc91635dcc7b81d695414a9c30b93c66ad1f135664c1e") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_if_action_specialization.md") (qualified-name "IfActionSpecialization"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_if_action_specialization.md") (qualified-name "IfActionSpecialization::Decision"))) (kind action-def) (membership (kind owning) (visibility default)))

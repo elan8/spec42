@@ -1,7 +1,7 @@
 {
   "source": {
     "repository": "Systems-Modeling/SysML-v2-Release",
-    "version": "2026-04",
+    "version": "2026-05",
     "document": "bnf/SysML-graphical-bnf.html"
   },
   "productions": [
@@ -2459,7 +2459,7 @@
       "clauseTitle": "8.2.3.4 Annotations Graphical Notation",
       "images": [],
       "status": "unsupported",
-      "syntax": "language-string = 'language' '=' STRING_VALUE",
+      "syntax": "language-string = 'language' STRING_VALUE",
       "occurrences": 1
     },
     {

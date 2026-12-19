@@ -25,7 +25,7 @@ package RenderingReferences {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ffb6ab2cdd8296eda5bd9c9430715d5287fed62d1988aba1879c9a757de3d1bb") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9cf4e2dc0e2b8d2a76e14d77b27f4e6ec79ee56f966372efee95f77612c8ee55") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/standard_rendering_reference.md") (qualified-name "RenderingReferences"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/standard_rendering_reference.md") (qualified-name "RenderingReferences::Subject"))) (kind part-def) (membership (kind owning) (visibility default)))

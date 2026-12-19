@@ -48,7 +48,7 @@ package NamedNodes {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:12360ca1213e21dbf4d7182efc24d4904b4543777b6cdf50bd2c6d25aa8d6736") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d85d1eda6af43403f03231e3ba27c58cddca6c59c683eb6b1a68e40ad9f6410e") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "NamedNodes"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "NamedNodes")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -851,7 +851,7 @@ package NamedNodes {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:8e422b821d09b11daf71f05ec9975454d5c2c5d8941a0ed06eb394e0f99da06b",
+  "modelDigest": "blake3:bbd4d9b44cb0b8dc608d500ec15d6d697bad7bb8c205a6ae2c9cd167a6abdbeb",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

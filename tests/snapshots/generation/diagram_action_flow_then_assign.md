@@ -43,7 +43,7 @@ package Counting {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:20e410ade96c94f200ad731ccb6d064886dfec77ec3d51a79e7dc40b525bacca") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a803813748355adccadf04e52f8614c245c938b86b797f2df05f9abb12b181a4") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Counting"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Counting")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1030,7 +1030,7 @@ package Counting {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6a36278d79d03484d27020f234d2611588b80658956e3fc0147f1e27e46d9370",
+  "modelDigest": "blake3:4406533c008f60e694c12bdcc5e5264e141075fd419aef550dc5da6f30a4f82a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

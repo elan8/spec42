@@ -62,7 +62,7 @@ package Consumers {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:619e45e0ea5a0b8d78c1f7d80beebc6f1a90196d7322692522e7236796123050") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9c93ec47b4959d98a807fc185449a5fc64aa93f0a081d5f915fe40b3b39565a9") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/consumers.sysml") (qualified-name "Consumers"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/consumers.sysml") (qualified-name "Consumers::Consumer"))) (kind package) (membership (kind owning) (visibility default)))

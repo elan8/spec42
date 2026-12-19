@@ -51,7 +51,7 @@ package FinalityOptional {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5b549df2b20135c59a39947c7e28033d23bd062e9bf4df51ca120ed25a5627b4") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2c7b7f5bc2f03cf83d3611279d224b1cc61292b77e7ee0d43cecc5b5efe95fb6") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/state_finality_optional.md") (qualified-name "FinalityOptional"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/state_finality_optional.md") (qualified-name "FinalityOptional::Active"))) (kind state-def) (membership (kind owning) (visibility default)))

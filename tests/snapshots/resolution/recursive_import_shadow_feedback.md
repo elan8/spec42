@@ -213,7 +213,7 @@ package Consumer {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness non-converged) (has-evaluation false) (source-digest "blake3:d2408a0c5044d610628272ce186cfcfb690c55010ccd2f97b5021ed5c67e8138") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness non-converged) (has-evaluation false) (source-digest "blake3:504fdb1470c2c86e403e8a6cdc77ab2e4c9756fbdbf3648032a64d3063be0843") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/recursive_import_shadow_feedback.md") (qualified-name "Consumer"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/recursive_import_shadow_feedback.md") (path (named (kind package) (name "Consumer")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "Left") (import (shape membership) (recursive true))))))

@@ -59,7 +59,7 @@ package VoltageCheck {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:41eb5fa940e88d0d4a30f1f2d73bef781085c9ebda1b82eb1a9c827ccce53409") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5c6989600febfd916469240cbd93471ca3fb81d2ddcaed5a68278bee9c895159") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/voltage_unit_dimensions.md") (qualified-name "VoltageCheck"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/voltage_unit_dimensions.md") (path (named (kind package) (name "VoltageCheck")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ISQ") (import (shape namespace) (recursive false))))))

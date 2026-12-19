@@ -54,7 +54,7 @@ package Office {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:554ef2d294e625198f7ba058df8fbfc2153fa5564c5e6fc7d13a05027641aeea") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a114fda8d797a30e080cfbf5b77cef5a64833835a9918c9b6b6410d319eb2687") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Office"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Office")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -732,7 +732,7 @@ package Office {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:b29fa694bf075c2fa45a250127ca50e8c2451618c5d01a6a77b1d1db23328d86",
+  "modelDigest": "blake3:9784c9a0ee81f67833350717929afe75679df23fd46b08292da46ca548c27b2f",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

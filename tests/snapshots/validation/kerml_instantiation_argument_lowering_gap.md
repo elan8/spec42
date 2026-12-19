@@ -45,7 +45,7 @@ package Instantiations {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:070d1b7fd921a7e20beb8d360a1737cd8e95a0af0bad83ccc7fd2855535b353c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4b282a5c6e5550591f39120ee71b1c9b9d82dfb25aeeed6dcae73c73ba7192d4") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/kerml_instantiation_argument_lowering_gap.md") (qualified-name "Instantiations"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/kerml_instantiation_argument_lowering_gap.md") (qualified-name "Instantiations::Double"))) (kind kerml-function) (membership (kind owning) (visibility default)))

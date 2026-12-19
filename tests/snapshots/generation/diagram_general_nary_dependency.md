@@ -38,7 +38,7 @@ package Trace {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5023b7f3ad96e4df67c6b447c8b34f77ffa0152ceaf51e87c6c958588639eb9f") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a024dcf88aa28a0767006bf36218c26dbefdbf6818addda2673d8d4edc12e2d9") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_nary_dependency.md") (qualified-name "Trace"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_nary_dependency.md") (path (named (kind package) (name "Trace")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -263,7 +263,7 @@ package Trace {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:d0397796b1688627d522774a351234673b31dd8e412ea6e63d7eef5982d2d87d",
+  "modelDigest": "blake3:dbb2d52bf18018a55bbaa0e735724f9113c4103275c5f46ff0cc1951f1df204c",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_nary_dependency.md",

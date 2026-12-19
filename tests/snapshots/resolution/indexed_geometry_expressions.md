@@ -1,6 +1,6 @@
 # META
 ~~~ini
-description=The six indexed member-access patterns exposed in standard library ShapeItems.sysml Polygon and Pyramid constraints resolve against the actual standard-library types (2026-04; KerML 8.3.4.8.4 and 8.3.4.8.6).
+description=The six indexed member-access patterns exposed in standard library ShapeItems.sysml Polygon and Pyramid constraints resolve against the actual standard-library types (2026-05; KerML 8.3.4.8.4 and 8.3.4.8.6).
 type=file
 libraries=standard
 require_no_diagnostics=true
@@ -52,7 +52,7 @@ package GeometryIndexing {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:62b09c3cf246f081359df7b62ac1114dc71d408b1655d72042a043405eebf763") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:eeeeafb4ea4a7364cd3b737b0297d2253d4c170207d56a2806b1281df58b5c2c") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/indexed_geometry_expressions.md") (qualified-name "GeometryIndexing"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/indexed_geometry_expressions.md") (path (named (kind package) (name "GeometryIndexing")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

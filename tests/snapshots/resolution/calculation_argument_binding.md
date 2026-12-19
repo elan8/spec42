@@ -42,7 +42,7 @@ package Calculations {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a1606821f765971d5de4e959c4dfdcce4050e0aa05a942294e2e965838a0bd25") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c619cab2629bcb2dc551e86c5fb9d659abde2c77082dfa339607b7a04561e4c2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/calculation_argument_binding.md") (qualified-name "Calculations"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/calculation_argument_binding.md") (qualified-name "Calculations::Sum"))) (kind calc-def) (membership (kind owning) (visibility default)))

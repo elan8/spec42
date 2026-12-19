@@ -37,7 +37,7 @@ package TransitionUsageStateSpecialization {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e18c7bb931d5800699770c5c04feee21355c11452a73ed33cbcf61ffb249a646") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a2548b7fc760d2bde1e655757fa402cec7e30e2d6bf311e23929695ac3608f97") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_transition_usage_state_specialization.md") (qualified-name "TransitionUsageStateSpecialization"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_transition_usage_state_specialization.md") (qualified-name "TransitionUsageStateSpecialization::Machine"))) (kind state-def) (membership (kind owning) (visibility default)))

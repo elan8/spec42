@@ -100,7 +100,7 @@ package C {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:8472e3418b5db5b8d520d8331e64e73f44110dc7f793bdc0f1ab1c4a63aac9f3") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:1b1e175359ccec31eb34d5ba73cfd2853b5096cde466212c74d4eafed642b8a0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/a.sysml") (qualified-name "A"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/a.sysml") (path (named (kind package) (name "A")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "Lib") (import (shape namespace) (recursive false))))))

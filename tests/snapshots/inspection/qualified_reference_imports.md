@@ -71,7 +71,7 @@ resolve * Architecture::Unbound::latency AttributeUsage
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:23a1c110a37f7a27657c4b77a656e07ee19371c45dfbf0d08b431bbc3bdee34e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c7f31a2039cf742af97b8d3693f00acc90f960bb7e6a631ca1272ec19e95da82") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/a.sysml") (qualified-name "Aliases"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/a.sysml") (path (named (kind package) (name "Aliases")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility public)) (authored (membership (kind import) (visibility public)) (relationships (namespaceImport (reference "Budgets") (import (shape namespace) (recursive false))))))

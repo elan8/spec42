@@ -57,7 +57,7 @@ package AmbiguousExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:edd8a01135474ed668236e6aa56853f965aabfbb129832076c26dadb63b29b11") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:6a6b29252d6549f505191a0d7c658290cc135d26d84f5c7d977e26e3cc97f989") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_ambiguous_exposure.md") (qualified-name "AmbiguousExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_ambiguous_exposure.md") (path (named (kind package) (name "AmbiguousExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -158,7 +158,7 @@ package AmbiguousExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:cb585d6131e9448a9bf17a8f74ff2ebb3a6e2d4798bc997e70a2219930b856dd",
+  "modelDigest": "blake3:76939a4b9ef5f49babad6ac890110e0a7ff15a4f6246a3886833ff1ba651f271",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_ambiguous_exposure.md",

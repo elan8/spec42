@@ -43,7 +43,7 @@ package NamedUsage {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:dcb38eebec5f3e966c52817ac065ec9c7197279e375b7b1b0d4487831caeb397") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:96bf275efc910e2348b5bc1f7ee9b33baf36f43174fceadd240cb7623da7ab06") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "NamedUsage"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "NamedUsage")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -541,7 +541,7 @@ package NamedUsage {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:3a267f2ca9e22e8bb1f5afa0c9c29058c1e88cc5fba4aaee45c273051f6765bd",
+  "modelDigest": "blake3:ea38ad996f4e894b6f2a7bf4b66f43f0c147a3d63ade54a474894c4344ce3ee5",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

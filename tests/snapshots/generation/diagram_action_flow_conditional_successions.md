@@ -46,7 +46,7 @@ package Flow {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:47b5e8025aff5f337d754a86be9d9690ef1be7396278511cdf10c4d0fd962cab") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:31dcef1e8ccb586ac4cf413d3210d4ac858d6bb4020d2f075030c34e42becd15") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Flow"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Flow")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -855,7 +855,7 @@ package Flow {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6dcabbd384bd7960e93db4230b88a7cb4c41ff3d135f5bc6b08c2c1e3a88f2ae",
+  "modelDigest": "blake3:c9fd28fb4d1017fbbf13fc64e42a350de06a054f2dcc09ae19a713342ee98ce2",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -89,7 +89,7 @@ package Constraints {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0e3cff1911b530542042d3d51c9ab3a3fca4caefe9b6a97dc9278de5d4096333") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0bb786c2c8f0c1b94d236c1b14b72407fc452b7c4d5916d1e74536a17d76777d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/constraint_body_boolean_results.md") (qualified-name "Constraints"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/constraint_body_boolean_results.md") (path (named (kind package) (name "Constraints")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

@@ -92,7 +92,7 @@ package Kernel {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0b77487b915d8b14b2cbcfaca6af6096d5fc42e847b72cae7b1398eb12a50075") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d9f1f9ec0876b99265068ba934f5c6dc244e2020159bc98aefe31d5d13b75740") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/kerml_kernel_feature_expression_derived_facts.md") (qualified-name "Kernel"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/kerml_kernel_feature_expression_derived_facts.md") (qualified-name "Kernel::Brake"))) (kind kerml-behavior) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Drive")))))

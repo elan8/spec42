@@ -36,7 +36,7 @@ package StepSubperformanceSpecialization {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:70f4d8514514facf29a4db122c740b42423be9bf3959f1b365e4ee09fa58f393") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c6b0c7c825228bbfc334b133d9f9f7fb9ee5b18f6e19a9486abe7d5321f64c40") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_step_subperformance_specialization.md") (qualified-name "StepSubperformanceSpecialization"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_step_subperformance_specialization.md") (qualified-name "StepSubperformanceSpecialization::Parent"))) (kind kerml-behavior) (membership (kind owning) (visibility default)))

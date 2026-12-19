@@ -131,7 +131,7 @@ package Typing {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1ff1e5a9363ee4bcbe8190e605f510cc4ea63fecdc8265701fa98776a6be6533") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2d5608e1787c57103cbfc33e6f425b3a991372b8f2fbd24eb45e28395d635232") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/usage_typed_by_usage.md") (qualified-name "Typing"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/usage_typed_by_usage.md") (path (named (kind package) (name "Typing")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "ISQElectromagnetism::electricPower") (import (shape membership) (recursive false))))))

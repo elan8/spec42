@@ -45,7 +45,7 @@ package V {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0f6e9e0c7b6a0fabbc30c12d5c7128f5c96b6bef4fafbca05b64d03a96a3b89a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4a8b775baf9d1c12afa62fb93f9e741684931d8073e585748805f888604ed7ed") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/action_body_views.md") (qualified-name "V"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/action_body_views.md") (qualified-name "V::A"))) (kind action-def) (membership (kind owning) (visibility default)))

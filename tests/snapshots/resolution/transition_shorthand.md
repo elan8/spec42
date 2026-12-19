@@ -38,7 +38,7 @@ package Shorthand {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7d5a193d96b5ea2f7b313f59979405c222630385ce12c07a876db2480ba66ccd") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7cd9904f5b6e7972a3f2df329088256746203224604680f34b41cc4b400e53b3") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/transition_shorthand.md") (qualified-name "Shorthand"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/transition_shorthand.md") (qualified-name "Shorthand::Go"))) (kind occurrence-def) (membership (kind owning) (visibility default)))
@@ -851,7 +851,7 @@ package Shorthand {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:3254f03acb2f6a7692828606f2971277c8ab866ef7c1b6e4fe2a41fa7e47a3fa",
+  "modelDigest": "blake3:ce3d11ea942932d456ada4364a46c10c07f5b0cfab69b437c4c03cf2902053f6",
   "documents": [
     {
       "uri": "memory://snapshot/transition_shorthand.md",

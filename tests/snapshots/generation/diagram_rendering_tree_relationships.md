@@ -38,7 +38,7 @@ package Tree {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d6b0e72e48d603ac3865f2bf245be7b0dc049a3a1e64d36a23e54584113c825f") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0beda9350808132ac5e8922d5b6da8a5a714f6d753ba9b56959aeeb8732e9995") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_rendering_tree_relationships.md") (qualified-name "Tree"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_tree_relationships.md") (path (named (kind package) (name "Tree")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -396,7 +396,7 @@ package Tree {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:a6e15608295bb487d8cd3d2c838b6d44e3c209932e1f0ceccc9b3f7b909fe8b5",
+  "modelDigest": "blake3:0add774b8370db4477d999e22686f2ddecea14944e70b2bba30795175db95936",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_rendering_tree_relationships.md",

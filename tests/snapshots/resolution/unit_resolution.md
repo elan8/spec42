@@ -54,7 +54,7 @@ package Units {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:08b2efec907677aa0f77f04733fe4346b56ba5d0ca7a488de4d751a43bb814be") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:27761342016435971569e2ed59b124e6cf178d6edc847a63b929f7addb43ff87") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/unit_resolution.md") (qualified-name "Units"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/unit_resolution.md") (path (named (kind package) (name "Units")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "SI") (import (shape namespace) (recursive false))))))

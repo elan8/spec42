@@ -39,7 +39,7 @@ package Presentation {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d9c09f35ba5003f4802ab0ff0553b0cff5dccbe6a6e82e23389c9b8af61fb744") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ec674740fa0c58e936fd98b1f036c97c320552f1cf7f573b35f8a0c9857ac675") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Presentation"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Presentation")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))
@@ -948,7 +948,7 @@ package Presentation {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:cd851e2165de586a599dcc3045240bad7b8611a1f5d80e53f3220dca09590d9f",
+  "modelDigest": "blake3:7b4f3256092baa96944033ce4e9014330f3f12ec9e69f0a5ae07b211a641aa2e",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

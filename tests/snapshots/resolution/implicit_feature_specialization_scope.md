@@ -34,7 +34,7 @@ package Demo {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:89ac3bf9afc8978cdc116e957443ae4b6066f7aa31f1720ece4dbe1194068ca7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cf95f6c27bd17a4a0f980bc5247c2135ed9e270530de18e2a96dc10a44258d8b") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/implicit_feature_specialization_scope.md") (qualified-name "Demo"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/implicit_feature_specialization_scope.md") (qualified-name "Demo::outer"))) (kind kerml-feature) (membership (kind feature) (visibility default)))

@@ -55,7 +55,7 @@ package TimerBrowser {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:3459dfd483031ebacd636f186f735c673cbd631a7638f6c1aeb1f507bad70d65") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:819e323891a5e90e7e77aea8a985bedffedf0def05e618a2efb7844b6d2c91ad") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_timer_browser.md") (qualified-name "TimerBrowser"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_timer_browser.md") (path (named (kind package) (name "TimerBrowser")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -8677,7 +8677,7 @@ package TimerBrowser {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:4156bb87da47d8924c4d22a7a95481d7e35b004ab1488abe280d6d07ada884eb",
+  "modelDigest": "blake3:77cdb0b6251a232ffe91a647fe6d44bcb2b9fb1346668cca11d613385fe5a6cf",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_timer_browser.md",

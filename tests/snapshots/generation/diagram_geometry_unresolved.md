@@ -34,7 +34,7 @@ package GeometryNegative {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:881daf2a0d44c9bfb1d8a50da4a06af78cb0bcfa4aff46a3cecad7685d05db6c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2525263f0ab99d78b8d251ab770e83ed916d21450136d9cd13af2cd5aa119cb5") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_geometry_unresolved.md") (qualified-name "GeometryNegative"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_geometry_unresolved.md") (path (named (kind package) (name "GeometryNegative")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -136,7 +136,7 @@ package GeometryNegative {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:b8a98899570b3495e8c8d0679c048a2db942cb4d27628b589a8b27368e34155d",
+  "modelDigest": "blake3:d228bffa44806978b8d3347b86cec737aac34ec8b367f87258c79b865cdbecfa",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_geometry_unresolved.md",

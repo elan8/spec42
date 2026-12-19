@@ -39,7 +39,7 @@ package Seq {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:bf44151f51f358d0491ef87eaf7592bbd6bd9c12520bf3c30b84620d718d6dc3") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:799611e624fb8c3c8390b01859a21016c87f0fc4e80b0bea5221be1f208e6cfb") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_event_order_event_cycle.md") (qualified-name "Seq"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_event_order_event_cycle.md") (qualified-name "Seq::A"))) (kind item-def) (membership (kind owning) (visibility default)))
@@ -710,7 +710,7 @@ package Seq {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2ef1300cb4328b4de47c2d9f3b196b1c9fcd3342727211139d3cb63db697d7eb",
+  "modelDigest": "blake3:8d97512dcd7d8782021233f4b1ae68abf4560400b2227ecd1cc5a5d8f6c4b378",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_event_order_event_cycle.md",

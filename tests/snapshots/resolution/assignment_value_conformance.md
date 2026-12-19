@@ -67,7 +67,7 @@ package Assignments {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c811a80c163dc77872cae026958af0476483f5f05dc482a7068017b7ffd18e12") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:72fb4d4e289cbe182f003b73b86060408f379b1043ccb0fd31a6b186fd0a4dc8") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/assignment_value_conformance.md") (qualified-name "Assignments"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/assignment_value_conformance.md") (qualified-name "Assignments::Counter"))) (kind part-def) (membership (kind owning) (visibility default)))

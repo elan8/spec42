@@ -42,7 +42,7 @@ package Analyses {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:10d5c0464775341ecbd2682883acdc021105d8d88080a59ab2b1981fa318837c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:70f7dbd5daf26808bc6e276dfae0532288a97f1b1a8e58ebe6990046638fcd69") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_analysis_case_result_expression_normative_gap.md") (qualified-name "Analyses"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_analysis_case_result_expression_normative_gap.md") (qualified-name "Analyses::Range"))) (kind analysis-def) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (expressionOperand (reference "distance")))))

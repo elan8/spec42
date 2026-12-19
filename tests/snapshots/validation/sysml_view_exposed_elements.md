@@ -143,7 +143,7 @@ package ExposureExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c69ae0c5c9115654c0eac5352a42c15b16d262ec297cd1094e206f0dd6ff4a87") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0701e329d089bfa519f2cf775012f70082d91155f23131cb811a6825fe8f2ef2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_view_exposed_elements.md") (qualified-name "ExposureExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_view_exposed_elements.md") (qualified-name "ExposureExample::Catalog"))) (kind package) (membership (kind owning) (visibility default)))

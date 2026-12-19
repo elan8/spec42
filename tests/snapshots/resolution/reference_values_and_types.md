@@ -122,7 +122,7 @@ package ReferenceValues {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c63bc2222ca57ab3cd7c158d1149c18ca6942eda5ec4ba08c2abdde88901605b") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:814bb7af920d1a2176927b8b977afa88c5534e454fb17f7ffa0b639e9afd51de") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/reference_values_and_types.md") (qualified-name "ReferenceValues"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/reference_values_and_types.md") (qualified-name "ReferenceValues::Check"))) (kind verification-def) (membership (kind owning) (visibility default)))

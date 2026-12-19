@@ -112,7 +112,7 @@ package StaticValues {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c597d330e992fed952d2f3f82f8ec6311e4fc63f266b87f87d16eba790f6964d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:44c112bfcf5aa504cbdfde3fb2d71be67e4d4b7180ea6a6c1af4dc1e092382cb") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/static_value_result_types.md") (qualified-name "StaticValues"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/static_value_result_types.md") (path (named (kind package) (name "StaticValues")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

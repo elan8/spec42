@@ -35,7 +35,7 @@ package SubactionSpecializations {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:44952945bffcefdcb70d831c62db56228348335852a95d27385d3e6d583ed25c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1804e0fbea9e4a90ca8a5811b77077e3fe62b4a08029e8f62e63f0748b90eb5f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_subaction_specializations.md") (qualified-name "SubactionSpecializations"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_subaction_specializations.md") (qualified-name "SubactionSpecializations::Parent"))) (kind action-def) (membership (kind owning) (visibility default)))

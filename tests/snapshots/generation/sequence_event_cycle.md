@@ -39,7 +39,7 @@ package Repro {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cb86d64597b8b58b028ce9c1281f228b10b0b812fbfa97232a9543fc366f5ad9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2b90c5a7736ab8e86edc13089ef21fa956470a4f66aa33559ff88a97533409c0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Repro"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Repro")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -645,7 +645,7 @@ package Repro {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:8e73f3c35a2e4188bdd578e323b3ad71eab7bca851e4b9cd81b61dbb3dfc54a3",
+  "modelDigest": "blake3:90461063218439bedef9b6a48f852a823b802d603da10c5d0e4fc4227ff9697f",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

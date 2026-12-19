@@ -44,7 +44,7 @@ package RequirementsTable {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ba7754b0a43cd3b2662308dd57b9f4e081f9e8968a24f49f6f4fd51917a0906c") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fc327e24a675276fcb6c9bfa5e7da22aaeec89feceb975ba3603c86789ed9219") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_element_table_general.md") (qualified-name "RequirementsTable"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_element_table_general.md") (path (named (kind package) (name "RequirementsTable")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -502,7 +502,7 @@ package RequirementsTable {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:08c19fc97578523a60bd302c049e792d0d1bd8d0c6e04a9459f63a16bf6a8903",
+  "modelDigest": "blake3:8c63c711c9212f9b9f7d06bf82f745eb3587d8692c3686862e5252781ef64ff2",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_element_table_general.md",

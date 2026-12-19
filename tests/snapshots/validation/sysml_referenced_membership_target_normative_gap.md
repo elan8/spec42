@@ -42,7 +42,7 @@ package ReferencedTargets {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a0a1948d5d61b7076d37447e9aae91e951ab237a99d2f1125426d0a8020e6dee") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:12d50601b041df88cd1bd23dbddf1eb639c9479ab76226727f8b1a2835b7b788") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_referenced_membership_target_normative_gap.md") (qualified-name "ReferencedTargets"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_referenced_membership_target_normative_gap.md") (qualified-name "ReferencedTargets::Limit"))) (kind requirement-def) (membership (kind owning) (visibility default)))

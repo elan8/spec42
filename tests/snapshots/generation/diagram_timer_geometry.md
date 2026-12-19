@@ -55,7 +55,7 @@ package TimerGeometry {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:385417adbfdc82d4d50247e1604640480d4630b091cc5d4879814e0e1ac4d633") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness parse-recovery) (has-evaluation true) (source-digest "blake3:75e42601269989fbbced43dc1ba436d7e7116170b54e06f2d2f13ca64b84274b") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_timer_geometry.md") (qualified-name "TimerGeometry"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_timer_geometry.md") (path (named (kind package) (name "TimerGeometry")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -8677,7 +8677,7 @@ package TimerGeometry {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:8176003cc48713ff50810ab7363355c5e98b4a9128921f68dcae9744034d7abb",
+  "modelDigest": "blake3:d64eb03b409ad574dc29fae9cf7f5fab9f1148fde8e6817b5f0f467862d34981",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_timer_geometry.md",

@@ -8,7 +8,7 @@ type=file
 standard library package SysML {
 	doc 
 	/*
-	 * This package contains a reflective KerML model of the KerML abstract syntax.
+	 * This package contains a reflective SysML model of the SysML abstract syntax.
 	 */
 	 
 	private import ScalarValues::*;
@@ -2687,10 +2687,10 @@ standard library package SysML {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:401a80cc4ab849c9bf0db8be6391b0913469bc6b199b9b2a94af45be6e7e779f"))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d1128af5e7505393fff8f5ccf7a3c21f72634a4955c022f06198d46b93f51ee4"))
   (declarations
     (declaration (id (node (document "memory://snapshot/sys_ml.md") (qualified-name "SysML"))) (kind library-package) (membership (kind owning) (visibility default)) (facts (modifiers standard)))
-    (declaration (id (node (document "memory://snapshot/sys_ml.md") (path (named (kind library-package) (name "SysML")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "This package contains a reflective KerML model of the KerML abstract syntax.\n"))))
+    (declaration (id (node (document "memory://snapshot/sys_ml.md") (path (named (kind library-package) (name "SysML")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "This package contains a reflective SysML model of the SysML abstract syntax.\n"))))
     (declaration (id (node (document "memory://snapshot/sys_ml.md") (path (named (kind library-package) (name "SysML")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))
     (declaration (id (node (document "memory://snapshot/sys_ml.md") (path (named (kind library-package) (name "SysML")) (anonymous (kind import) (ordinal 1))))) (kind import) (membership (kind import) (visibility public)) (authored (membership (kind import) (visibility public)) (relationships (namespaceImport (reference "Systems") (import (shape namespace) (recursive false))))))
     (declaration (id (node (document "memory://snapshot/sys_ml.md") (qualified-name "SysML::Systems"))) (kind package) (membership (kind owning) (visibility default)))

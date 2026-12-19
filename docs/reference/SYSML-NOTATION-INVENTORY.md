@@ -1,6 +1,6 @@
 # SysML graphical notation coverage (generated)
 
-Source: `Systems-Modeling/SysML-v2-Release` release `2026-04`, `bnf/SysML-graphical-bnf.html`.
+Source: `Systems-Modeling/SysML-v2-Release` release `2026-05`, `bnf/SysML-graphical-bnf.html`.
 
 Productions: **513**; supported: **31**; partial: **249**; unsupported: **233**.
 

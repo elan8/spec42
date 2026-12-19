@@ -40,7 +40,7 @@ package Satisfaction {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:31ba205d2038f7d4b4fc2a6f0ab0bd54623f395362473c6de4d32ab3c78a01a8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7e94c4e38d840968c60bd7d699709366dbd30aab73ec981916211b14458bf8f1") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_satisfy_requirement_satisfying_feature_normative_gap.md") (qualified-name "Satisfaction"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_satisfy_requirement_satisfying_feature_normative_gap.md") (qualified-name "Satisfaction::MassLimit"))) (kind requirement-def) (membership (kind owning) (visibility default)))

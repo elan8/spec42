@@ -47,7 +47,7 @@ package Door {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8bd46dc8f9a5600febf97d4ebd7a4f3c1beae3bc20d8cdcf36e6e781a4483945") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0865c9d25e7fa489116c81e0d8d13595b2b9d323e6cbed9f7cfb22ff0c71fec8") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Door"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Door")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1426,7 +1426,7 @@ package Door {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:d08f8224b69996bb52aa53cf5630b591ce3baff94b6be3184a6a708c3186ae64",
+  "modelDigest": "blake3:6b295b29af6aea415294fc09674f98879f4f7f9fa281b4361980d81817396a2d",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

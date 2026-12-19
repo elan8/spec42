@@ -44,7 +44,7 @@ package Control {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:dc213175b886ee88a55aa63797280fac61f71ec766624e7cdbc5135fa3957ea1") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:79eaacdf65be7a38caab9ccd04ef59d3ee14bc617e0f5980760be9f979f35978") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Control"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Control")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -899,7 +899,7 @@ package Control {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6ab32a41f420a07beb943eb773f34e33cfd9474e02313397e572d71f374ebd00",
+  "modelDigest": "blake3:6672949ab5129a993a0315afdd1675e1fef9e826a9dea5bc77da070d769d69b2",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

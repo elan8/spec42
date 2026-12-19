@@ -29,7 +29,7 @@ package M {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a66ab910a77e1acc6c84515787788ab44f2cd162373316ee427e7fb199f54ac7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c446d951a7f99a1cc6f2cabee22379e55a924f0ff0c39713f8c5cf47178d1603") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_port_definition_general.md") (qualified-name "M"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_port_definition_general.md") (qualified-name "M::P"))) (kind port-def) (membership (kind owning) (visibility default)))
@@ -114,7 +114,7 @@ package M {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:bd3883e1d2e74a04fc29a11a615f4443cc1c023f8d2725036e2ba8f15a3d5a5d",
+  "modelDigest": "blake3:7aec49d4354953dd3419b0bb70feba2a514ad7c637d04f836020052d10d8eaa3",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_port_definition_general.md",

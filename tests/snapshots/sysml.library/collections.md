@@ -6,151 +6,181 @@ type=file
 # SOURCE
 ~~~kerml
 standard library package Collections {
-	doc
-	/*
-	 * This package defines a standard set of Collection data types. Unlike sequences of values 
-	 * defined directly using multiplicity, these data types allow for the possibility of collections 
-	 * as elements of collections.
-	 */
+    doc
+    /*
+     * This package defines a standard set of Collection data types. Unlike sequences of values 
+     * defined directly using multiplicity, these data types allow for the possibility of collections 
+     * as elements of collections.
+     */
 
-	private import Base::*;
-	private import ScalarValues::*;
-	private import SequenceFunctions::size;
-	private import IntegerFunctions::*;
-	private import ControlFunctions::*;
+    private import Base::*;
+    private import ScalarValues::*;
+    private import SequenceFunctions::size;
+    private import SequenceFunctions::equals;
+    private import IntegerFunctions::*;
+    private import ControlFunctions::*;
 
-	abstract datatype Collection {
-		doc
-		/*
-		 * Collection is the top level abstract supertype of all collection types.
-		 * The name elements is used to denote the members or contents of the collection.
-		 */
-		
-		feature elements[0..*] nonunique;
-	}
+    abstract datatype Collection {
+        doc
+        /*
+         * A Collection is a DataValue that represents a collection of elements of a given type.
+         */
+        
+        feature elements[0..*] nonunique {
+            doc
+            /*
+             * The contents of the Collection.
+             */
+        }
+    }
 
     abstract datatype OrderedCollection :> Collection {
-    	doc
-		/*
-		 * OrderedCollection is the abstract supertype for all ordered collection types.
-		 */
-    	
-		feature elements[0..*] ordered nonunique :>> Collection::elements;
+        doc
+        /*
+         * An OrderedCollection is a Collection of which the elements are ordered and not necessarily unique.
+         */
+        
+        feature elements[0..*] ordered nonunique :>> Collection::elements;
     }
 
     abstract datatype UniqueCollection :> Collection {
-    	doc
-		/*
-		 * UniqueCollection is the abstract supertype for all collection types with unique elements.
-		 */
-		
-		feature elements[0..*] :>> Collection::elements {
-			/* Note: Redefinition of 'elements' is unique by default. */
-		}
+        doc
+        /*
+         * A UniqueCollection is a Collection of which the elements are unique and not necessarily ordered.
+         */
+        
+        feature elements[0..*] :>> Collection::elements {
+            doc
+            /* Note: Redefinition of 'elements' is unique by default. */
+        }
     }
 
     datatype Array :> OrderedCollection {
-    	doc
-	    /*
-	     * An Array is a fixed size, multi-dimensional Collection of which the elements are nonunique and ordered. 
-	     * Its dimensions specify how many dimensions the array has, and how many elements there are in each dimension. 
-	     * The rank is equal to the number of dimensions. The flattenedSize is equal to the total number of elements 
-	     * in the array.
-	     * 
-	     * Feature elements is a flattened sequence of all elements of an Array and can be accessed by a tuple of indices. 
-	     * The number of indices is equal to rank. The elements are packed according to row-major convention, as in the C programming language.
-	     * 
-	     * The elements of an Array can be assessed by a tuple of indices. The number of indices in such tuple is equal to rank. 
-		 * The packing of the elements, i.e. the flattened representation, follows the row-major convention, 
-		 * as in the C programming language.
-		 * 
-		 * Note 1. Feature dimensions may be empty, which denotes a zero dimensional array, allowing an Array to collapse to a single element. 
-		 * This is useful to allow for specialization of an Array into a type restricted to represent a scalar. 
-		 * The flattenedSize of a zero dimensional array is 1.
-		 * 
-		 * Note 2: An Array can represent the generalized mathematical concept of an infinite matrix of any rank, i.e. not limited to rank two.
-	     */
-	     
+        doc
+        /*
+         * An Array is a fixed size, multi-dimensional Collection of which the elements are nonunique and ordered. 
+         * Its dimensions specify how many dimensions the array has, and how many elements there are in each dimension. 
+         * The rank is equal to the number of dimensions. The flattenedSize is equal to the total number of elements 
+         * in the array.
+         * 
+         * Feature elements is a flattened sequence of all elements of an Array and can be accessed by a tuple of indices. 
+         * The number of indices is equal to rank. The elements are packed according to row-major convention.
+         * 
+         * The elements of an Array can be accessed by a tuple of indices. The number of indices in such tuple is equal to rank. 
+         * The elements are packed according to the row-major convention.
+         * 
+         * Note 1. Feature dimensions may be empty, which denotes a zero dimensional array, allowing an Array to collapse to a single element. 
+         * This is useful to allow for specialization of an Array into a type restricted to represent a scalar. 
+         * The flattenedSize of a zero dimensional array is 1.
+         * 
+         * Note 2: An Array can represent the generalized mathematical concept of an infinite matrix of any rank, i.e. not limited to rank two.
+         */
+         
         feature dimensions: Positive[0..*] ordered nonunique {
-        	doc
-       		/* Feature `dimensions` defines the N-dimensional shape of the Array
-             * The alternative name `shape` (as used in many programming languages) is not used as it would interfere with a geometric shape feature.
- 			 */
+            doc
+               /* 
+                * Defines the N-dimensional shape of the Array.
+                */
         }
-        feature rank: Natural[1] = size(dimensions);
-        feature flattenedSize: Positive[1] = dimensions->reduce '*' ?? 1;
+        
+        feature rank: Natural[1] = size(dimensions) {
+            doc
+            /*
+             * The number of dimensions.
+             */
+        }
+        
+        feature flattenedSize: Positive[1] = dimensions->reduce '*' ?? 1 {
+            doc
+            /*
+             * The number of elements in the Array, given as the product of the dimensions,
+             * or 1 if dimensions is empty.
+             */
+        }
+        
         inv { flattenedSize == size(elements) }
     }
     
-	datatype Bag :> Collection {
-		doc
-		/*
-		 * Bag is a variable-size, unordered collection of nonunique elements.
-		 */		
-	}
-	
-	datatype Set :> UniqueCollection {
-		doc
-		/*
-		 * Set is a variable-size, unordered collection of unique elements.
-		 */
-	}
+    datatype Bag :> Collection {
+        doc
+        /*
+         * A Bag is a variable-size Collection of which the elements are unordered and nonunique.
+         */        
+    }
+    
+    datatype Set :> UniqueCollection {
+        doc
+        /*
+         * A Set is a variable-size Collection of which the elements are unique and unordered.
+         */
+    }
 
-	datatype OrderedSet :> OrderedCollection, UniqueCollection 
-		intersects OrderedCollection, UniqueCollection {
-		doc
-		/*
-		 * OrderedSet is a variable-size, ordered collection of unique elements.
-		 */	
-		
-		feature elements[0..*] ordered :>> OrderedCollection::elements, UniqueCollection::elements {
-			/* Note: Redefinition of `elements` is unique by default. */
-		}
-	}
-		
-	datatype List :> OrderedCollection {
-		doc
-		/*
-		 * List is a variable-size, ordered collection of nonunique elements.
-		 */
-	}
+    datatype OrderedSet :> OrderedCollection, UniqueCollection 
+        intersects OrderedCollection, UniqueCollection {
+        doc
+        /*
+         * An OrderedSet is a variable-size Collection of which the elements are unique and ordered.
+         */    
+        
+        feature elements[0..*] ordered :>> OrderedCollection::elements, UniqueCollection::elements {
+            doc
+            /* Note: Redefinition of elements is unique by default. */
+        }
+    }
+        
+    datatype List :> OrderedCollection {
+        doc
+        /*
+         * A List is a variable-size Collection of which the elements are nonunique and ordered.
+         */
+    }
 
     datatype KeyValuePair {
-    	doc
-		/*
-		 * KeyValuePair is a tuple of a key and a value for use in Map collections.
-		 * The key must be immutable.
-		 */
-    	
+        doc
+        /*
+         * A KeyValuePair is a DataValue that represents a pair of a key and an associated val, 
+         * primarily for use in Maps.
+         */
+        
         feature key: Anything[0..*] ordered nonunique;
         feature val: Anything[0..*] ordered nonunique;
     }
 
     datatype Map :> Collection {
-    	doc
-		/*
-		 * Map is a variable-size, unordered collection of elements that are key-value pairs.
-		 */
-    	
-		feature elements: KeyValuePair[0..*] :>> Collection::elements {
-			/* Note: Redefinition of `elements` is unique by default. 
-			 * The `key` of any `KeyValuePair` must be unique over the collection of `KeyValuePair`. 
-			 * The `val` does not need to be unique. 
-			 */			
-		}
+        doc
+        /*
+         * Map is a variable-size Collection of which the elements are KeyValuePairs. 
+         * The keys must be unique within the Map. The vals need not be unique.
+         */
+        
+        feature elements: KeyValuePair[0..*] :>> Collection::elements {
+            doc
+            /* Note: Redefinition of elements is unique by default.*/    
+        }
+        
+        inv { 
+            elements->forAll{ in e1 : KeyValuePair; 
+                not elements->exists{ in e2 : KeyValuePair; 
+                    e1 != e2 and e1.key->equals(e2.key) }
+            }
+        }
     }
 
-    datatype OrderedMap :> Map {
-    	doc
-		/*
-		 * OrderedMap is a variable-size, ordered collection of elements that are key-value pairs. 
-		 */
+    datatype OrderedMap :> Map, OrderedCollection {
+        doc
+        /*
+         * An OrderedMap is a variable-size Map that maintains an ordering of its elements.
+         *
+         * The ordering may be by key of the KeyValuePair elements, or by order of construction,
+         * or any other method. The essential aspect is that ordering is maintained and guaranteed across 
+         * accesses to the OrderedMap. 
+         */
 
-		feature elements: KeyValuePair[0..*] ordered :>> Map::elements {
-			/* Note: Redefinition of `elements` is unique by default. */
-		}
+        feature elements: KeyValuePair[0..*] ordered :>> Map::elements, OrderedCollection::elements {
+            doc
+            /* Note: Redefinition of elements is unique by default. */
+        }
     }
-    
 }
 ~~~
 # DIAGNOSTICS
@@ -162,85 +192,91 @@ standard library package Collections {
         (severity warning)
         (code "missing_library_context")
         (source "semantic")
-        (range (start 8 16) (end 8 23))
+        (range (start 8 19) (end 8 26))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_import_target")
         (source "semantic")
-        (range (start 8 16) (end 8 23))
+        (range (start 8 19) (end 8 26))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_import_target")
         (source "semantic")
-        (range (start 9 16) (end 9 31))
+        (range (start 9 19) (end 9 34))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_import_target")
         (source "semantic")
-        (range (start 10 16) (end 10 39))
+        (range (start 10 19) (end 10 42))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_import_target")
         (source "semantic")
-        (range (start 11 16) (end 11 35))
+        (range (start 11 19) (end 11 44))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_import_target")
         (source "semantic")
-        (range (start 12 16) (end 12 35))
+        (range (start 12 19) (end 12 38))
+      )
+      (diagnostic
+        (severity warning)
+        (code "unresolved_import_target")
+        (source "semantic")
+        (range (start 13 19) (end 13 38))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_type_reference")
         (source "semantic")
-        (range (start 66 28) (end 66 36))
+        (range (start 71 28) (end 71 36))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_type_reference")
         (source "semantic")
-        (range (start 72 22) (end 72 29))
+        (range (start 78 22) (end 78 29))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_reference")
         (source "semantic")
-        (range (start 72 35) (end 72 39))
+        (range (start 78 35) (end 78 39))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_type_reference")
         (source "semantic")
-        (range (start 73 31) (end 73 39))
+        (range (start 85 31) (end 85 39))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_reference")
         (source "semantic")
-        (range (start 73 64) (end 73 67))
+        (range (start 85 64) (end 85 67))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_reference")
         (source "semantic")
-        (range (start 74 31) (end 74 35))
+        (range (start 93 31) (end 93 35))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_type_reference")
         (source "semantic")
-        (range (start 117 21) (end 117 29))
+        (range (start 137 21) (end 137 29))
       )
       (diagnostic
         (severity warning)
         (code "unresolved_type_reference")
         (source "semantic")
-        (range (start 118 21) (end 118 29))
+        (range (start 138 21) (end 138 29))
       )
     )
   )
@@ -249,17 +285,18 @@ standard library package Collections {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:10340ac7b8195a8d5b8424e1cc0c4160113458e04201afd97f7bf9942e9d41e5"))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ef31b1cde4ff336832d69cab09c16fb09e75e9fb3489ad17b563480cc50d9b38"))
   (declarations
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections"))) (kind library-package) (membership (kind owning) (visibility default)) (facts (modifiers standard)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "This package defines a standard set of Collection data types. Unlike sequences of values \ndefined directly using multiplicity, these data types allow for the possibility of collections \nas elements of collections.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "Base") (import (shape namespace) (recursive false))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 1))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 2))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "SequenceFunctions::size") (import (shape membership) (recursive false))))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "IntegerFunctions") (import (shape namespace) (recursive false))))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ControlFunctions") (import (shape namespace) (recursive false))))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "SequenceFunctions::equals") (import (shape membership) (recursive false))))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "IntegerFunctions") (import (shape namespace) (recursive false))))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 5))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ControlFunctions") (import (shape namespace) (recursive false))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "OrderedCollection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "An Array is a fixed size, multi-dimensional Collection of which the elements are nonunique and ordered. \nIts dimensions specify how many dimensions the array has, and how many elements there are in each dimension. \nThe rank is equal to the number of dimensions. The flattenedSize is equal to the total number of elements \nin the array.\n\nFeature elements is a flattened sequence of all elements of an Array and can be accessed by a tuple of indices. \nThe number of indices is equal to rank. The elements are packed according to row-major convention, as in the C programming language.\n\nThe elements of an Array can be assessed by a tuple of indices. The number of indices in such tuple is equal to rank. \nThe packing of the elements, i.e. the flattened representation, follows the row-major convention, \nas in the C programming language.\n\nNote 1. Feature dimensions may be empty, which denotes a zero dimensional array, allowing an Array to collapse to a single element. \nThis is useful to allow for specialization of an Array into a type restricted to represent a scalar. \nThe flattenedSize of a zero dimensional array is 1.\n\nNote 2: An Array can represent the generalized mathematical concept of an infinite matrix of any rank, i.e. not limited to rank two.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "An Array is a fixed size, multi-dimensional Collection of which the elements are nonunique and ordered. \nIts dimensions specify how many dimensions the array has, and how many elements there are in each dimension. \nThe rank is equal to the number of dimensions. The flattenedSize is equal to the total number of elements \nin the array.\n\nFeature elements is a flattened sequence of all elements of an Array and can be accessed by a tuple of indices. \nThe number of indices is equal to rank. The elements are packed according to row-major convention.\n\nThe elements of an Array can be accessed by a tuple of indices. The number of indices in such tuple is equal to rank. \nThe elements are packed according to the row-major convention.\n\nNote 1. Feature dimensions may be empty, which denotes a zero dimensional array, allowing an Array to collapse to a single element. \nThis is useful to allow for specialization of an Array into a type restricted to represent a scalar. \nThe flattenedSize of a zero dimensional array is 1.\n\nNote 2: An Array can represent the generalized mathematical concept of an infinite matrix of any rank, i.e. not limited to rank two.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0))))) (kind kerml-invariant) (membership (kind feature) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind feature) (visibility default) (role result-expression)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default) (role result-expression)) (relationships (expressionOperand (reference "flattenedSize")) (expressionOperand (reference "elements")))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
@@ -267,7 +304,7 @@ standard library package Collections {
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 1))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction in)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::dimensions"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered nonunique) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "Positive")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Feature `dimensions` defines the N-dimensional shape of the Array\nThe alternative name `shape` (as used in many programming languages) is not used as it would interfere with a geometric shape feature.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Defines the N-dimensional shape of the Array.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
@@ -275,6 +312,7 @@ standard library package Collections {
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "dimensions")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::flattenedSize"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (multiplicity (lower 1) (upper 1))) (feature-value (kind bind) (value (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0))))) (result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "Positive")))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind owning) (visibility default)) (relationships (expressionOperand (reference "dimensions")) (expressionOperand (reference "*")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "The number of elements in the Array, given as the product of the dimensions,\nor 1 if dimensions is empty.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)))
@@ -282,23 +320,25 @@ standard library package Collections {
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::rank"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (multiplicity (lower 1) (upper 1))) (feature-value (kind bind) (value (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0))))) (result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "Natural")))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind owning) (visibility default)) (relationships (expressionOperand (reference "dimensions")) (invocationCallee (reference "size")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "The number of dimensions.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 1))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction in)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Bag"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Collection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Bag")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Bag is a variable-size, unordered collection of nonunique elements.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Bag")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A Bag is a variable-size Collection of which the elements are unordered and nonunique.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (facts (modifiers abstract)))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Collection is the top level abstract supertype of all collection types.\nThe name elements is used to denote the members or contents of the collection.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A Collection is a DataValue that represents a collection of elements of a given type.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers nonunique) (multiplicity (lower 0) (upper unbounded))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "The contents of the Collection.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (kind kerml-datatype) (membership (kind owning) (visibility default)))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "KeyValuePair is a tuple of a key and a value for use in Map collections.\nThe key must be immutable.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A KeyValuePair is a DataValue that represents a pair of a key and an associated val, \nprimarily for use in Maps.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered nonunique) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "Anything")))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "key")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "key")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "key")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
@@ -312,48 +352,61 @@ standard library package Collections {
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::List"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "OrderedCollection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "List")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "List is a variable-size, ordered collection of nonunique elements.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "List")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A List is a variable-size Collection of which the elements are nonunique and ordered.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Collection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Map is a variable-size, unordered collection of elements that are key-value pairs.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Map is a variable-size Collection of which the elements are KeyValuePairs. \nThe keys must be unique within the Map. The vals need not be unique.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0))))) (kind kerml-invariant) (membership (kind feature) (visibility default)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind feature) (visibility default) (role result-expression)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default) (role result-expression)) (relationships (expressionOperand (reference "elements")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind feature) (visibility default) (role result-expression)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default) (role result-expression)) (relationships (expressionOperand (reference "elements")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind kerml-expression) (membership (kind feature) (visibility default) (role result-expression)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default) (role result-expression)) (relationships (expressionOperand (reference "e1")) (expressionOperand (reference "e2")) (memberAccessOperand (reference "e1::key")) (memberAccessOperand (reference "e2::key")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (kind parameter) (membership (kind feature) (visibility default)) (facts (direction in)) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "KeyValuePair") (direction in)))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (kind parameter) (membership (kind feature) (visibility default)) (facts (direction in)) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "KeyValuePair") (direction in)))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "KeyValuePair")) (redefinition (reference "Collection::elements")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind comment) (ordinal 0))))) (kind comment) (membership (kind owning) (visibility default)) (documentation (comment (text "Note: Redefinition of `elements` is unique by default. \nThe `key` of any `KeyValuePair` must be unique over the collection of `KeyValuePair`. \nThe `val` does not need to be unique. \n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Note: Redefinition of elements is unique by default."))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (facts (modifiers abstract)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Collection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "OrderedCollection is the abstract supertype for all ordered collection types.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "An OrderedCollection is a Collection of which the elements are ordered and not necessarily unique.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered nonunique) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (redefinition (reference "Collection::elements")))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
-    (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Map")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "OrderedMap is a variable-size, ordered collection of elements that are key-value pairs. \n"))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "KeyValuePair")) (redefinition (reference "Map::elements")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind comment) (ordinal 0))))) (kind comment) (membership (kind owning) (visibility default)) (documentation (comment (text "Note: Redefinition of `elements` is unique by default. "))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Map")) (specialization (reference "OrderedCollection")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "An OrderedMap is a variable-size Map that maintains an ordering of its elements.\n\nThe ordering may be by key of the KeyValuePair elements, or by order of construction,\nor any other method. The essential aspect is that ordering is maintained and guaranteed across \naccesses to the OrderedMap. \n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "KeyValuePair")) (redefinition (reference "Map::elements")) (redefinition (reference "OrderedCollection::elements")))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Note: Redefinition of elements is unique by default. "))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "OrderedCollection")) (specialization (reference "UniqueCollection")) (intersecting (reference "OrderedCollection")) (intersecting (reference "UniqueCollection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "OrderedSet is a variable-size, ordered collection of unique elements.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "An OrderedSet is a variable-size Collection of which the elements are unique and ordered.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (modifiers ordered) (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (redefinition (reference "OrderedCollection::elements")) (redefinition (reference "UniqueCollection::elements")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind comment) (ordinal 0))))) (kind comment) (membership (kind owning) (visibility default)) (documentation (comment (text "Note: Redefinition of `elements` is unique by default. "))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Note: Redefinition of elements is unique by default. "))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedSet")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (direction out)))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Set"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "UniqueCollection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Set")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Set is a variable-size, unordered collection of unique elements.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Set")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A Set is a variable-size Collection of which the elements are unique and unordered.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection"))) (kind kerml-datatype) (membership (kind owning) (visibility default)) (facts (modifiers abstract)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "Collection")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "UniqueCollection is the abstract supertype for all collection types with unique elements.\n"))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "A UniqueCollection is a Collection of which the elements are unique and not necessarily ordered.\n"))))
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection::elements"))) (kind kerml-feature) (membership (kind feature) (visibility default)) (facts (multiplicity (lower 0) (upper unbounded))) (authored (membership (kind feature) (visibility default)) (relationships (redefinition (reference "Collection::elements")))))
-    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind comment) (ordinal 0))))) (kind comment) (membership (kind owning) (visibility default)) (documentation (comment (text "Note: Redefinition of 'elements' is unique by default. "))))
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Note: Redefinition of 'elements' is unique by default. "))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (kind kerml-multiplicity-range) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (kind kerml-literal-integer) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (kind kerml-literal-infinity) (membership (kind owning) (visibility default)) (facts (expression-result (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "UniqueCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))))
@@ -367,14 +420,17 @@ standard library package Collections {
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 1))))) (kind namespaceImport) (ordinal 0))
       (authored-target "ScalarValues")
       (outcome (status unresolved)))
-    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind namespaceImport) (ordinal 0))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind namespaceImport) (ordinal 0))
       (authored-target "IntegerFunctions")
       (outcome (status unresolved)))
-    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind namespaceImport) (ordinal 0))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 5))))) (kind namespaceImport) (ordinal 0))
       (authored-target "ControlFunctions")
       (outcome (status unresolved)))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 2))))) (kind membershipImport) (ordinal 0))
       (authored-target "SequenceFunctions::size")
+      (outcome (status unresolved)))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind membershipImport) (ordinal 0))
+      (authored-target "SequenceFunctions::equals")
       (outcome (status unresolved)))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array"))) (kind specialization) (ordinal 0))
       (authored-target "OrderedCollection")
@@ -424,6 +480,30 @@ standard library package Collections {
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (kind specialization) (ordinal 0))
       (authored-target "Collection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0))
+      (authored-target "elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0))
+      (authored-target "elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0))
+      (authored-target "e1")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1")))))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 1))
+      (authored-target "e2")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2")))))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 0))
+      (authored-target "e1::key")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 1))
+      (authored-target "e2::key")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (kind featureTyping) (ordinal 0))
+      (authored-target "KeyValuePair")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (kind featureTyping) (ordinal 0))
+      (authored-target "KeyValuePair")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind featureTyping) (ordinal 0))
       (authored-target "KeyValuePair")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
@@ -439,12 +519,18 @@ standard library package Collections {
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 0))
       (authored-target "Map")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 1))
+      (authored-target "OrderedCollection")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind featureTyping) (ordinal 0))
       (authored-target "KeyValuePair")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 0))
       (authored-target "Map::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 1))
+      (authored-target "OrderedCollection::elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")))))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind specialization) (ordinal 0))
       (authored-target "OrderedCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
@@ -482,13 +568,23 @@ standard library package Collections {
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Bag"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Bag"))) (kind specialization) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::List"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::List"))) (kind specialization) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (kind specialization) (ordinal 0)))
+    (relationship (kind expressionOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0)))
+    (relationship (kind expressionOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0)))
+    (relationship (kind expressionOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0)))
+    (relationship (kind expressionOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 1)))
+    (relationship (kind memberAccessOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 0)))
+    (relationship (kind memberAccessOperand) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 1)))
+    (relationship (kind typing) (direction in) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (kind featureTyping) (ordinal 0)))
+    (relationship (kind typing) (direction in) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (kind featureTyping) (ordinal 0)))
     (relationship (kind typing) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind featureTyping) (ordinal 0)))
     (relationship (kind redefinition) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind redefinition) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (kind specialization) (ordinal 0)))
     (relationship (kind redefinition) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements"))) (kind redefinition) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 0)))
+    (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 1)))
     (relationship (kind typing) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind featureTyping) (ordinal 0)))
     (relationship (kind redefinition) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 0)))
+    (relationship (kind redefinition) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 1)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind specialization) (ordinal 0)))
     (relationship (kind specialization) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind specialization) (ordinal 1)))
     (relationship (kind intersecting) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (provenance authored) (authored-reference (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind intersecting) (ordinal 0)))
@@ -540,6 +636,17 @@ standard library package Collections {
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair"))) (provenance implied))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (provenance implied))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
+    (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (provenance implied))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (provenance implied))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (provenance implied))
     (relationship (kind typeFeaturing) (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (provenance implied))
@@ -581,6 +688,9 @@ standard library package Collections {
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "key")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
+    (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (state unsupported))
+    (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (state unsupported))
+    (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (state non-constant))
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
     (evaluated (declaration (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (state literal) (value (kind integer) (integer 0)))
@@ -699,6 +809,8 @@ standard library package Collections {
       (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-infinity) (ordinal 0)))))
     )
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))
+      (subtype (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2")))) (scopes any))
+      (subtype (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1")))) (scopes any))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")) (scopes any))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements")) (scopes any))
     )
@@ -746,6 +858,45 @@ standard library package Collections {
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")) (scopes any subclassification))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap")) (scopes any subclassification))
     )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map")))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2")))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+      (type (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (provenance authored))
+      (effective-type (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (source direct))
+      (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (scopes any))
+    )
+    (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1")))))
+      (featured-by (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)))))
+      (type (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (provenance authored))
+      (effective-type (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (source direct))
+      (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (scopes any))
+    )
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))
       (featured-by (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map")))
       (type (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (provenance authored))
@@ -773,11 +924,13 @@ standard library package Collections {
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")) (scopes any subclassification))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array")) (scopes any subclassification))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::List")) (scopes any subclassification))
+      (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap")) (scopes any subclassification))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet")) (scopes any subclassification))
     )
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")))
       (featured-by (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements")) (scopes any feature))
+      (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements")) (scopes any feature))
       (subtype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet::elements")) (scopes any feature))
     )
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)))))
@@ -798,6 +951,7 @@ standard library package Collections {
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap")))
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")) (scopes any subclassification))
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map")) (scopes any subclassification))
+      (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")) (scopes any subclassification))
     )
     (declaration (id (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements")))
       (featured-by (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap")))
@@ -807,6 +961,7 @@ standard library package Collections {
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements")) (scopes any feature))
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")) (scopes any))
       (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")) (scopes any feature))
+      (supertype (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")) (scopes any feature))
     )
     (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)))))
       (featured-by (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap")))
@@ -894,6 +1049,9 @@ standard library package Collections {
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Collection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "key")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "KeyValuePair")) (named (kind kerml-feature) (name "val")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
+  (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (outcome unsupported) (result-typing (status unsupported)))
+  (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (outcome unsupported) (result-typing (status unsupported)))
+  (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (operator "and" (operator "!=" (feature-reference "e1" (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1")))))) (feature-reference "e2" (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))))) (unsupported (feature-reference "e1::key" (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))) (feature-reference "e2::key" (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))))))
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedCollection")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
   (declaration (id (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "OrderedMap")) (named (kind kerml-feature) (name "elements")) (anonymous (kind kerml-multiplicity-range) (ordinal 0)) (anonymous (kind kerml-literal-integer) (ordinal 0))))) (outcome resolved) (result-typing (status unsupported)) (literal (value (kind integer) (integer 0))))
@@ -904,187 +1062,242 @@ standard library package Collections {
 # NAVIGATION
 ~~~sexpr
 (navigation
-  (query (document "memory://snapshot/collections.md") (range (start 8 16) (end 8 23)) (probe (position 8 16))
+  (query (document "memory://snapshot/collections.md") (range (start 8 19) (end 8 26)) (probe (position 8 19))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 0))))) (kind namespaceImport) (ordinal 0) (authored-target "Base")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 9 16) (end 9 31)) (probe (position 9 16))
+  (query (document "memory://snapshot/collections.md") (range (start 9 19) (end 9 34)) (probe (position 9 19))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 1))))) (kind namespaceImport) (ordinal 0) (authored-target "ScalarValues")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 11 16) (end 11 35)) (probe (position 11 16))
-    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind namespaceImport) (ordinal 0) (authored-target "IntegerFunctions")
+  (query (document "memory://snapshot/collections.md") (range (start 12 19) (end 12 38)) (probe (position 12 19))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind namespaceImport) (ordinal 0) (authored-target "IntegerFunctions")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 12 16) (end 12 35)) (probe (position 12 16))
-    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 4))))) (kind namespaceImport) (ordinal 0) (authored-target "ControlFunctions")
+  (query (document "memory://snapshot/collections.md") (range (start 13 19) (end 13 38)) (probe (position 13 19))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 5))))) (kind namespaceImport) (ordinal 0) (authored-target "ControlFunctions")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 10 16) (end 10 39)) (probe (position 10 16))
+  (query (document "memory://snapshot/collections.md") (range (start 10 19) (end 10 42)) (probe (position 10 19))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 2))))) (kind membershipImport) (ordinal 0) (authored-target "SequenceFunctions::size")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 44 22) (end 44 39)) (probe (position 44 22))
+  (query (document "memory://snapshot/collections.md") (range (start 11 19) (end 11 44)) (probe (position 11 19))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (anonymous (kind import) (ordinal 3))))) (kind membershipImport) (ordinal 0) (authored-target "SequenceFunctions::equals")
+      (outcome (status unresolved)))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 50 22) (end 50 39)) (probe (position 50 22))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array"))) (kind specialization) (ordinal 0) (authored-target "OrderedCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 74 14) (end 74 27)) (probe (position 74 14))
+  (query (document "memory://snapshot/collections.md") (range (start 93 14) (end 93 27)) (probe (position 93 14))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "flattenedSize")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::flattenedSize")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 74 36) (end 74 44)) (probe (position 74 36))
+  (query (document "memory://snapshot/collections.md") (range (start 93 36) (end 93 44)) (probe (position 93 36))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 1) (authored-target "elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 74 31) (end 74 35)) (probe (position 74 31))
+  (query (document "memory://snapshot/collections.md") (range (start 93 31) (end 93 35)) (probe (position 93 31))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind invocationCallee) (ordinal 0) (authored-target "size")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 66 28) (end 66 36)) (probe (position 66 28))
+  (query (document "memory://snapshot/collections.md") (range (start 71 28) (end 71 36)) (probe (position 71 28))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::dimensions"))) (kind featureTyping) (ordinal 0) (authored-target "Positive")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 73 31) (end 73 39)) (probe (position 73 31))
+  (query (document "memory://snapshot/collections.md") (range (start 85 31) (end 85 39)) (probe (position 85 31))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::flattenedSize"))) (kind featureTyping) (ordinal 0) (authored-target "Positive")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 73 45) (end 73 55)) (probe (position 73 45))
+  (query (document "memory://snapshot/collections.md") (range (start 85 45) (end 85 55)) (probe (position 85 45))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "dimensions")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::dimensions")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 73 64) (end 73 67)) (probe (position 73 64))
+  (query (document "memory://snapshot/collections.md") (range (start 85 64) (end 85 67)) (probe (position 85 64))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "flattenedSize")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 1) (authored-target "*")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 72 22) (end 72 29)) (probe (position 72 22))
+  (query (document "memory://snapshot/collections.md") (range (start 78 22) (end 78 29)) (probe (position 78 22))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::rank"))) (kind featureTyping) (ordinal 0) (authored-target "Natural")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 72 40) (end 72 50)) (probe (position 72 40))
+  (query (document "memory://snapshot/collections.md") (range (start 78 40) (end 78 50)) (probe (position 78 40))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "dimensions")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Array::dimensions")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 72 35) (end 72 39)) (probe (position 72 35))
+  (query (document "memory://snapshot/collections.md") (range (start 78 35) (end 78 39)) (probe (position 78 35))
     (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Array")) (named (kind kerml-feature) (name "rank")) (anonymous (kind kerml-expression) (ordinal 0))))) (kind invocationCallee) (ordinal 0) (authored-target "size")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 77 17) (end 77 27)) (probe (position 77 17))
+  (query (document "memory://snapshot/collections.md") (range (start 96 20) (end 96 30)) (probe (position 96 20))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Bag"))) (kind specialization) (ordinal 0) (authored-target "Collection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 117 21) (end 117 29)) (probe (position 117 21))
+  (query (document "memory://snapshot/collections.md") (range (start 137 21) (end 137 29)) (probe (position 137 21))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key"))) (kind featureTyping) (ordinal 0) (authored-target "Anything")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 118 21) (end 118 29)) (probe (position 118 21))
+  (query (document "memory://snapshot/collections.md") (range (start 138 21) (end 138 29)) (probe (position 138 21))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::val"))) (kind featureTyping) (ordinal 0) (authored-target "Anything")
       (outcome (status unresolved)))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 103 18) (end 103 35)) (probe (position 103 18))
+  (query (document "memory://snapshot/collections.md") (range (start 123 21) (end 123 38)) (probe (position 123 21))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::List"))) (kind specialization) (ordinal 0) (authored-target "OrderedCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 121 20) (end 121 30)) (probe (position 121 20))
+  (query (document "memory://snapshot/collections.md") (range (start 141 20) (end 141 30)) (probe (position 141 20))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map"))) (kind specialization) (ordinal 0) (authored-target "Collection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 127 20) (end 127 32)) (probe (position 127 20))
+  (query (document "memory://snapshot/collections.md") (range (start 154 12) (end 154 20)) (probe (position 154 12))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 155 20) (end 155 28)) (probe (position 155 20))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 156 20) (end 156 22)) (probe (position 156 20))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 0) (authored-target "e1")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1")))))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 156 26) (end 156 28)) (probe (position 156 26))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind expressionOperand) (ordinal 1) (authored-target "e2")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2")))))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 156 33) (end 156 39)) (probe (position 156 33))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 0) (authored-target "e1::key")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 156 48) (end 156 54)) (probe (position 156 48))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0))))) (kind memberAccessOperand) (ordinal 1) (authored-target "e2::key")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair::key")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 155 46) (end 155 58)) (probe (position 155 46))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e2"))))) (kind featureTyping) (ordinal 0) (authored-target "KeyValuePair")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 154 38) (end 154 50)) (probe (position 154 38))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (path (named (kind library-package) (name "Collections")) (named (kind kerml-datatype) (name "Map")) (anonymous (kind kerml-invariant) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-expression) (ordinal 0)) (named (kind parameter) (name "e1"))))) (kind featureTyping) (ordinal 0) (authored-target "KeyValuePair")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 148 26) (end 148 38)) (probe (position 148 26))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind featureTyping) (ordinal 0) (authored-target "KeyValuePair")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 127 43) (end 127 63)) (probe (position 127 43))
+  (query (document "memory://snapshot/collections.md") (range (start 148 49) (end 148 69)) (probe (position 148 49))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements"))) (kind redefinition) (ordinal 0) (authored-target "Collection::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 24 43) (end 24 53)) (probe (position 24 43))
+  (query (document "memory://snapshot/collections.md") (range (start 29 43) (end 29 53)) (probe (position 29 43))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection"))) (kind specialization) (ordinal 0) (authored-target "Collection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 30 47) (end 30 67)) (probe (position 30 47))
+  (query (document "memory://snapshot/collections.md") (range (start 35 53) (end 35 73)) (probe (position 35 53))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements"))) (kind redefinition) (ordinal 0) (authored-target "Collection::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 135 27) (end 135 30)) (probe (position 135 27))
+  (query (document "memory://snapshot/collections.md") (range (start 161 27) (end 161 30)) (probe (position 161 27))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 0) (authored-target "Map")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 141 20) (end 141 32)) (probe (position 141 20))
+  (query (document "memory://snapshot/collections.md") (range (start 161 32) (end 161 49)) (probe (position 161 32))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap"))) (kind specialization) (ordinal 1) (authored-target "OrderedCollection")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 171 26) (end 171 38)) (probe (position 171 26))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind featureTyping) (ordinal 0) (authored-target "KeyValuePair")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::KeyValuePair")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 141 51) (end 141 64)) (probe (position 141 51))
+  (query (document "memory://snapshot/collections.md") (range (start 171 57) (end 171 70)) (probe (position 171 57))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 0) (authored-target "Map::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Map::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 91 24) (end 91 41)) (probe (position 91 24))
+  (query (document "memory://snapshot/collections.md") (range (start 171 72) (end 171 99)) (probe (position 171 72))
+    (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedMap::elements"))) (kind redefinition) (ordinal 1) (authored-target "OrderedCollection::elements")
+      (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")))))
+    )
+  )
+  (query (document "memory://snapshot/collections.md") (range (start 110 27) (end 110 44)) (probe (position 110 27))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind specialization) (ordinal 0) (authored-target "OrderedCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 91 43) (end 91 59)) (probe (position 91 43))
+  (query (document "memory://snapshot/collections.md") (range (start 110 46) (end 110 62)) (probe (position 110 46))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind specialization) (ordinal 1) (authored-target "UniqueCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 92 13) (end 92 30)) (probe (position 92 13))
+  (query (document "memory://snapshot/collections.md") (range (start 111 19) (end 111 36)) (probe (position 111 19))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind intersecting) (ordinal 0) (authored-target "OrderedCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 92 32) (end 92 48)) (probe (position 92 32))
+  (query (document "memory://snapshot/collections.md") (range (start 111 38) (end 111 54)) (probe (position 111 38))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet"))) (kind intersecting) (ordinal 1) (authored-target "UniqueCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 98 37) (end 98 64)) (probe (position 98 37))
+  (query (document "memory://snapshot/collections.md") (range (start 117 43) (end 117 70)) (probe (position 117 43))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet::elements"))) (kind redefinition) (ordinal 0) (authored-target "OrderedCollection::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedCollection::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 98 66) (end 98 92)) (probe (position 98 66))
+  (query (document "memory://snapshot/collections.md") (range (start 117 72) (end 117 98)) (probe (position 117 72))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::OrderedSet::elements"))) (kind redefinition) (ordinal 1) (authored-target "UniqueCollection::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection::elements")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 84 17) (end 84 33)) (probe (position 84 17))
+  (query (document "memory://snapshot/collections.md") (range (start 103 20) (end 103 36)) (probe (position 103 20))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Set"))) (kind specialization) (ordinal 0) (authored-target "UniqueCollection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 33 42) (end 33 52)) (probe (position 33 42))
+  (query (document "memory://snapshot/collections.md") (range (start 38 42) (end 38 52)) (probe (position 38 42))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection"))) (kind specialization) (ordinal 0) (authored-target "Collection")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection")))))
     )
   )
-  (query (document "memory://snapshot/collections.md") (range (start 39 29) (end 39 49)) (probe (position 39 29))
+  (query (document "memory://snapshot/collections.md") (range (start 44 35) (end 44 55)) (probe (position 44 35))
     (reference (id (source (node (document "memory://snapshot/collections.md") (qualified-name "Collections::UniqueCollection::elements"))) (kind redefinition) (ordinal 0) (authored-target "Collection::elements")
       (outcome (status resolved) (target (node (document "memory://snapshot/collections.md") (qualified-name "Collections::Collection::elements")))))
     )

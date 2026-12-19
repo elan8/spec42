@@ -49,7 +49,7 @@ package Values {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cb285da4d0829bcc19b3195b20ffaf7876068481d97c7526dac9d5adb4956e75") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a35da1e36a4d6e0e5d281f6065a2ed8fb124770707bc30285ebca53e8a1ff59d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_element_table_values.md") (qualified-name "Values"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_element_table_values.md") (path (named (kind package) (name "Values")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -875,7 +875,7 @@ package Values {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:de92c068c567cb3f53e7ae5f67b48e2260853a0597d6b3e484e255660657dcc0",
+  "modelDigest": "blake3:63cd23ec7530df2216335ef1ce16c697aad7208ae10968c43c4e5f97ebfc4c41",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_element_table_values.md",

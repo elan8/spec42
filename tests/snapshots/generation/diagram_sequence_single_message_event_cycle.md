@@ -35,7 +35,7 @@ package SingleCycle {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:863b17eda8051a914c31866021ee3f3edc1435895c2b056fcc1043c0b30cf7d8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cc719ee7b59c6a437ab4d2d10c53333c0e3749dab2d2dde1ae0a7ee0bee50b96") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_single_message_event_cycle.md") (qualified-name "SingleCycle"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_single_message_event_cycle.md") (qualified-name "SingleCycle::Participant"))) (kind part-def) (membership (kind owning) (visibility default)))
@@ -357,7 +357,7 @@ package SingleCycle {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:14deec6c578c5c80e3ae218ea184f770c001652a5ad3bd4415c2c08124a5c430",
+  "modelDigest": "blake3:9326980466186c4417631c42318a0dbac87d3dab4eb26783c8145920d1f91bfd",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_single_message_event_cycle.md",

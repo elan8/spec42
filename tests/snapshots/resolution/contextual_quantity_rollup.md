@@ -52,7 +52,7 @@ package Rollup {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:569b12a955dc8e5a8137c3259cad41187402f369ef2a7ee50e013b97e977f099") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cfeb8dbe1dd19bef8a505ae4e0aba710163dc427c2c41ba468488507855a9246") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/contextual_quantity_rollup.md") (qualified-name "Rollup"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/contextual_quantity_rollup.md") (path (named (kind package) (name "Rollup")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ISQ") (import (shape namespace) (recursive false))))))

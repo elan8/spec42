@@ -63,7 +63,7 @@ package LoopBodies {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a5147c20fab45b834791cb486f8df0f7ebcdeec39252f44570b3def9c1d03253") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:98efad4500c6a8bc61f302e73a627cc359977391f0897c694122c79e2f2d5ec6") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/explicit_loop_body_actions.md") (qualified-name "LoopBodies"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/explicit_loop_body_actions.md") (qualified-name "LoopBodies::Charge"))) (kind action-def) (membership (kind owning) (visibility default)))

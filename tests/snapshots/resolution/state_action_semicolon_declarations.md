@@ -52,7 +52,7 @@ package E {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fdef35832e8778fdd7793097c1c1083fe214e5b10e98596706ec12aad20a25ac") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:32ed0617b1956df58f50a87a0746e3fed20333b7d4315370ae3bb81248912363") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/state_action_semicolon_declarations.md") (qualified-name "E"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/state_action_semicolon_declarations.md") (qualified-name "E::S"))) (kind state-def) (membership (kind owning) (visibility default)))

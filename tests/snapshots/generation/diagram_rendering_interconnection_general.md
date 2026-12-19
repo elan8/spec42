@@ -35,7 +35,7 @@ package Wiring {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9ac23a0a8fcf102c922f55ad7e8ece387a745e3037e23ddee42589088a28b103") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7330ce92d0916874a828d52edae681f5938ee67297e097042dbab965a2ff94a2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_rendering_interconnection_general.md") (qualified-name "Wiring"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_interconnection_general.md") (path (named (kind package) (name "Wiring")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -330,7 +330,7 @@ package Wiring {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:9860f3c60295406c65813f38775bf2d267d935abe38e607ba536faa6b0fbd565",
+  "modelDigest": "blake3:a340d9130874d9ec11df4cfbf308053e2bcfa367dff671c862586b4b78323a95",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_rendering_interconnection_general.md",

@@ -34,7 +34,7 @@ package StateNegative {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a414c64f1546fd4811b3602e09bd805a4e82098b58900d2c89ccb31559fce1e8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:19fd793db8d31329cc24808cbfaaddaf2e1edb86980291aedb8f0677a00b97c2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_state_transition_unresolved.md") (qualified-name "StateNegative"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_state_transition_unresolved.md") (path (named (kind package) (name "StateNegative")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -129,7 +129,7 @@ package StateNegative {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2fa5e890d19fc84ec5fed3e0e479e7cbfdc6518e00b7807d387aad3725215db9",
+  "modelDigest": "blake3:e12fcb837f33752572fbb1d52707608818e8335d4d38e9741815652018de7aca",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_state_transition_unresolved.md",

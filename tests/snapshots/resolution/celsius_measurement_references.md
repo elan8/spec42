@@ -87,7 +87,7 @@ package CelsiusMeasurements {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8c8173dcad8c3c1dd872897789545bb32428e28b257cfd2ac94f161195ccf8ae") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a336895b884ba177c77098de16acfea2fa64e9cfe795fbae3a3eda91fd626a68") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/celsius_measurement_references.md") (qualified-name "CelsiusMeasurements"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/celsius_measurement_references.md") (qualified-name "CelsiusMeasurements::absolute"))) (kind attribute) (membership (kind feature) (visibility default)) (feature-value (kind bind) (value (node (document "memory://snapshot/celsius_measurement_references.md") (path (named (kind package) (name "CelsiusMeasurements")) (named (kind attribute) (name "absolute")) (anonymous (kind kerml-expression) (ordinal 0))))) (result (node (document "memory://snapshot/celsius_measurement_references.md") (path (named (kind package) (name "CelsiusMeasurements")) (named (kind attribute) (name "absolute")) (anonymous (kind kerml-expression) (ordinal 0)) (anonymous (kind kerml-feature) (ordinal 0)))))) (authored (membership (kind feature) (visibility default)) (relationships (featureTyping (reference "ISQ::ThermodynamicTemperatureValue")))))

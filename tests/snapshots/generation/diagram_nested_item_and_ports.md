@@ -53,7 +53,7 @@ package NestedOwners {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1cbfc112f1c55987035e120fcfd6af0014525834ea4643ce59ee5acf64e28c69") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4ead231fb38d3be399854b60173f092e5b599a028bfd0a9d6b275f00832e460b") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "NestedOwners"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "NestedOwners")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -695,7 +695,7 @@ package NestedOwners {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:36604b67e67bcfc33a5b007f1d475da8f5e6c3235c00d33fa2d3293e3407b118",
+  "modelDigest": "blake3:6d1e2b0f06d7162f21eef0354fb969c4bfa900560bd58e2ddf146559fecb7442",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

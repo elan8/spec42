@@ -44,7 +44,7 @@ package PortDirectionExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cc8975f107935792c036b6b216640ff7b07cbd68bee8708b4c71ac6a351e5283") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ca0424100ef6602dec63c7659ec45f12390137205ed7dc34594d4fe54b6b587d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_port_direction.md") (qualified-name "PortDirectionExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_port_direction.md") (path (named (kind package) (name "PortDirectionExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -334,7 +334,7 @@ package PortDirectionExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:f3bc2a73ed99a2050c9cb692ca9a454f2a9804610dedca61062ceda47591c989",
+  "modelDigest": "blake3:6d8e476bc31713761994c38f7c4e47745ae58245fe422e34f6825e3e8d390f7f",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_interconnection_port_direction.md",

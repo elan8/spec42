@@ -35,7 +35,7 @@ package SequenceCycle {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8f391ea942b8a4f525e535f9842cc47bbebd50c71e6af111bb98dd2ea0c3239e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:28044585abcb3cfa56e1f7cd3455e59cc45754f23246651a744dbaf90679df03") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_ordering_cycle.md") (qualified-name "SequenceCycle"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_ordering_cycle.md") (path (named (kind package) (name "SequenceCycle")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -489,7 +489,7 @@ package SequenceCycle {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:4d381cc9f655f5607efec4d80c0bb1bd1f8497ae36b63337f940de68d621bd17",
+  "modelDigest": "blake3:154caf6f4f3658a60c31861fe48e49b5b9eed0409ffd7c313af513e35c611404",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_ordering_cycle.md",

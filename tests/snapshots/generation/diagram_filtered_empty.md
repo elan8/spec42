@@ -40,7 +40,7 @@ package EmptySelection {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:41fa1be64a9a8efaaa3e5fb3db49fb6bea50ec2131153e406065e5cf9c2d2a81") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:50b172f50115ff79f189041dda63222f82744c6ff05f11022391baa0f93fabad") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "EmptySelection"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "EmptySelection")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -191,7 +191,7 @@ package EmptySelection {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6b4842db26c9af6dc82d947e6cfea36a18e53e51448a44cf4a52923e2d9ebb4d",
+  "modelDigest": "blake3:82f2c7d8a497906ea10905bdf645c02730e33629d23070a6a117e55f635223ce",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

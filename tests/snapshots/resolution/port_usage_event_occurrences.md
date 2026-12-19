@@ -116,7 +116,7 @@ package PortEvents {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4fdf29b32b1e4ca4942574e644e035aae83f1312d29a216af28b02b59b664494") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f76b3e69650ab2fcd07c178cdff00fec8c3ceb69cbbed598b58a5859978cf41c") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/port_usage_event_occurrences.md") (qualified-name "PortEvents"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/port_usage_event_occurrences.md") (qualified-name "PortEvents::Endpoint"))) (kind part-def) (membership (kind owning) (visibility default)))

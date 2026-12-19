@@ -118,7 +118,7 @@ mode: doctor
 config file: (none)
 config dir: <user configuration directory>
 data dir: <user data directory>
-resolved stdlib: <data dir>/standard-library/versions/2026-04/kpar
+resolved stdlib: <data dir>/standard-library/versions/2026-05/kpar
 stdlib library roots (10):
   ...
 ```
@@ -275,9 +275,9 @@ the Elan8 domain libraries.
 
 ```text
 $ spec42 stdlib status
-pinned version: 2026-04
-installed version: 2026-04
-install path: <data dir>/standard-library/versions/2026-04/kpar
+pinned version: 2026-05
+installed version: 2026-05
+install path: <data dir>/standard-library/versions/2026-05/kpar
 ready: yes
 source: bundled
 ```

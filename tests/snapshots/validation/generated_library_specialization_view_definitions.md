@@ -39,7 +39,7 @@ package GeneratedViewDefinitions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d2b4c65464723b355eb52c8ae7d701fb141af640d7031c302a48b4b72b3bc34d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b06fec2a525c2f4e327842717b2db96c0a44f03016bfdf875e78d5a37ffb4f0b") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_view_definitions.md") (qualified-name "GeneratedViewDefinitions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_view_definitions.md") (qualified-name "GeneratedViewDefinitions::MetadataDefinition"))) (kind metadata-def) (membership (kind owning) (visibility default)))

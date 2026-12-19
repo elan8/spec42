@@ -47,7 +47,7 @@ package ProvenanceExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:01bbce4d805c388be2382bcd7d87105d428e4471829d0ec736c2c2ce8068957b") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f958c659e317d9de06a7ead37819025871e9ed1000bb6c937119ac33f1744316") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_relationship_provenance.md") (qualified-name "ProvenanceExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_relationship_provenance.md") (path (named (kind package) (name "ProvenanceExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -304,7 +304,7 @@ package ProvenanceExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:35f5051b6e311b3d650336062f4e73570e2de5041df3a9d911dc6fbe7d186930",
+  "modelDigest": "blake3:dafb716898605b46d3474a9b018f4f6dedd4a48b5b7985ddd14a60f0b2e417ba",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_relationship_provenance.md",

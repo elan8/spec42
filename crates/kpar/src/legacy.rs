@@ -95,10 +95,10 @@ mod tests {
             let file = fs::File::create(&archive_path).expect("create");
             let mut zip = ZipWriter::new(file);
             let options = SimpleFileOptions::default();
-            zip.start_file("release-2026-04/sysml.library/A.sysml", options)
+            zip.start_file("release-2026-05/sysml.library/A.sysml", options)
                 .expect("start");
             zip.write_all(b"package A {}").expect("write");
-            zip.start_file("release-2026-04/other/B.sysml", options)
+            zip.start_file("release-2026-05/other/B.sysml", options)
                 .expect("start other");
             zip.write_all(b"package B {}").expect("write other");
             zip.finish().expect("finish");

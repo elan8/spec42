@@ -114,7 +114,7 @@ package NoAll {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9ff03786cd7b9f78f24b0598819d3966287c960670747cc02b270bfb04a716a6") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:675e70e4db71bae9e8249fa3f2ceb70322701402256dd5be9499a49b45e994d0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/import_all_visibility.md") (qualified-name "Lib"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/import_all_visibility.md") (qualified-name "Lib::Guarded"))) (kind part-def) (membership (kind owning) (visibility protected)))

@@ -56,7 +56,7 @@ package Use {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9c52574a06bb53f54a0aed93e43c5d3ac457415d38f1390b014a362d7b498f74") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:86499c5103de098d6a29475da22f15e85814a4a54085c1cdc885c0bb0059e16a") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/recursive_import_owned_namespaces.md") (qualified-name "Owned"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/recursive_import_owned_namespaces.md") (qualified-name "Owned::Holder"))) (kind part-def) (membership (kind owning) (visibility default)))
