@@ -2221,6 +2221,14 @@ impl WorkspaceHandle {
     }
 
     #[cfg(test)]
+    pub(crate) async fn mutate_for_test(
+        &self,
+        f: impl FnOnce(&mut ServerState) + Send + 'static,
+    ) -> Result<(), MutatePanicked> {
+        self.actor.mutate(f).await
+    }
+
+    #[cfg(test)]
     async fn rebuild_with_preparer(
         &self,
         prepare: impl FnOnce(Arc<ServerState>) -> Result<PreparedInputs, PublicationBuildFailure>
