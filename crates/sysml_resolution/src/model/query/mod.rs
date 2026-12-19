@@ -657,6 +657,33 @@ impl<D> SemanticModel<D> {
                 role: OccurrenceRole::Reference,
             });
         }
+        // References that pass through the target (`P` in `P::Foo`) are located by the segment
+        // that spells it; with no such segment there is nothing honest to point at.
+        let hops = self.reverse_references.hops(target);
+        record_visited_index_entries(hops.len());
+        for id in hops {
+            let Some(reference) = self.storage.references.get(id.index()) else {
+                return self.query_outcome(QueryAnswer::Incomplete);
+            };
+            let Some(source) = self.storage.declaration(reference.source) else {
+                return self.query_outcome(QueryAnswer::Incomplete);
+            };
+            let Some(range) = target_declaration
+                .name
+                .resolved()
+                .and_then(|name| self.documents.reference_identifier(*id, name))
+            else {
+                continue;
+            };
+            locations.push(SourceLocation {
+                document: match self.document_handle(source.document) {
+                    Some(document) => document,
+                    None => return self.query_outcome(QueryAnswer::Incomplete),
+                },
+                range,
+                role: OccurrenceRole::Reference,
+            });
+        }
         locations.sort_by(|left, right| self.location_order(left, right));
         locations.dedup();
         self.resolved_outcome(locations.into_boxed_slice())

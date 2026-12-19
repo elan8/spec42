@@ -11,27 +11,37 @@ use crate::resolve::results::ResolutionStatus;
 /// The declaration occurrence is deliberately not stored here: it has different provenance and
 /// remains an explicit `include_declaration` policy in the query API. Reference ids within each
 /// target range stay in authored canonical order because the CSR is filled in ascending id order.
+///
+/// Two kinds of edge are kept apart. `references` are the references that *resolve to* a target:
+/// the relationship they author (typing, subsetting, an `expose`) is with that target. `hops` are
+/// references that merely *pass through* a target on the way to another: `P` in `P::Foo`, or
+/// `controller` in `controller.sensor`. A hop is a use of the name, not a relationship with the
+/// element, so only rename and find-references read it.
 #[derive(Debug)]
 pub(crate) struct ReverseReferenceIndex {
-    pub(crate) ranges: Box<[(u32, u32)]>,
-    pub(crate) references: Box<[AuthoredReferenceId]>,
+    references: Csr,
+    hops: Csr,
 }
 
-impl ReverseReferenceIndex {
-    pub(crate) fn build(
+#[derive(Debug)]
+struct Csr {
+    ranges: Box<[(u32, u32)]>,
+    entries: Box<[AuthoredReferenceId]>,
+}
+
+impl Csr {
+    fn build(
         declarations: usize,
-        resolution: &ResolutionResults,
+        for_each: impl Fn(&mut dyn FnMut(DeclarationId, AuthoredReferenceId)),
     ) -> Result<Self, ResolutionError> {
         let mut counts = vec![0u32; declarations];
         let mut failure = None;
-        for_each_edge(resolution, |target, _| {
-            match counts.get_mut(target.index()) {
-                Some(count) => match count.checked_add(1) {
-                    Some(next) => *count = next,
-                    None => failure = Some(ResolutionError::Capacity),
-                },
-                None => failure = Some(ResolutionError::InvalidStorage),
-            }
+        for_each(&mut |target, _| match counts.get_mut(target.index()) {
+            Some(count) => match count.checked_add(1) {
+                Some(next) => *count = next,
+                None => failure = Some(ResolutionError::Capacity),
+            },
+            None => failure = Some(ResolutionError::InvalidStorage),
         });
         if let Some(error) = failure {
             return Err(error);
@@ -46,14 +56,14 @@ impl ReverseReferenceIndex {
             ranges.push((start, end));
             starts.push(start);
         }
-        let reference_count = usize::try_from(end).map_err(|_| ResolutionError::Capacity)?;
-        let mut references = vec![AuthoredReferenceId(0); reference_count];
-        for_each_edge(resolution, |target, reference| {
+        let total = usize::try_from(end).map_err(|_| ResolutionError::Capacity)?;
+        let mut entries = vec![AuthoredReferenceId(0); total];
+        for_each(&mut |target, reference| {
             let Some(cursor) = starts.get_mut(target.index()) else {
                 failure = Some(ResolutionError::InvalidStorage);
                 return;
             };
-            let Some(slot) = references.get_mut(*cursor as usize) else {
+            let Some(slot) = entries.get_mut(*cursor as usize) else {
                 failure = Some(ResolutionError::InvalidStorage);
                 return;
             };
@@ -65,30 +75,63 @@ impl ReverseReferenceIndex {
         }
         Ok(Self {
             ranges: ranges.into_boxed_slice(),
-            references: references.into_boxed_slice(),
+            entries: entries.into_boxed_slice(),
         })
     }
 
-    pub(crate) fn references(&self, target: DeclarationId) -> &[AuthoredReferenceId] {
+    fn get(&self, target: DeclarationId) -> &[AuthoredReferenceId] {
         let Some(&(start, end)) = self.ranges.get(target.index()) else {
             return &[];
         };
-        self.references
+        self.entries
             .get(start as usize..end as usize)
             .unwrap_or_default()
     }
 }
 
-/// Every `(target, reference)` edge, in ascending reference order.
+impl ReverseReferenceIndex {
+    pub(crate) fn build(
+        declarations: usize,
+        resolution: &ResolutionResults,
+    ) -> Result<Self, ResolutionError> {
+        Ok(Self {
+            references: Csr::build(declarations, |emit| {
+                for_each_edge(resolution, EdgeKind::Resolved, emit)
+            })?,
+            hops: Csr::build(declarations, |emit| {
+                for_each_edge(resolution, EdgeKind::Hop, emit)
+            })?,
+        })
+    }
+
+    /// The references that resolve to `target`.
+    pub(crate) fn references(&self, target: DeclarationId) -> &[AuthoredReferenceId] {
+        self.references.get(target)
+    }
+
+    /// The references that pass through `target` without resolving to it.
+    pub(crate) fn hops(&self, target: DeclarationId) -> &[AuthoredReferenceId] {
+        self.hops.get(target)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EdgeKind {
+    Resolved,
+    Hop,
+}
+
+/// The `(target, reference)` edges of one `kind`, in ascending reference order.
 ///
 /// A reference names its resolved target, and a dotted feature chain also names each earlier hop:
 /// `controller` in `connect controller.sensor to ...` is a use of `controller` even though the
 /// reference as a whole resolves to `sensor`. Without the hops, renaming or finding the uses of a
-/// part would miss every chain that goes through it. A hop that repeats a target already emitted
-/// for the same reference (`a.a`) is skipped, so a reference appears once per target.
+/// part would miss every chain that goes through it. A hop that repeats a target the reference
+/// already resolves to or passed through (`a.a`) is skipped, so a reference appears once per target.
 fn for_each_edge(
     resolution: &ResolutionResults,
-    mut emit: impl FnMut(DeclarationId, AuthoredReferenceId),
+    kind: EdgeKind,
+    emit: &mut dyn FnMut(DeclarationId, AuthoredReferenceId),
 ) {
     let mut chains = resolution.member_access_paths.iter().peekable();
     let mut qualifiers = resolution.qualifier_paths.iter().peekable();
@@ -100,7 +143,9 @@ fn for_each_edge(
         emitted.clear();
         if let ResolutionStatus::Resolved(target) = outcome {
             emitted.push(target);
-            emit(target, reference);
+            if kind == EdgeKind::Resolved {
+                emit(target, reference);
+            }
         }
         for hops in [
             next_hops(&mut chains, index),
@@ -114,7 +159,9 @@ fn for_each_edge(
                 if let ResolutionStatus::Resolved(target) = hop {
                     if !emitted.contains(&target) {
                         emitted.push(target);
-                        emit(target, reference);
+                        if kind == EdgeKind::Hop {
+                            emit(target, reference);
+                        }
                     }
                 }
             }
