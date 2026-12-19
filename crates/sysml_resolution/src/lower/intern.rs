@@ -107,6 +107,8 @@ impl SymbolPathArenaBuilder {
 pub(crate) struct SymbolTable {
     pub(crate) bytes: Box<str>,
     pub(crate) spans: Box<[(u32, u32)]>,
+    index: HashTable<NameId>,
+    hash_builder: RandomState,
 }
 
 impl SymbolTable {
@@ -122,10 +124,10 @@ impl SymbolTable {
     }
 
     pub(crate) fn find(&self, value: &str) -> Option<NameId> {
-        self.spans.iter().enumerate().find_map(|(index, _)| {
-            let id = NameId::from_index(index).ok()?;
-            (self.get(id) == Some(value)).then_some(id)
-        })
+        let hash = self.hash_builder.hash_one(value);
+        self.index
+            .find(hash, |id| self.get(*id) == Some(value))
+            .copied()
     }
 }
 
@@ -193,6 +195,8 @@ impl SymbolTableBuilder {
         SymbolTable {
             bytes: self.bytes.into_boxed_str(),
             spans: self.spans.into_boxed_slice(),
+            index: self.index,
+            hash_builder: self.hash_builder,
         }
     }
 }
@@ -211,6 +215,25 @@ mod tests {
 
         assert_eq!(symbols.intern("Vehicle").unwrap(), vehicle);
         assert_eq!(symbols.len(), 257);
+    }
+
+    #[test]
+    fn frozen_symbol_table_finds_every_interned_name_and_rejects_others() {
+        let mut symbols = SymbolTableBuilder::default();
+        let interned = (0..512)
+            .map(|index| {
+                let name = format!("Name{index}");
+                let id = symbols.intern(&name).unwrap();
+                (name, id)
+            })
+            .collect::<Vec<_>>();
+        let table = symbols.freeze();
+
+        for (name, id) in &interned {
+            assert_eq!(table.find(name), Some(*id));
+        }
+        assert_eq!(table.find("Missing"), None);
+        assert_eq!(table.find(""), None);
     }
 
     #[test]
