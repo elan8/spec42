@@ -25,7 +25,6 @@ use crate::index::expressions::owner_path_matches;
 use crate::index::expressions::RequiredMeasurement;
 use crate::index::expressions::UnitOutcome;
 use crate::index::types::TypeIndex;
-use crate::lower::facts::ExpressionOperandRole;
 use crate::lower::facts::FilterForm;
 use crate::lower::facts::ParameterDirection;
 use crate::model::element_kind::element_kind;
@@ -88,10 +87,11 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        self.collect_value_conformance(document, diagnostics)?;
-        self.collect_assignment_time_variation(document, diagnostics)?;
+        self.collect_value_conformance(document, buckets, diagnostics)?;
+        self.collect_assignment_time_variation(document, buckets, diagnostics)?;
         self.collect_unit_conformance(document, diagnostics)?;
         if let Some(mismatches) = self.physical_dimensions.mismatches.get(&document) {
             for mismatch in mismatches {
@@ -127,8 +127,13 @@ impl<D> SemanticModel<D> {
         self.collect_boolean_expressions(document, declared, diagnostics)?;
         self.collect_invocation_arity(document, diagnostics)?;
         self.collect_invocation_instantiated_types(document, diagnostics)?;
-        self.collect_feature_reference_referents(document, diagnostics)?;
-        self.collect_instantiation_argument_redefinitions(document, diagnostics)?;
+        self.collect_feature_reference_referents(document, buckets, diagnostics)?;
+        self.collect_instantiation_argument_redefinitions(
+            document,
+            declared,
+            buckets,
+            diagnostics,
+        )?;
         self.collect_trigger_invocation_arguments(document, diagnostics)?;
         Ok(())
     }
@@ -153,16 +158,13 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_value_conformance(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for value in self.storage.feature_values.iter() {
-            let declaration = self
-                .storage
-                .declaration(value.declaration)
-                .ok_or(ResolutionError::InvalidStorage)?;
+        for &value in buckets.feature_values {
             // An expression body binds the feature to the Expression, whose type is not the
             // scalar type of the result it evaluates to.
-            if declaration.document != document || value.is_expression_body {
+            if value.is_expression_body {
                 continue;
             }
             let Some(conflict) = self.value_type_conflict(value.declaration, value.declaration)
@@ -197,7 +199,7 @@ impl<D> SemanticModel<D> {
             });
         }
 
-        for (index, reference) in self.storage.references.iter().enumerate() {
+        for &(id, reference) in buckets.references {
             if reference.kind != ReferenceKind::AssignTarget {
                 continue;
             }
@@ -205,11 +207,6 @@ impl<D> SemanticModel<D> {
                 .storage
                 .declaration(reference.source)
                 .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
             // Only a settled target carries a type to judge. An unresolved or ambiguous left-hand
             // side is already its own published diagnostic.
             let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(id) else {
@@ -249,9 +246,10 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_assignment_time_variation(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for (index, reference) in self.storage.references.iter().enumerate() {
+        for &(id, reference) in buckets.references {
             if reference.kind != ReferenceKind::AssignTarget {
                 continue;
             }
@@ -259,11 +257,6 @@ impl<D> SemanticModel<D> {
                 .storage
                 .declaration(reference.source)
                 .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
             let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(id) else {
                 continue;
             };
@@ -912,33 +905,26 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_instantiation_argument_redefinitions(
         &self,
         document: DocumentIdx,
+        declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         use crate::lower::facts::InstantiationForm;
-        let mut parameters = std::collections::BTreeMap::new();
-        for (index, reference) in self.storage.references.iter().enumerate() {
-            if reference.kind == ReferenceKind::Redefinition
-                && crate::resolve::root_narrowing(reference).is_some()
-            {
-                let id = AuthoredReferenceId::from_index(index)
-                    .map_err(|_| ResolutionError::Capacity)?;
-                parameters.insert(reference.source, id);
-            }
-        }
+        let parameters = buckets.named_arg_parameters;
         let mut bound: std::collections::BTreeSet<(DeclarationId, DeclarationId)> =
             std::collections::BTreeSet::new();
-        for (index, declaration) in self.storage.declarations.iter().enumerate() {
-            if declaration.document != document {
-                continue;
-            }
-            let Some(argument) = self.storage.declaration_facts[index].instantiation_argument
+        for &id in declared {
+            let declaration = self
+                .storage
+                .declaration(id)
+                .ok_or(ResolutionError::InvalidStorage)?;
+            let Some(argument) = self.storage.declaration_facts[id.index()].instantiation_argument
             else {
                 continue;
             };
             if !argument.named {
                 continue;
             }
-            let id = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
             let (Some(container), Some(reference)) = (declaration.owner, parameters.get(&id))
             else {
                 return Err(ResolutionError::InvalidStorage);
@@ -999,17 +985,11 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_feature_reference_referents(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for (index, reference) in self.storage.references.iter().enumerate() {
-            if reference.kind != ReferenceKind::ExpressionOperand
-                || reference.flags.operand_role != Some(ExpressionOperandRole::FeatureReference)
-                || reference.target.document != document
-            {
-                continue;
-            }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+        let _ = document;
+        for &(id, reference) in buckets.feature_ref_operands {
             let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(id) else {
                 continue;
             };

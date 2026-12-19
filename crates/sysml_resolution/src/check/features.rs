@@ -47,6 +47,7 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         for id in declared.iter().copied() {
@@ -118,9 +119,9 @@ impl<D> SemanticModel<D> {
             self.collect_individual_definitions(id, declaration.kind, facts, diagnostics)?;
             self.collect_owned_subsetting_counts(id, diagnostics)?;
         }
-        self.collect_initial_feature_values(document, diagnostics)?;
-        self.collect_feature_value_overriding(document, diagnostics)?;
-        self.collect_feature_chaining_rules(document, diagnostics)
+        self.collect_initial_feature_values(document, buckets, diagnostics)?;
+        self.collect_feature_value_overriding(document, buckets, diagnostics)?;
+        self.collect_feature_chaining_rules(document, buckets, diagnostics)
     }
 
     /// KerML 8.3.4.10.2 `validateFeatureValueOverriding`: every feature directly or indirectly
@@ -132,23 +133,13 @@ impl<D> SemanticModel<D> {
     fn collect_feature_value_overriding(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         use crate::index::types::ScopeBits;
-        let valuations = self
-            .storage
-            .feature_values
-            .iter()
-            .map(|value| (value.declaration, value))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        for value in self.storage.feature_values.iter() {
-            let feature = self
-                .storage
-                .declaration(value.declaration)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if feature.document != document {
-                continue;
-            }
+        let _ = document;
+        let valuations = buckets.valuations_by_declaration;
+        for &value in buckets.feature_values {
             let mut overridden = self
                 .types
                 .specialization()
@@ -195,30 +186,23 @@ impl<D> SemanticModel<D> {
     fn collect_feature_chaining_rules(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        use crate::model::AuthoredReferenceId;
         use crate::model::ReferenceKind;
         use crate::resolve::results::ResolutionStatus;
-        for (index, reference) in self.storage.references.iter().enumerate() {
+        let _ = document;
+        for &(id, reference) in buckets.references {
             if reference.kind != ReferenceKind::FeatureChaining {
-                continue;
-            }
-            let source = self
-                .storage
-                .declaration(reference.source)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
                 continue;
             }
             // `ownedFeatureChaining` spans every `chains` clause of the feature, so exactly one
             // chaining feature means one clause whose target has no `.` hop.
             if !reference.flags.dotted
-                && self
-                    .storage
+                && buckets
                     .references
                     .iter()
-                    .filter(|other| {
+                    .filter(|(_, other)| {
                         other.source == reference.source
                             && other.kind == ReferenceKind::FeatureChaining
                     })
@@ -232,8 +216,6 @@ impl<D> SemanticModel<D> {
                     None,
                 )?);
             }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
             let includes_self = match self.resolution.member_access_paths.get(&id) {
                 Some(path) => path.iter().any(|hop| {
                     matches!(hop, ResolutionStatus::Resolved(target) if *target == reference.source)
@@ -426,17 +408,12 @@ impl<D> SemanticModel<D> {
     fn collect_initial_feature_values(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for value in self.storage.feature_values.iter() {
+        let _ = document;
+        for &value in buckets.feature_values {
             if value.kind != FeatureValueKind::Assign {
-                continue;
-            }
-            let feature = self
-                .storage
-                .declaration(value.declaration)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if feature.document != document {
                 continue;
             }
             if !matches!(

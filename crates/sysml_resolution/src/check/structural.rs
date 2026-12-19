@@ -26,7 +26,6 @@ use crate::lower::facts::ParameterDirection;
 use crate::model::render as writer;
 use crate::model::resolver::SemanticModel;
 use crate::model::span::document_range;
-use crate::model::AuthoredReferenceId;
 use crate::model::DeclarationId;
 use crate::model::DeclarationKind;
 use crate::model::DocumentIdx;
@@ -548,15 +547,16 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         self.collect_declaration_structure(declared, diagnostics)?;
-        self.collect_structural_reference_rules(document, diagnostics)?;
-        self.collect_specialization_specific_not_conjugated(document, diagnostics)?;
-        self.collect_implied_structural_rules(document, diagnostics)?;
+        self.collect_structural_reference_rules(document, buckets, diagnostics)?;
+        self.collect_specialization_specific_not_conjugated(document, buckets, diagnostics)?;
+        self.collect_implied_structural_rules(document, buckets, diagnostics)?;
         self.collect_control_node_succession_rules(document, diagnostics)?;
         self.collect_end_feature_rules(declared, diagnostics)?;
-        self.collect_feature_rules(document, declared, diagnostics)?;
+        self.collect_feature_rules(document, declared, buckets, diagnostics)?;
         Ok(())
     }
 
@@ -706,48 +706,21 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_specialization_specific_not_conjugated(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        let mut conjugated = std::collections::BTreeSet::new();
-        for (index, reference) in self.storage.references.iter().enumerate() {
-            if reference.kind != ReferenceKind::Conjugation {
-                continue;
-            }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            if matches!(
-                self.resolution.outcome(id),
-                Some(ResolutionStatus::Resolved(_))
-            ) {
-                conjugated.insert(reference.source);
-            }
-        }
-        conjugated.extend(
-            self.resolution
-                .authored_relationships
-                .iter()
-                .filter(|relationship| relationship.kind == ReferenceKind::Conjugation)
-                .map(|relationship| relationship.source),
-        );
+        let conjugated = buckets.conjugated_declarations;
         if conjugated.is_empty() {
             return Ok(());
         }
-        for (index, reference) in self.storage.references.iter().enumerate() {
+        for &(id, reference) in buckets.references {
             if !reference.kind.is_specialization() || !conjugated.contains(&reference.source) {
                 continue;
             }
-            let source = self
-                .storage
-                .declaration(reference.source)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            if source.document != document
-                || !matches!(
-                    self.resolution.outcome(id),
-                    Some(ResolutionStatus::Resolved(_))
-                )
-            {
+            if !matches!(
+                self.resolution.outcome(id),
+                Some(ResolutionStatus::Resolved(_))
+            ) {
                 continue;
             }
             diagnostics.push(self.reference_diagnostic(
@@ -804,17 +777,11 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_structural_reference_rules(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for reference in self.storage.references.iter() {
-            let source = self
-                .storage
-                .declaration(reference.source)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
-            let index = self.reference_index(reference)?;
+        let _ = document;
+        for &(index, reference) in buckets.references {
             let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(index) else {
                 continue;
             };
@@ -945,22 +912,15 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_implied_structural_rules(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for relationship in self.resolution.implied_relationships.iter() {
+        let _ = document;
+        for &relationship in buckets.implied_relationships {
             if !matches!(
                 relationship.kind,
                 ReferenceKind::Redefinition | ReferenceKind::Subsetting
             ) {
-                continue;
-            }
-            if self
-                .storage
-                .declaration(relationship.source)
-                .ok_or(ResolutionError::InvalidStorage)?
-                .document
-                != document
-            {
                 continue;
             }
             if self.subsetting_constant_mismatch(relationship.source, relationship.target) {

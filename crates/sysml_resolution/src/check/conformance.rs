@@ -32,7 +32,6 @@ use crate::model::render as writer;
 use crate::model::resolver::SemanticModel;
 use crate::model::resolver::RELATED_AMBIGUOUS_CANDIDATE;
 use crate::model::span::document_range;
-use crate::model::AuthoredReferenceId;
 use crate::model::DeclarationId;
 use crate::model::DocumentIdx;
 use crate::model::ReferenceKind;
@@ -141,11 +140,12 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        self.collect_reference_kind_conformance(document, diagnostics)?;
-        self.collect_library_specialization_anchors(document, declared, diagnostics)?;
-        self.collect_implied_conformance(document, diagnostics)?;
+        self.collect_reference_kind_conformance(document, buckets, diagnostics)?;
+        self.collect_library_specialization_anchors(document, declared, buckets, diagnostics)?;
+        self.collect_implied_conformance(document, buckets, diagnostics)?;
         self.collect_type_relationship_cardinality(declared, diagnostics)?;
         self.collect_specialization_cycles(declared, diagnostics)?;
         Ok(())
@@ -162,6 +162,7 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         // A source that admits no standard library has made no claim about which library profile
@@ -177,10 +178,7 @@ impl<D> SemanticModel<D> {
             return Ok(());
         }
         let mut affected = std::collections::BTreeMap::new();
-        // One scan of the memberships for every conditional predicate below, rather than one per
-        // predicate call; a storage error is reported instead of reading as "does not hold".
-        let variant_members =
-            crate::resolve::usage_composition::variant_member_flags(&self.storage)?;
+        let variant_members = buckets.variant_members;
         for declaration in declared.iter().copied() {
             let Some(declaration_record) = self.storage.declaration(declaration) else {
                 return Err(ResolutionError::InvalidStorage);
@@ -215,7 +213,7 @@ impl<D> SemanticModel<D> {
             {
                 if !conditional_library_specialization_predicate_holds_with_variants(
                     &self.storage,
-                    &variant_members,
+                    variant_members,
                     declaration,
                     rule,
                 ) {
@@ -374,9 +372,10 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_implied_conformance(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for relationship in self.resolution.implied_relationships.iter() {
+        for &relationship in buckets.implied_relationships {
             if relationship.kind != ReferenceKind::Redefinition {
                 continue;
             }
@@ -384,9 +383,6 @@ impl<D> SemanticModel<D> {
                 .storage
                 .declaration(relationship.source)
                 .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
             if self
                 .storage
                 .declaration_facts(relationship.source)
@@ -433,18 +429,11 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_reference_kind_conformance(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for (index, reference) in self.storage.references.iter().enumerate() {
-            let source = self
-                .storage
-                .declaration(reference.source)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
-            let id =
-                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+        let _ = document;
+        for &(id, reference) in buckets.references {
             // Only a settled single target carries a kind to judge. Unresolved, ambiguous,
             // unsupported and non-converged outcomes are already their own published diagnostic,
             // and adding a kind verdict on top would report a second failure for one cause.
@@ -815,20 +804,6 @@ impl<D> SemanticModel<D> {
             )?);
         }
         Ok(())
-    }
-
-    /// The authored-reference identity of one stored reference.
-    pub(crate) fn reference_index(
-        &self,
-        reference: &AuthoredReference,
-    ) -> Result<AuthoredReferenceId, ResolutionError> {
-        let index = self
-            .storage
-            .references
-            .iter()
-            .position(|candidate| std::ptr::eq(candidate, reference))
-            .ok_or(ResolutionError::InvalidStorage)?;
-        AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)
     }
 
     /// One diagnostic reported at a declaration's own range.
