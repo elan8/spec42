@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { extractProductions } from "./lib/sysml-release.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mapPath = path.join(root, "docs", "reference", "textual-syntax-map.json");
@@ -12,19 +13,6 @@ const mdOut = path.join(root, "docs", "reference", "TEXTUAL-SYNTAX-INVENTORY.md"
 const check = process.argv.includes("--check");
 
 const STATUSES = ["supported", "recovered", "unsupported", "untested"];
-
-function extractProductions(filePath) {
-  const text = fs.readFileSync(filePath, "utf8");
-  const names = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (!line || !/^[A-Za-z]/.test(line)) continue;
-    const match = line.match(/^([A-Za-z0-9_]+)/);
-    if (!match) continue;
-    const rest = line.slice(match[0].length).trimStart();
-    if (rest.startsWith("=") || rest.includes(" =")) names.push(match[1]);
-  }
-  return [...new Set(names)].sort();
-}
 
 function parserRev(cargoToml) {
   const match = cargoToml.match(

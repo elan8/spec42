@@ -5,7 +5,7 @@
 pub use sysml_query::syntax::{is_reserved_keyword, RESERVED_KEYWORDS};
 
 /// Normative reserved-word sequence from OMG SysML 2.0 Part 1,
-/// 8.2.2.1.2, "Reserved Keywords", as of the pinned `2026-05` release (which adds `new`).
+/// 8.2.2.1.2, "Reserved Keywords", as of the pinned SysML release.
 ///
 /// Keep this independent of [`RESERVED_KEYWORDS`]: the test below detects additions,
 /// omissions, and accidental reordering against the published language grammar.
@@ -466,7 +466,7 @@ pub fn keyword_help(keyword: &str) -> Option<KeywordHelp> {
             Some("`part items : Item[*] ordered;`"),
         ),
         "new" => (
-            "Constructs a new instance of a type; reserved as a name since the 2026-05 grammar.",
+            "Constructs a new instance of a type; reserved as a name by the SysML grammar.",
             Some("`attribute a : Vehicle = new Vehicle();`"),
         ),
         "nonunique" => (
