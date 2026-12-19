@@ -1368,6 +1368,49 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
         Box::default()
     };
 
+    // A qualified workspace reference names each qualifier segment, but publishes only its last
+    // target. Replay the traversal over the final scopes to learn what each prefix named, so a
+    // rename or a search for uses of `P` finds `P::Foo`. A settled library's references are left
+    // out: nothing edits a library, and its qualifiers are the bulk of the corpus.
+    let mut qualifier_paths = std::collections::BTreeMap::new();
+    for (index, reference) in references.iter().enumerate().skip(settled) {
+        if reference.flags().dotted
+            || reference.kind() == ReferenceKind::MemberAccessOperand
+            || matches!(outcomes[index], ResolutionStatus::NonConverged)
+            || paths
+                .get(reference.path())
+                .is_none_or(|(segments, _)| segments.len() < 2)
+        {
+            continue;
+        }
+        let mut hops = Vec::new();
+        resolve_reference_with_path(
+            declarations,
+            paths,
+            reference,
+            DeclarationDomain::Any,
+            ResolutionIndexes {
+                direct_names: &direct_names,
+                exported_names: &exported_names,
+                memberships: Some(&memberships),
+                effective_imports: Some(&effective_imports),
+                exported_imports: Some(&exported_imports),
+                inherited_names: Some(&inherited_names),
+            },
+            ResolutionScratch {
+                ambiguous_candidates: &mut ambiguous_candidates,
+                candidates: &mut candidates,
+                next_candidates: &mut next_candidates,
+                work: &mut work,
+            },
+            Some(&mut hops),
+        )?;
+        qualifier_paths.insert(
+            AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?,
+            hops.into_boxed_slice(),
+        );
+    }
+
     for (index, reference) in references.iter().enumerate() {
         // Every dotted reference is a feature chain whose per-hop outcomes are its chaining
         // features, so the path is published for each of them, seeded or not.
@@ -1432,6 +1475,7 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
                 .into_iter()
                 .map(|(reference, path)| (reference, path.into_boxed_slice()))
                 .collect(),
+            qualifier_paths,
             outcomes: outcomes.into_boxed_slice(),
             ambiguous_candidates: ambiguous_candidates.into_boxed_slice(),
             inherited_names,
@@ -2465,6 +2509,33 @@ pub(crate) fn resolve_reference<R: ResolutionReferenceFact>(
     indexes: ResolutionIndexes<'_>,
     scratch: ResolutionScratch<'_>,
 ) -> Result<ResolutionStatus, ResolutionError> {
+    resolve_reference_with_path(
+        declarations,
+        paths,
+        reference,
+        domain,
+        indexes,
+        scratch,
+        None,
+    )
+}
+
+/// [`resolve_reference`], also recording what each prefix of the path names: `Resolved` when the
+/// prefix names exactly one declaration, else `Unresolved`. The last entry is the last segment's
+/// candidate before the domain filter, so it is not the reference's own outcome.
+pub(crate) fn resolve_reference_with_path<R: ResolutionReferenceFact>(
+    declarations: &[Declaration],
+    paths: &SymbolPathArena,
+    reference: &R,
+    domain: DeclarationDomain,
+    indexes: ResolutionIndexes<'_>,
+    scratch: ResolutionScratch<'_>,
+    mut hops: Option<&mut Vec<ResolutionStatus>>,
+) -> Result<ResolutionStatus, ResolutionError> {
+    let hop = |candidates: &[DeclarationId]| match candidates {
+        [only] => ResolutionStatus::Resolved(*only),
+        _ => ResolutionStatus::Unresolved,
+    };
     let (segments, rooted) = paths
         .get(reference.path())
         .ok_or(ResolutionError::InvalidStorage)?;
@@ -2507,6 +2578,9 @@ pub(crate) fn resolve_reference<R: ResolutionReferenceFact>(
         scratch
             .candidates
             .extend_from_slice(indexes.exported_names.candidates(None, segments[0]));
+        if let Some(hops) = hops.as_mut() {
+            hops.push(hop(scratch.candidates));
+        }
     } else {
         // When the first segment is also the last (a plain unqualified reference), the winning
         // precedence tier's candidates *are* the final resolution target, so domain compatibility
@@ -2616,6 +2690,9 @@ pub(crate) fn resolve_reference<R: ResolutionReferenceFact>(
             scratch.candidates,
             scratch.work,
         )?;
+        if let Some(hops) = hops.as_mut() {
+            hops.push(hop(scratch.candidates));
+        }
     }
 
     for segment in &segments[1..] {
@@ -2638,6 +2715,9 @@ pub(crate) fn resolve_reference<R: ResolutionReferenceFact>(
         scratch.next_candidates.sort_unstable();
         scratch.next_candidates.dedup();
         std::mem::swap(scratch.candidates, scratch.next_candidates);
+        if let Some(hops) = hops.as_mut() {
+            hops.push(hop(scratch.candidates));
+        }
     }
     // The non-rooted, single-segment case already applied domain-aware tier selection inside
     // `lookup_lexical_into` above (including the incompatible-domain shadow rule), so re-filtering

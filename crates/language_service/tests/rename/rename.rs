@@ -252,3 +252,43 @@ fn rename_usage_from_connection_chain_occurrence_updates_declaration_and_chains(
     // The definition `Controller` and the unrelated `sensor` features keep their names.
     assert!(result.contains("part def Controller {"), "{result}");
 }
+
+#[test]
+fn rename_package_updates_qualified_name_prefixes_from_declaration_and_qualifier() {
+    let path = "rename/qualified.sysml";
+    let content = "package P { part def Foo; package Inner { part def Foo; } }\n\
+                   package Q { part f : P::Foo; part g : P::Inner::Foo; }\n\
+                   package R { private import P::Inner::*; part h : Foo; }";
+    let workspace = single_doc(path, content);
+
+    for (anchor, needle) in [("package P", "P"), ("part f : P::Foo", "P")] {
+        let pos = position_for_within(content, anchor, needle);
+        let edits = apply_rename(&workspace, path, pos, "Z")
+            .unwrap_or_else(|| panic!("no rename at {anchor}"));
+        let result = renamed(content, &edits);
+        assert!(result.contains("package Z {"), "{result}");
+        assert!(result.contains("part f : Z::Foo;"), "{result}");
+        assert!(result.contains("part g : Z::Inner::Foo;"), "{result}");
+        assert!(result.contains("private import Z::Inner::*;"), "{result}");
+    }
+}
+
+#[test]
+fn rename_middle_qualifier_leaves_outer_and_same_named_elements() {
+    let path = "rename/qualified.sysml";
+    let content = "package P { package Inner { part def Foo; } }\n\
+                   package Other { package Inner { part def Foo; } }\n\
+                   package Q { part g : P::Inner::Foo; part k : Other::Inner::Foo; }";
+    let workspace = single_doc(path, content);
+
+    let pos = position_for_within(content, "part g : P::Inner::Foo", "Inner");
+    let edits = apply_rename(&workspace, path, pos, "Core").expect("valid rename");
+    let result = renamed(content, &edits);
+    assert!(result.contains("package P { package Core {"), "{result}");
+    assert!(result.contains("part g : P::Core::Foo;"), "{result}");
+    assert!(
+        result.contains("package Other { package Inner {"),
+        "{result}"
+    );
+    assert!(result.contains("part k : Other::Inner::Foo;"), "{result}");
+}

@@ -574,7 +574,11 @@ impl<D> SemanticModel<D> {
         reference_id: AuthoredReferenceId,
         position: TextPosition,
     ) -> Option<DeclarationId> {
-        let hops = self.resolution.member_access_paths.get(&reference_id)?;
+        let hops = self
+            .resolution
+            .member_access_paths
+            .get(&reference_id)
+            .or_else(|| self.resolution.qualifier_paths.get(&reference_id))?;
         let reference = self.storage.references.get(reference_id.index())?;
         let (segments, _) = self.storage.paths.get(reference.path)?;
         let name = self

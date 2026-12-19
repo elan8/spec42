@@ -90,7 +90,8 @@ fn for_each_edge(
     resolution: &ResolutionResults,
     mut emit: impl FnMut(DeclarationId, AuthoredReferenceId),
 ) {
-    let mut paths = resolution.member_access_paths.iter().peekable();
+    let mut chains = resolution.member_access_paths.iter().peekable();
+    let mut qualifiers = resolution.qualifier_paths.iter().peekable();
     let mut emitted: Vec<DeclarationId> = Vec::new();
     for (index, outcome) in resolution.outcomes.iter().copied().enumerate() {
         let Ok(reference) = AuthoredReferenceId::from_index(index) else {
@@ -101,18 +102,35 @@ fn for_each_edge(
             emitted.push(target);
             emit(target, reference);
         }
-        while paths.next_if(|(id, _)| id.index() < index).is_some() {}
-        let Some((_, hops)) = paths.next_if(|(id, _)| id.index() == index) else {
-            continue;
-        };
-        let intermediate = hops.len().saturating_sub(1);
-        for hop in hops[..intermediate].iter().copied() {
-            if let ResolutionStatus::Resolved(target) = hop {
-                if !emitted.contains(&target) {
-                    emitted.push(target);
-                    emit(target, reference);
+        for hops in [
+            next_hops(&mut chains, index),
+            next_hops(&mut qualifiers, index),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let intermediate = hops.len().saturating_sub(1);
+            for hop in hops[..intermediate].iter().copied() {
+                if let ResolutionStatus::Resolved(target) = hop {
+                    if !emitted.contains(&target) {
+                        emitted.push(target);
+                        emit(target, reference);
+                    }
                 }
             }
         }
     }
+}
+
+/// The hops recorded for reference `index`, advancing `paths` (ascending by reference) past it.
+fn next_hops<'a>(
+    paths: &mut std::iter::Peekable<
+        std::collections::btree_map::Iter<'a, AuthoredReferenceId, Box<[ResolutionStatus]>>,
+    >,
+    index: usize,
+) -> Option<&'a [ResolutionStatus]> {
+    while paths.next_if(|(id, _)| id.index() < index).is_some() {}
+    paths
+        .next_if(|(id, _)| id.index() == index)
+        .map(|(_, hops)| &hops[..])
 }

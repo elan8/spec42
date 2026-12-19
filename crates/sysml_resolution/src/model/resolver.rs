@@ -1223,6 +1223,7 @@ mod tests {
         ResolutionResults {
             alias_failures: std::collections::BTreeSet::new(),
             member_access_paths: Default::default(),
+            qualifier_paths: Default::default(),
             outcomes: Box::new([]),
             ambiguous_candidates: Box::new([]),
             inherited_names: crate::resolve::names::InheritedNameIndex::empty().unwrap(),
