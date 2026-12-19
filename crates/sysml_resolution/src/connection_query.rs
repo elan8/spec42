@@ -1,7 +1,8 @@
 //! The published connection-topology contract.
 //!
 //! [`crate::PublishedResolution::binding_connectors`] pairs the two ends of every `bind`; this
-//! is its sibling for the structural connectors -- `connect` and `interface` usages. A consumer
+//! is its sibling for the structural connectors -- `connect` and `interface` usages -- and the
+//! model projection lists both, so a consumer reads every wire from one place. A consumer
 //! that has to *interpret* a model (emit a wiring table, an interface stub, an analysis model
 //! assembled from the connection graph) needs the topology as resolved structure, not a diagram
 //! projection or a set of `ConnectedElement` pairs.
@@ -13,11 +14,15 @@
 use crate::inspection::RelationshipTarget;
 use crate::{MultiplicityFacts, SourceLocation, SymbolId};
 
-/// Whether a connector is a `connect` (connection) or an `interface`.
+/// Whether a connector is a `connect` (connection), an `interface`, or a `bind` (binding).
+///
+/// A binding connector relates its two ends as the same thing rather than carrying anything
+/// between them, so topology consumers decide for themselves whether it counts as a wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectorKind {
     Connection,
     Interface,
+    Binding,
 }
 
 impl ConnectorKind {
@@ -26,6 +31,7 @@ impl ConnectorKind {
         match self {
             Self::Connection => "connection",
             Self::Interface => "interface",
+            Self::Binding => "binding",
         }
     }
 }

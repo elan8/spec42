@@ -11,6 +11,11 @@ state subactions for both inline and reference forms. A trigger invocation's `tr
 is `when`, `at` or `after`; its `expression` tree carries the condition, instant or duration.
 Read connector topology from `projection.connectors`, whose ordered `ends` retain each
 feature-chain endpoint's `root`, `terminal` and full `path` with per-hop resolution outcomes.
+Each connector's `kind` is `connection`, `interface` or `binding`. A `bind a = b.c;` is a
+`binding` connector whose two ends are its source then its target, so `bind o1 = s1.o;` and
+`bind o2 = s2.o;` stay distinguishable by the `root` and `path` of the chain end. A binding
+relates its ends as the same feature rather than carrying anything between them: decide for
+your own checks whether it counts as a wire.
 For example, `connect left.output to right.input;` retains the `left` and `right` occurrence
 roots even when both ports are inherited from shared definitions. A named end, including an
 `end port` declared in the connector body, carries a `declaration` token that identifies its

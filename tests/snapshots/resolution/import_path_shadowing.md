@@ -116,8 +116,8 @@ probe model.sysml 4 18 imports=B fix-imports
 (editor-queries
   (probe (document "memory://snapshot/model.sysml") (position 4 18)
     (target (status resolved) (candidate (name "B") (location (document "memory://snapshot/model.sysml") (range (start 1 8) (end 1 9)) (role Declaration))))
-    (references (locations (location (document "memory://snapshot/model.sysml") (range (start 1 8) (end 1 9)) (role Declaration)) (location (document "memory://snapshot/model.sysml") (range (start 4 18) (end 4 19)) (role Reference))))
-    (rename (status ready) (name "B") (range (start 4 18) (end 4 19)) (occurrences 2))
+    (references (locations (location (document "memory://snapshot/model.sysml") (range (start 1 8) (end 1 9)) (role Declaration)) (location (document "memory://snapshot/model.sysml") (range (start 3 20) (end 3 21)) (role Reference)) (location (document "memory://snapshot/model.sysml") (range (start 4 18) (end 4 19)) (role Reference))))
+    (rename (status ready) (name "B") (range (start 4 18) (end 4 19)) (occurrences 3))
     (visible-members (candidates (member (name "A") (qualified-name "A") (kind "Package")) (member (name "B") (qualified-name "B") (kind "Package")) (member (name "Machine") (qualified-name "Machine") (kind "Package")) (member (name "Plug") (qualified-name "B::Plug") (kind "PortDefinition")) (member (name "existing") (qualified-name "Machine::existing") (kind "PortUsage")) (member (name "safe") (qualified-name "Machine::safe") (kind "PartUsage")) (member (name "unsafe") (qualified-name "Machine::unsafe") (kind "PartUsage"))))
     (inspection
       (status resolved)

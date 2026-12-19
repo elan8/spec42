@@ -314,6 +314,11 @@ pub(crate) struct ResolutionResults {
     /// Per-hop outcomes captured by the canonical member-access resolver at publication.
     pub(crate) member_access_paths:
         std::collections::BTreeMap<AuthoredReferenceId, Box<[ResolutionStatus]>>,
+    /// Per-segment outcomes of a qualified (`::`) workspace reference, so a qualifier such as `P`
+    /// in `P::Foo` is known to be a use of `P`. A hop is `Resolved` only when its prefix names
+    /// exactly one declaration; the final hop is the reference's own outcome.
+    pub(crate) qualifier_paths:
+        std::collections::BTreeMap<AuthoredReferenceId, Box<[ResolutionStatus]>>,
     pub(crate) ambiguous_candidates: Box<[DeclarationId]>,
     pub(crate) inherited_names: InheritedNameIndex,
     pub(crate) effective_names: Box<[EffectiveNameFacts]>,
