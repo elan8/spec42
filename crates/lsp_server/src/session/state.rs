@@ -155,9 +155,9 @@ pub(crate) struct ServerState {
     pub(crate) published_index: Arc<std::collections::HashMap<Url, IndexEntry>>,
     pub(crate) published_library_paths: Arc<[Url]>,
     /// Presentation projection derived only from `session.current()` at the admission barrier.
-    pub(crate) semantic_symbols: Vec<SymbolEntry>,
+    pub(crate) semantic_symbols: Arc<[SymbolEntry]>,
     /// Parser-recovery search entries for documents deliberately excluded from publication.
-    pub(crate) recovery_search_symbols: Vec<SymbolEntry>,
+    pub(crate) recovery_search_symbols: Arc<Vec<SymbolEntry>>,
     /// Last explicitly observed construction failure. The last good model remains readable.
     pub(crate) publication_failure: Option<Arc<PublicationBuildFailure>>,
 }
@@ -203,8 +203,8 @@ impl ServerState {
             index: std::collections::HashMap::new(),
             published_index: Arc::default(),
             published_library_paths: Arc::default(),
-            semantic_symbols: Vec::new(),
-            recovery_search_symbols: Vec::new(),
+            semantic_symbols: Arc::from([]),
+            recovery_search_symbols: Arc::default(),
             publication_failure: None,
         }
     }
@@ -282,7 +282,7 @@ impl DocumentStore for ServerState {
         &mut self.index
     }
     fn recovery_search_symbols_mut(&mut self) -> &mut Vec<SymbolEntry> {
-        &mut self.recovery_search_symbols
+        Arc::make_mut(&mut self.recovery_search_symbols)
     }
     fn services(&self) -> &Services {
         &self.services
@@ -395,7 +395,7 @@ pub(crate) fn refresh_symbol_table_from_publication(state: &mut ServerState) {
     for uri in uris {
         symbols.extend(crate::language::symbol_entries_for_uri(&model, &uri));
     }
-    state.semantic_symbols = symbols;
+    state.semantic_symbols = Arc::from(symbols);
 }
 
 pub(crate) fn supports_semantic_queries(lifecycle: SessionLifecycle) -> bool {
