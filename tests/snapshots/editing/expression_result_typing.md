@@ -110,7 +110,7 @@ package Guards {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:22a09ef0d75679fd260d2e65a0dcd1fe7b61c5535ea02d75359c9afe59edf732") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:efd42a83fd4a3a69c24e806b944d3b40e92bfaba32bcfb61cabdafb424ee9513") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/expression_result_typing.md") (qualified-name "Guards"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/expression_result_typing.md") (path (named (kind package) (name "Guards")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

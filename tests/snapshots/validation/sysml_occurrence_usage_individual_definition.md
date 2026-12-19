@@ -59,7 +59,7 @@ package IndividualOccurrenceDefinitions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:af21f055109b8778a5225bfc0549c4f3a1c42d1c21d878420e9b93bb0bb5acaa") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f1663cb961f684d90a07882564edbb44681172576b19af495225ca028ec776a3") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_occurrence_usage_individual_definition.md") (qualified-name "IndividualOccurrenceDefinitions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_occurrence_usage_individual_definition.md") (qualified-name "IndividualOccurrenceDefinitions::First"))) (kind part-def) (membership (kind owning) (visibility default)) (facts (modifiers individual) (individual-multiplicity (node (document "memory://snapshot/sysml_occurrence_usage_individual_definition.md") (path (named (kind package) (name "IndividualOccurrenceDefinitions")) (named (kind part-def) (name "First")) (anonymous (kind kerml-multiplicity) (ordinal 0)))))))

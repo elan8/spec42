@@ -1,6 +1,6 @@
 {
-  "libraryVersion": "2026-04",
-  "releaseCommit": "9baca5908ca28b53da085de69336fde48420ea8f",
+  "libraryVersion": "2026-05",
+  "releaseCommit": "de1070ae8e79c21532b8004fc663d47b35d0e9fa",
   "corpora": [
     {
       "corpus": "sysml/src/validation",

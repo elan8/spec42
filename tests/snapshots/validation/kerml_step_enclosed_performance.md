@@ -36,7 +36,7 @@ package PerformancesProbe {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7789b0cb500296650b57375ec8148e631a4faf585e8be5e556ba78c8d9ff6483") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:66c8c35e97358d13144e8c0ecf452130090eb25db9e1ee9d128b232ea0fe39fa") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/kerml_step_enclosed_performance.md") (qualified-name "PerformancesProbe"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/kerml_step_enclosed_performance.md") (qualified-name "PerformancesProbe::Performer"))) (kind kerml-behavior) (membership (kind owning) (visibility default)))

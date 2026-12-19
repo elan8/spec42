@@ -32,7 +32,7 @@ package SequenceOutside {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:51295c3371cf14667b45259f2fc18d7f8fb554a693075362e8eeb81a669411f2") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7df912e38106922074921ec2d7119892cc6c6d22dc80e3f98f6356d5fe416486") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_outside_lifeline.md") (qualified-name "SequenceOutside"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_outside_lifeline.md") (path (named (kind package) (name "SequenceOutside")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -285,7 +285,7 @@ package SequenceOutside {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2217f62073824d52eb25a7e5845317178fbbbf4d70f69a568e1634c13543a0b0",
+  "modelDigest": "blake3:4d6cbd465a0d554a088c3340d6096aeeb5b8c190087ef49744ee84e4c1ae1461",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_outside_lifeline.md",

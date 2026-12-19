@@ -76,7 +76,7 @@ package Conn {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fc413a5b660813253f82ebdc74e1630d77f8a2cd5c61745a6c4717144df1cad7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5cacaff0db6bee68c1d73f4911e49f07b9772bfe580f61fe7e2573457d1f34c2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/connections_flows.md") (qualified-name "Conn"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/connections_flows.md") (path (named (kind package) (name "Conn")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

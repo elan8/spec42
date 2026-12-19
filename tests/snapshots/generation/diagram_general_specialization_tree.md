@@ -42,7 +42,7 @@ package Fleet {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:6ae9f28ac230ac59b7b4d3f8c525e1cc500e0023e210a9ef1f33818b80e38e2a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c2e14e4e4b7fc0f8f977667cf57b9c2ca032123d5f6a5134bc966f9049890c41") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_specialization_tree.md") (qualified-name "Fleet"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_specialization_tree.md") (path (named (kind package) (name "Fleet")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -344,7 +344,7 @@ package Fleet {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:7fcb2fc2a5a10fc25f2eb43721c33d117909b65ff94c61de96f02a80dd73be7d",
+  "modelDigest": "blake3:b528e3c89388e9727b2d46d84452bc87272c73cf5d6a1fd042098ec562059010",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_specialization_tree.md",

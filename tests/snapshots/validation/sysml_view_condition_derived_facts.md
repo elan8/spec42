@@ -43,7 +43,7 @@ package ViewFacts {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f1106c8299c02cdc254a67f4f1062e59a8e3a29583f4fc76a5e6ba660af6e811") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:92fc41a2d5cda6544e5121a0e0738928f57a74d22e43555837c4441e160bb883") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_view_condition_derived_facts.md") (qualified-name "ViewFacts"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_view_condition_derived_facts.md") (qualified-name "ViewFacts::Parts"))) (kind view-def) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (filterMetadataTest (reference "SysML::PartUsage")))))

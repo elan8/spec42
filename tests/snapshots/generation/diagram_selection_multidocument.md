@@ -41,7 +41,7 @@ package BehaviorModel {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:60cf81c4c0e55c1c3076d8fcc0c20df2f3be354ec74b2663f1bcc9e962dd626a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:633c1110462ba82bfd85cff7adf8afd137ab3d464a4bc0bafc473640660ba558") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/behavior.sysml") (qualified-name "BehaviorModel"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/behavior.sysml") (path (named (kind package) (name "BehaviorModel")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -254,7 +254,7 @@ package BehaviorModel {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:f8e7d707b4f05519602115c6c9853340c96397b5d06745763651f1505269f6bd",
+  "modelDigest": "blake3:9804a690bcaf4d522bb98248df313d702bff043855597b44b79346a542b79942",
   "documents": [
     {
       "uri": "memory://snapshot/structure.sysml",

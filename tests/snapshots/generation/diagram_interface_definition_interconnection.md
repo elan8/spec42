@@ -40,7 +40,7 @@ package Handoff {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1a4141c55555d9e18ab9e9b88e4ae76f74260c0d09572937a8c86de9b70a1ceb") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4beb24b54410aed3377100452ee157001437b757d44e90d28ca8fe40d2ad606d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Handoff"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Handoff")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -568,7 +568,7 @@ package Handoff {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:32584d43852673e69e6bf8510db4f3df43c8b95a52466fb18f98f9f8ba604e1d",
+  "modelDigest": "blake3:a5e917bff90c86bd372f3697aad4071cff0553cf249c448847857aa17c53f68a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

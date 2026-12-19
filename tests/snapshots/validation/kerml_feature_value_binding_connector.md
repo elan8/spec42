@@ -50,7 +50,7 @@ package Values {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:af6382750ac771192372d326ba98a31e9ac28e20a9d64ce9ac579710d4659203") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:25b9ae3d832a10e001309976ee423fb911b846f6f0ca0ae545f5616506ef3795") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/kerml_feature_value_binding_connector.md") (qualified-name "Values"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/kerml_feature_value_binding_connector.md") (qualified-name "Values::Holder"))) (kind kerml-classifier) (membership (kind owning) (visibility default)))

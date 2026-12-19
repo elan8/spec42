@@ -67,7 +67,7 @@ package CrowdedPorts {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5389f4128d554a23f429b13216a6e7d32b9e3569ed0bbf812c15ca868f6f69ec") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:29abd7164b98031a0a5fe4c72e2476234efd1924b1d82b12594988385cabb169") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "CrowdedPorts"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "CrowdedPorts")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1693,7 +1693,7 @@ package CrowdedPorts {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2b4c6d8a2f29f41cfde47a6a81d2d1a58ba45e824a84c3a76dd4cc907875d28e",
+  "modelDigest": "blake3:642d9807d2ef26d8d91743c77496248cf33bda87b0d62dc36f5a50fdbe891e7a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

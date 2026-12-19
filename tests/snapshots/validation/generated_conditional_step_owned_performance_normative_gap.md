@@ -36,7 +36,7 @@ package StepOwnedPerformanceNormativeGap {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1c1735adf36b41659099046f493c4cffa337318c9d28474a3d1d2ee522313634") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b84f542c1773a26f19dc04a92ecb2af6fa6138e8adf62dc24be480d077cc031c") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_step_owned_performance_normative_gap.md") (qualified-name "StepOwnedPerformanceNormativeGap"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_step_owned_performance_normative_gap.md") (qualified-name "StepOwnedPerformanceNormativeGap::Holder"))) (kind kerml-structure) (membership (kind owning) (visibility default)))

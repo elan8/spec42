@@ -28,7 +28,7 @@ package GeometryExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9eecfcf9c905d8371ab92a510b359100e02a99fd72cc1a5652ca45f0b32b0227") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:73d905e2e127fb9a799d3928e0380d317efd03f3fed3dcf27e17178ad9044e08") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_geometry_incomplete.md") (qualified-name "GeometryExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_geometry_incomplete.md") (path (named (kind package) (name "GeometryExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -121,7 +121,7 @@ package GeometryExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:6cff75f90ca4ff149620f11118eab16dcbdb4e2cf95a659efb3bf787b7d5fdea",
+  "modelDigest": "blake3:1f17ec99aebf2fa60ca3d529d06f1368d954d714575e3b5a045f86f08fd265b3",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_geometry_incomplete.md",

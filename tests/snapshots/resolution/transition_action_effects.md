@@ -33,7 +33,7 @@ package Effects {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8863e9d4430175865c26ba713840eb2e0f609a76e7a3e51d99b5828882865cc0") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ab4ab6c2a76bf7cf58f3d65fdb2945912512958bf967e14a2494eda5967b0aa2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/transition_action_effects.md") (qualified-name "Effects"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/transition_action_effects.md") (qualified-name "Effects::Go"))) (kind attribute-def) (membership (kind owning) (visibility default)))

@@ -89,7 +89,7 @@ package Visibility {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7856f617ab33413fb17365e7f2fa5e66bf859e747dfe6de942fec0d8b72a2e82") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:50f3d9b9acbd0f9b28ed7ddf8e8044d7035ae15a903ad253762971b7bdca8206") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/recursive_import_inherited_visibility.md") (qualified-name "Visibility"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/recursive_import_inherited_visibility.md") (qualified-name "Visibility::All"))) (kind package) (membership (kind owning) (visibility default)))

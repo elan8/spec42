@@ -247,10 +247,10 @@ mod tests {
 
     #[test]
     fn library_source_label_reads_the_configured_standard_library_roots() {
-        let root = Url::parse("file:///tmp/data/standard-library/versions/2026-04/sysml.library/")
+        let root = Url::parse("file:///tmp/data/standard-library/versions/2026-05/sysml.library/")
             .expect("url");
         let stdlib = Url::parse(
-            "file:///tmp/data/standard-library/versions/2026-04/sysml.library/ScalarValues.sysml",
+            "file:///tmp/data/standard-library/versions/2026-05/sysml.library/ScalarValues.sysml",
         )
         .expect("url");
         let domain = Url::parse("file:///tmp/data/domain-libraries/versions/dc378a9/tree/generic/RequirementMetadata.sysml")

@@ -101,7 +101,7 @@ package Bindings {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:77f9dde67bf2a2bede48ed23c708170bb5af48f6d590c264f178a5cfeeb8705a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:493becbb9dd813f0ceff8363d38b68fa022c3440623d3e50ab6276b8198137be") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/bindings.sysml") (qualified-name "Bindings"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/bindings.sysml") (path (named (kind package) (name "Bindings")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "Values") (import (shape namespace) (recursive false))))))

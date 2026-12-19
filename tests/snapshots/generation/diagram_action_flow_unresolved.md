@@ -34,7 +34,7 @@ package ActionNegative {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c663cec3b26c2f5e9d70dab2b3ac5ff778c4a66cfa1139c0ab8443b3bae23ce9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c5b076c1c400bb6a15a34ec81b6c72e5b889adf2036f473ed16cdde3e61fc26e") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_action_flow_unresolved.md") (qualified-name "ActionNegative"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_action_flow_unresolved.md") (path (named (kind package) (name "ActionNegative")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -134,7 +134,7 @@ package ActionNegative {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:0d459289a2c6cf4f41ee83ed8044d9d517d90f82f01ea4d03dab2d189c9ae6c7",
+  "modelDigest": "blake3:e6d2b9be3d49a760cf010423e6e91a0a2d82fd7f02db919a42cbf15b53b25257",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_action_flow_unresolved.md",

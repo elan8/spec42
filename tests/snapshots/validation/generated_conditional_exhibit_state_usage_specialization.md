@@ -40,7 +40,7 @@ package ExhibitStateSpecialization {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3c5b6b81ab6b886d0ee20f0064166747648601a8ce9bef4e6fe2c948a6941a0e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fb2ee36deb8cfd79c57c600b4450f25d0bbced9da668d9860ce8b71beba21143") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_exhibit_state_usage_specialization.md") (qualified-name "ExhibitStateSpecialization"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_exhibit_state_usage_specialization.md") (qualified-name "ExhibitStateSpecialization::Operating"))) (kind state-def) (membership (kind owning) (visibility default)))

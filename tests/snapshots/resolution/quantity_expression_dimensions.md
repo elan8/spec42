@@ -94,7 +94,7 @@ package QuantityExpressions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e83c1e8efadf1f1b7b7c515314e7fc08a1a9134c77e26fae546b209641263647") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cb0384b3d3023e0a5ed782fea079b7ceb2eede51c8fc9e463f90cd07badb6fa2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/quantity_expression_dimensions.md") (qualified-name "QuantityExpressions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/quantity_expression_dimensions.md") (qualified-name "QuantityExpressions::calculateLoiDeltaV"))) (kind calc-def) (membership (kind owning) (visibility default)))

@@ -58,7 +58,7 @@ package NotAUnit {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f7a65324d105521b50df9afbe7b37bce1ac8d0ec70dab102ba9fc263b0fa56cf") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:18e020f6ed9f17a2bcc66d47c7f38bb590442d64467bf9905c1f35c768d475be") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/quantity_unit_scope.md") (qualified-name "ImportedByName"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/quantity_unit_scope.md") (path (named (kind package) (name "ImportedByName")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (membershipImport (reference "SI::ampere") (import (shape membership) (recursive false))))))

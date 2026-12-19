@@ -30,7 +30,7 @@ package Calls {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4981c56edebf6253ad83d1d112fd58279e1c2b236a1b3bdce7ec6b7ecd3bc5cb") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c5fd3178fef5f376893082cd404bcd359c70a8b529664cf0f4f78d970b5c39f1") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/invocation_callee_shapes.md") (qualified-name "Calls"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/invocation_callee_shapes.md") (path (named (kind package) (name "Calls")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

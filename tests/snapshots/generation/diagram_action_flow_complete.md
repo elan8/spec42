@@ -28,7 +28,7 @@ package ActionFlowExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2eff32a31771595f9290e5566fe7bd2e032dc54eb40fd08e37366aa34066209d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5facf93cf75a4c57940ba6eb6e09a6d51c9cd730dcea910c29b3bb9574a873dd") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_action_flow_complete.md") (qualified-name "ActionFlowExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_action_flow_complete.md") (path (named (kind package) (name "ActionFlowExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -217,7 +217,7 @@ package ActionFlowExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:06cb9c6335375732622d91320f3f4fc61f5e716315f2a9289e313d61f7c4f796",
+  "modelDigest": "blake3:0d6b6c42cfa583ad7fad537e1e5f09f3d6f85799e4310c88dfb58c7c34bebcf9",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_action_flow_complete.md",

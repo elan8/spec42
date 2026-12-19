@@ -43,7 +43,7 @@ package Nested {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3758d78bd656e102c15c2c0ec557dfd536491b0d8d97c0a39a1a7056e04453d3") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1a63f35eec755222432b3d36a112f77f35d8aa9ec8915ccf149d82b33132d46f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Nested"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Nested")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -439,7 +439,7 @@ package Nested {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:745c0c7e0f8a9eeee9fa1a5665fdbcc936070e9c8dc60a122381e3c0fd8c2368",
+  "modelDigest": "blake3:2bba238662bdf0d7ab83ab8ec1fccaedb56505d8ef35d3cf36677d7738cc976d",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

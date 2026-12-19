@@ -50,7 +50,7 @@ package MembershipRoleSpecializations {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:600798deedb43f64b4d5f65e06703778d14da3d919a41b8d6fd3ecf283dcddf4") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:09459b4752477dd083e76f7398af76a16aa7bce1d771cf40ef431d421dcfbf13") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_membership_role_specializations.md") (qualified-name "MembershipRoleSpecializations"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_membership_role_specializations.md") (qualified-name "MembershipRoleSpecializations::CaseCase"))) (kind case-def) (membership (kind owning) (visibility default)))

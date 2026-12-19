@@ -44,7 +44,7 @@ package Product {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4cb271d4a1b33dc7e2147339325aecac5461c311e6935895eb55aff1d78f2ce0") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:86c81cc1da8605482751ac0a67b16d35f8084298438cab9ba6a1921b39475736") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Product"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Product")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1297,7 +1297,7 @@ package Product {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:a9bd8a80bf70c739ac11720311f4adde97ebcfc5fd31b039eae0c17347f451fc",
+  "modelDigest": "blake3:41cc053724923be6b47b26acdbbd6b2bc3bc147004e82b2f5bdf5771d1e86044",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

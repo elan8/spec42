@@ -36,7 +36,7 @@ package Text {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d28b3aff4cb9efda2934ab5bf7b31f726676e305f449a87718416e10462ca400") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2a14d7c33b7feb8afbd35133a78f3a99a34f51434bc3cb4900478a5a966dc2fd") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_rendering_textual.md") (qualified-name "Text"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_rendering_textual.md") (path (named (kind package) (name "Text")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -236,7 +236,7 @@ package Text {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:add204a1d86aba8e7e2c488e820af483589bc17b6b78165e22b0253f8713b89c",
+  "modelDigest": "blake3:ce4205a371fd5d47ff8f8246e47f03d93dbbf5c384009b2adca190a07eaa34c6",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_rendering_textual.md",

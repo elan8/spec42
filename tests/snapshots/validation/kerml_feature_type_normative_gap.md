@@ -38,7 +38,7 @@ package FeatureTypes {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8e41ab8e6c9a3cb2d585a0463b0063ff09858db766d12c9dc1d638827b1eb5db") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2629b80e67504aa65d71c201bc7e8eb5858566a90ccd71cdfa20b81b01d05d62") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/kerml_feature_type_normative_gap.md") (qualified-name "FeatureTypes"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/kerml_feature_type_normative_gap.md") (qualified-name "FeatureTypes::General"))) (kind kerml-classifier) (membership (kind owning) (visibility default)))

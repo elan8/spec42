@@ -43,7 +43,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d18bc9b58ef2ceeab0e6dbe0bbf88cbf55b0975c5cd465ce8b3a171035c65de9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5c6663be62ba8703b221d8ae51183d04bfbafc5a8a054a8f74122b8451dcc4cd") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/examples/timer/KitchenTimer.sysml") (qualified-name "KitchenTimer"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/examples/timer/KitchenTimer.sysml") (path (named (kind package) (name "KitchenTimer")) (anonymous (kind documentation) (ordinal 0))))) (kind documentation) (membership (kind owning) (visibility default)) (documentation (doc (text "Root package for the kitchen timer teaching example. "))))
@@ -8828,7 +8828,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:efaf10f182525c46a927879a6591800cc1b4fde3f05fd7bf14ffb134a1910879",
+  "modelDigest": "blake3:f0e36dfddcfcfd070d50947bfc71b36f7c9b1a8c58324f9683b9981d9a4f0655",
   "documents": [
     {
       "uri": "memory://snapshot/examples/timer/KitchenTimer.sysml",

@@ -53,7 +53,7 @@ package GeneralSubsetting {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3c56d7decd6202f0ce9445e633dddaa3624ba27826714b1adea3692429f72810") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8bcffaa4084b014c9077775eac7e8e1305f5c64f37bd70b2e891112594f716ed") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_authored_subsetting.md") (qualified-name "GeneralSubsetting"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_authored_subsetting.md") (path (named (kind package) (name "GeneralSubsetting")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -390,7 +390,7 @@ package GeneralSubsetting {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:5196ae6a362effbde98d019467e0a0a04798da0f0f4a16cf3d2ff336f5559eed",
+  "modelDigest": "blake3:32c52ec5eac5ee449940f91f1998f37f3ed47701eae22ae196ae6a0231374446",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_authored_subsetting.md",

@@ -37,7 +37,7 @@ package Membership {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cca01f8800cb8bf908e9d4718f8f36554a493c51f33af1c7b03a1b76740c3f1a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:977275c173054914ea4bc07f3dd601e89309931984aa6ae9cf450de241734bd0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_reference_membership.md") (qualified-name "Membership"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_reference_membership.md") (path (named (kind package) (name "Membership")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -296,7 +296,7 @@ package Membership {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:406a5b33c836d169768f0a815c741c93947507a005da7b753db8afb2a48ebb46",
+  "modelDigest": "blake3:eea5a58304fa0c35f2198f8c78c24086fa25ac9f1bb6da1dad76b103ce6ed78b",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_reference_membership.md",

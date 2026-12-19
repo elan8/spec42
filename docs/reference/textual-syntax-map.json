@@ -1,8 +1,8 @@
 {
   "pin": {
-    "release_tag": "2026-04",
+    "release_tag": "2026-05",
     "release_repo": "https://github.com/Systems-Modeling/SysML-v2-Release",
-    "sysml_bnf_productions": 350,
+    "sysml_bnf_productions": 351,
     "kerml_bnf_productions": 290,
     "sysml_bnf": "tools/sysml_reference/SysML-textual-bnf.kebnf",
     "kerml_bnf": "tools/sysml_reference/KerML-textual-bnf.kebnf"

@@ -704,16 +704,16 @@ mod tests {
     #[test]
     fn bundled_stdlib_dependency_mapping_has_no_missing_pinned_roots() {
         let roots = [
-            "Kernel_Semantic_Library-1.0.0",
-            "Kernel_Data_Type_Library-1.0.0",
-            "Kernel_Function_Library-1.0.0",
-            "SysML_Systems_Library-2.0.0",
-            "SysML_Quantities_and_Units_Library-2.0.0",
-            "SysML_Analysis_Library-2.0.0",
-            "SysML_Cause_and_Effect_Library-2.0.0",
-            "SysML_Geometry_Library-2.0.0",
-            "SysML_Metadata_Library-2.0.0",
-            "SysML_Requirement_Derivation_Library-2.0.0",
+            "Kernel_Semantic_Library-1.1.0-dev.20260501",
+            "Kernel_Data_Type_Library-1.1.0-dev.20260501",
+            "Kernel_Function_Library-1.1.0-dev.20260501",
+            "SysML_Systems_Library-2.1.0-dev.20260501",
+            "SysML_Quantities_and_Units_Library-2.1.0-dev.20260501",
+            "SysML_Analysis_Library-2.1.0-dev.20260501",
+            "SysML_Cause_and_Effect_Library-2.1.0-dev.20260501",
+            "SysML_Geometry_Library-2.1.0-dev.20260501",
+            "SysML_Metadata_Library-2.1.0-dev.20260501",
+            "SysML_Requirement_Derivation_Library-2.1.0-dev.20260501",
         ]
         .map(PathBuf::from)
         .to_vec();

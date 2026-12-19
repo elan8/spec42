@@ -44,7 +44,7 @@ package InterconnectionExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ce12c225d1a346c143964c73c962c77360e48d44e1f7035b4fda638062341a9d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2219af31c63e9c1e753b82f4db48cb9633e0e57565a4b4dc77b7241b496ce3f2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_complete.md") (qualified-name "InterconnectionExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_complete.md") (path (named (kind package) (name "InterconnectionExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -369,7 +369,7 @@ package InterconnectionExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:038d5d0ba1a4da270f7d67c378f6ca61613cbf1d909c00be4f07c57c1562ed93",
+  "modelDigest": "blake3:b146dddd6ef8bc314dceb25f5ef99112a46b8f3ca16d62426cb05ab18bba9d65",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_interconnection_complete.md",

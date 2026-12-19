@@ -77,7 +77,7 @@ package Families {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d558f07ec0a4739c1316cd8d88c4b469f6fc85acc650397638bfc489548c60db") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f4dbcecfa9a65f542d7f4bed0877c7a9fb805e3fa5da969e09ab1b70d1a96a27") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Families"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Families")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1404,7 +1404,7 @@ package Families {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:82956503c31a1ba85346e4959bf61e952e354cf903ffbb95adc46e5f9077fc1b",
+  "modelDigest": "blake3:525dc5ca2b076435730b1d6f7237d624921c190f17086370723053d4e5370a88",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

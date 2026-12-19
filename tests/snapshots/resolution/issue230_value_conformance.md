@@ -137,7 +137,7 @@ package ValueConformance {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3766d8da78544aa3da26ea6f54b1810daae1fdad18964e7bc25acbcbe0b5fe6f") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cdb4a94bd90bcfff24f7f1d06f00ba6e8e58f9693da5bbe72220fb529667d706") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/issue230_value_conformance.md") (qualified-name "ValueConformance"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/issue230_value_conformance.md") (qualified-name "ValueConformance::Component"))) (kind part-def) (membership (kind owning) (visibility default)))

@@ -182,7 +182,7 @@ package Behavior {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d38201d01487cfa4a3e38dc1b8db45b38e44780a7061c50045c98db100a918e0") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:704c2d047ab1f46d4244de5562200452b191d4162098dfaea95bf666511d1602") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/behavior_conformance.md") (qualified-name "Behavior"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/behavior_conformance.md") (qualified-name "Behavior::AbstractStateTemplate"))) (kind state-def) (membership (kind owning) (visibility default)) (facts (modifiers abstract)))

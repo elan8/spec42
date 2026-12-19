@@ -153,7 +153,7 @@ package QuantityEvaluation {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:243ebcfb1a2e7ab143d5daf8a14e467971e489c8ed03556e8b65577d850f7a17") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:675778b2b3acb9e03152df9e1743a56550536d2188522cea2ddba52f924698e7") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/resolved_quantity_evaluation.md") (qualified-name "QuantityEvaluation"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/resolved_quantity_evaluation.md") (path (named (kind package) (name "QuantityEvaluation")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "SI") (import (shape namespace) (recursive false))))))

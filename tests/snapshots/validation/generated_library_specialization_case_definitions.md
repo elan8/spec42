@@ -48,7 +48,7 @@ package GeneratedCaseDefinitions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:34dd80db3e46dec85c130322a4f803f73838d87fb819299d4b78b4aef7c9e2d6") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e70fc01ec9ceb9ba4259f15db29fc5a1c9cd9a3aa7bd5a634ece440251e9dea4") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_case_definitions.md") (qualified-name "GeneratedCaseDefinitions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_case_definitions.md") (qualified-name "GeneratedCaseDefinitions::AnalysisCaseDefinition"))) (kind analysis-def) (membership (kind owning) (visibility default)))

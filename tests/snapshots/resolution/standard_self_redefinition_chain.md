@@ -60,7 +60,7 @@ package Model {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:46041395161aa0aa19eab490425760c33a601a2288748e3e474b30f1be1c721a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:aa07b8906fa7f2cf4da6c5918e44f3df02f887cb9eb21adc42852bdf879c342c") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/standard_self_redefinition_chain.md") (qualified-name "Model"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/standard_self_redefinition_chain.md") (qualified-name "Model::Instance"))) (kind part-def) (membership (kind owning) (visibility default)) (facts (modifiers individual) (individual-multiplicity (node (document "memory://snapshot/standard_self_redefinition_chain.md") (path (named (kind package) (name "Model")) (named (kind part-def) (name "Instance")) (anonymous (kind kerml-multiplicity) (ordinal 0)))))))

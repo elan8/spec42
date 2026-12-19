@@ -55,7 +55,7 @@ package Behavior {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:cae641981affdcff2240a8d3d68e0fde843c83bc664270ea8d784164231ca9cd") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:559a0f133cfda6f863bead594638bfad40b370a27b00c740e038f936cd7a17fc") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Behavior"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Behavior")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -2344,7 +2344,7 @@ package Behavior {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:b3d06db170f5f377e20fab657b35d82aaf6be94f123c65096856e5a3b56c35e4",
+  "modelDigest": "blake3:1f85b0d22c4743c9743598b00f178e8bf60e743cb626c828851c3ce9d28699d6",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

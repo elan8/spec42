@@ -92,21 +92,21 @@ pub enum LibraryAnchorCorrectionIssue {
     Kerml11_205,
     Sysml21_348,
     /// SYSML21-301 "Viewpoint specialization constraints are incorrect": clause 8.3.26.8/8.3.26.9
-    /// name `Views::Viewpoint` / `Views::viewpoints`, but the 8.4.22 semantics, the 2026-04
+    /// name `Views::Viewpoint` / `Views::viewpoints`, but the 8.4.22 semantics, the 2026-05
     /// `Views.sysml` library, and the official pilot implementation all use `Views::ViewpointCheck`
     /// / `Views::viewpointChecks`.
     Sysml21_301,
-    /// `checkItemUsageSubitemSpecialization` names `Items::Item::subitem`. The pinned 2026-04
+    /// `checkItemUsageSubitemSpecialization` names `Items::Item::subitem`. The pinned 2026-05
     /// Systems Library feature is the plural `Items::Item::subitems`, the same singular/plural
     /// library mismatch as KERML11-207.
     SysmlLibrarySubitems,
     /// `checkJoinNodeSpecialization` names `Actions::Action::join`. The rule's own documentation,
-    /// 9.2.10.2.4 and the specialization table name `Actions::Action::joins`, the 2026-04 Systems
+    /// 9.2.10.2.4 and the specialization table name `Actions::Action::joins`, the 2026-05 Systems
     /// Library declares only `joins`, and the Pilot's `ImplicitGeneralizationMap` specializes
     /// `joins` -- the same plural mismatch as its `forks`, `merges` and `decisions` siblings.
     SysmlLibraryJoins,
     /// `checkControlNodeSpecialization` names `Action::Action::controls` (its documentation says
-    /// `Actions::Action::control`). The 2026-04 Systems Library feature is
+    /// `Actions::Action::control`). The 2026-05 Systems Library feature is
     /// `Actions::Action::controls`, which `forks`, `joins`, `merges` and `decisions` subset.
     SysmlLibraryControls,
 }

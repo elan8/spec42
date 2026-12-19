@@ -149,7 +149,7 @@ package SubjectTypes {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4c100790d01605d25bf6c30a637993f1f4d4e8b6b85f661c5be90f504bd029ac") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b1124e753e85e94206b1e2a132cf0b1acd8a822a57b5c8ea8232484eafbdb8a9") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/satisfy_subject_types.md") (qualified-name "SubjectTypes"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/satisfy_subject_types.md") (path (named (kind package) (name "SubjectTypes")) (anonymous (kind satisfy) (ordinal 0))))) (kind satisfy) (membership (kind feature) (visibility default)) (authored (membership (kind feature) (visibility default)) (relationships (satisfySource (reference "requirement1")) (satisfyTarget (reference "system1")))))

@@ -41,7 +41,7 @@ package SequenceExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:03b619897c9afce7c1f7d5a977486e9251141ddbea20f6f33e674ca4d10bb01b") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d0267731bbf8ea4dfac451de50b0550260f64ed4d2e8075ba0cc0dba7a3d9a23") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_complete.md") (qualified-name "SequenceExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_complete.md") (path (named (kind package) (name "SequenceExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -490,7 +490,7 @@ package SequenceExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:72990f27f231ed92ebaa1064927a17caf579dcb2649344128ffaf1e6218b55b4",
+  "modelDigest": "blake3:d477e861d98c70f00026f2e811b5815fff16c60111a828c52a0d97788580905d",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_complete.md",

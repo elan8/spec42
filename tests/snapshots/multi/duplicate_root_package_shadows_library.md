@@ -23,7 +23,7 @@ package ISQ {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:b53dd85ba4fab15b6c9c57e6c70514d7f5329b2e069253b5762ea8b4ec5ee4b7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9000e54064d121418a38f2ebfeef60d32112ea5024d07dcc4f19ff7cd48adde1") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/shadow.sysml") (qualified-name "ISQ"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/shadow.sysml") (qualified-name "ISQ::Local"))) (kind part-def) (membership (kind owning) (visibility default)))

@@ -51,7 +51,7 @@ package Transitions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1b63e43df69094bad7ceea1fa77b362fc2cb1896a83bac446bf1e7bf6e608b1e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c1f5f734aeba5397007773c2ebab4d885ba063c6909aebcfdcac78f4f422d9c0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_transition_usage_feature_normative_gap.md") (qualified-name "Transitions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_transition_usage_feature_normative_gap.md") (qualified-name "Transitions::Signal"))) (kind attribute-def) (membership (kind owning) (visibility default)))

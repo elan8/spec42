@@ -28,7 +28,7 @@ package BrowserExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e4506d319beaf27ce41c9cb0c45d3706d9e0ae95d7927f1fff9a03af45c928a9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:43374716c93f578ae12d5d523c1dd231c811f1b9360b976c30c0a50e083a34b0") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_browser_complete.md") (qualified-name "BrowserExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_browser_complete.md") (path (named (kind package) (name "BrowserExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -169,7 +169,7 @@ package BrowserExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:86b10e719bc3104ad5771ff32b006ff7b7a14fa95e621c8808b4e09218a1d6d1",
+  "modelDigest": "blake3:64726b5ef4aee2d26734d46cb22adbddf04c597561320d6a663913b5c8598767",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_browser_complete.md",

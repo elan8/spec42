@@ -63,7 +63,7 @@ package Nested {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2ae4b7fd08cd4bec9f2127766fc75c5dad70076c25ee1aecdbc21d6ee51c4c31") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4ac10afeac3e23418bcae830b123a332d432f49f1c94074db5a95482caedd559") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/nested_instantiation_expressions.md") (qualified-name "Nested"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/nested_instantiation_expressions.md") (qualified-name "Nested::Box"))) (kind part-def) (membership (kind owning) (visibility default)))

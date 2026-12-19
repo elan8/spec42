@@ -33,7 +33,7 @@ package StateExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5f12a1cb741c26e06b3f7ae1acbf0dcb81fe94c14201856942d1048f7e354bf3") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f3b2dcf5f382a6abc039c59ced87a13ea752b8b9c7d1de06f3565a28c336df51") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_state_transition_complete.md") (qualified-name "StateExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_state_transition_complete.md") (path (named (kind package) (name "StateExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -403,7 +403,7 @@ package StateExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:f883a8a025a825d1ea4ab4501269758c63379fd4175769a2d91bc7295cced820",
+  "modelDigest": "blake3:7b026602b135f99d14a73cc1fb9d7dfdb0ab7b6f4b925a34340f48019d712cd1",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_state_transition_complete.md",

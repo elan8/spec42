@@ -47,7 +47,7 @@ package Trace {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:352dd4f16f6e0d5d2bc0c148a44a10471080aba8f8d9d81fcef8db448b5799c9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:698fd6c0235d618bfa7bff6ea0cf435fa874d123a61f79aa6fb33fb5d2b9097d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Trace"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Trace")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -585,7 +585,7 @@ package Trace {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:39561b674e576184d1b1dcb9a324f8a5bfc0c7542df74323608a8dcc2c961277",
+  "modelDigest": "blake3:cfa964bc3e51b0d14bf3b665bed49152b5a6df8876b0b533a6da00a6aac7726a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

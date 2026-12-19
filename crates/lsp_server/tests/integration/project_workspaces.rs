@@ -80,26 +80,26 @@ fn position_of(text: &str, needle: &str) -> u32 {
 
 fn fake_stdlib(root: &Path) {
     for name in [
-        "Kernel_Semantic_Library-1.0.0",
-        "Kernel_Data_Type_Library-1.0.0",
-        "Kernel_Function_Library-1.0.0",
-        "SysML_Systems_Library-2.0.0",
-        "SysML_Quantities_and_Units_Library-2.0.0",
-        "SysML_Analysis_Library-2.0.0",
-        "SysML_Cause_and_Effect_Library-2.0.0",
-        "SysML_Geometry_Library-2.0.0",
-        "SysML_Metadata_Library-2.0.0",
-        "SysML_Requirement_Derivation_Library-2.0.0",
+        "Kernel_Semantic_Library-1.1.0-dev.20260501",
+        "Kernel_Data_Type_Library-1.1.0-dev.20260501",
+        "Kernel_Function_Library-1.1.0-dev.20260501",
+        "SysML_Systems_Library-2.1.0-dev.20260501",
+        "SysML_Quantities_and_Units_Library-2.1.0-dev.20260501",
+        "SysML_Analysis_Library-2.1.0-dev.20260501",
+        "SysML_Cause_and_Effect_Library-2.1.0-dev.20260501",
+        "SysML_Geometry_Library-2.1.0-dev.20260501",
+        "SysML_Metadata_Library-2.1.0-dev.20260501",
+        "SysML_Requirement_Derivation_Library-2.1.0-dev.20260501",
     ] {
         std::fs::create_dir_all(root.join(name)).unwrap();
     }
     std::fs::write(
-        root.join("SysML_Systems_Library-2.0.0/Systems.sysml"),
+        root.join("SysML_Systems_Library-2.1.0-dev.20260501/Systems.sysml"),
         "package Systems { part def SystemThing; }",
     )
     .unwrap();
     std::fs::write(
-        root.join("SysML_Analysis_Library-2.0.0/Analysis.sysml"),
+        root.join("SysML_Analysis_Library-2.1.0-dev.20260501/Analysis.sysml"),
         "package Analysis { part def AnalysisThing; }",
     )
     .unwrap();
@@ -310,7 +310,8 @@ fn a_standard_library_document_shared_by_two_projects_answers_editor_requests() 
     let stdlib = temp.path().join("stdlib");
     std::fs::create_dir_all(&repo).unwrap();
     fake_stdlib(&stdlib);
-    let usage = serde_json::json!([{"resource":SYSTEMS_RESOURCE,"versionConstraint":"2.0.0"}]);
+    let usage =
+        serde_json::json!([{"resource":SYSTEMS_RESOURCE,"versionConstraint":"2.1.0-dev.20260501"}]);
     let mut uses = Vec::new();
     for project in ["a", "b"] {
         let root = repo.join(project);
@@ -325,7 +326,7 @@ fn a_standard_library_document_shared_by_two_projects_answers_editor_requests() 
         stdlib
             .canonicalize()
             .unwrap()
-            .join("SysML_Systems_Library-2.0.0/Systems.sysml"),
+            .join("SysML_Systems_Library-2.1.0-dev.20260501/Systems.sysml"),
     )
     .unwrap();
 

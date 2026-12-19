@@ -39,7 +39,7 @@ package Timer {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fa02abd1d99f34626ba1e72e0c08bbf4c376c4b36b6c7b89d401bc08bee17903") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5fdd9e8b10ffa11e73c0f73b1775dd205d470ffd0fe33d86ab66c248a8013741") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Timer"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Timer")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1193,7 +1193,7 @@ package Timer {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:a66aef1f1284bfecfbdf175b2bd216d102f75203fceb2f4e3605e70de920ef59",
+  "modelDigest": "blake3:2cb5db67df1581fa5d9e1cfcc1ba12c4bc768800bf57d12045b68ee49d0be819",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

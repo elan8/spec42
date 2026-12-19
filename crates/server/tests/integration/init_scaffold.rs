@@ -22,6 +22,22 @@ fn no_stdlib_cli() -> Cli {
     }
 }
 
+/// The version the bundled Systems library has, read from the pinned release's config so a
+/// release bump does not leave a literal behind.
+fn bundled_systems_version() -> String {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../config/standard-library.json"))
+            .expect("standard-library config");
+    config["projects"]
+        .as_array()
+        .expect("projects")
+        .iter()
+        .find(|project| project["name"] == "SysML Systems Library")
+        .and_then(|project| project["version"].as_str())
+        .expect("bundled Systems library")
+        .to_owned()
+}
+
 #[test]
 fn scaffold_creates_a_workspace_that_current_check_validates() {
     with_isolated_data_dir(|| {
@@ -134,7 +150,7 @@ fn init_cli_promotes_an_existing_model_and_preserves_its_manifest_on_repeat() {
         .all(|usage| usage.version_constraint.is_some()));
     assert!(initialized.usage.iter().any(|usage| {
         usage.resource == "https://www.omg.org/spec/SysML/20250201/Systems-Library.kpar"
-            && usage.version_constraint.as_deref() == Some("2.0.0")
+            && usage.version_constraint.as_deref() == Some(bundled_systems_version().as_str())
     }));
 
     let authored = br#"{"name":"authored","version":"9.8.7"}"#;

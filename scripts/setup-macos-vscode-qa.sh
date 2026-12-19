@@ -91,7 +91,7 @@ extensions_dir="$run_dir/extensions"
 user_data_dir=$(mktemp -d /tmp/spec42-vscode-qa.XXXXXX)
 mkdir -p "$extensions_dir"
 
-stdlib_cache="$root_dir/.cache/sysml-stdlib-kpar-2026-04"
+stdlib_cache="$root_dir/.cache/sysml-stdlib-kpar-2026-05"
 if [[ ! -d "$stdlib_cache" ]]; then
 	echo "Fetching Spec42's pinned SysML standard-library bundle..."
 	"$root_dir/scripts/fetch-stdlib-bundle.sh"

@@ -411,7 +411,15 @@ fn resolve_standard_library_usage(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let resolution = resolve_usage(usage, Some(&standard));
+    let mut resolution = resolve_usage(usage, Some(&standard));
+    if matches!(
+        resolution,
+        ProjectDependencyResolution::VersionMismatch { .. }
+    ) {
+        if let Some(relaxed) = resolve_compatible_standard_library(usage, &standard) {
+            resolution = relaxed;
+        }
+    }
     match resolution {
         ProjectDependencyResolution::Satisfied {
             resource,
@@ -446,6 +454,59 @@ fn resolve_standard_library_usage(
             configured_versions: Vec::new(),
         },
         other => other,
+    }
+}
+
+/// A bare `X.Y.Z` constraint on the bundled standard library, satisfied by a library of the same
+/// major version that is at least as new.
+///
+/// A project cannot choose the bundled library, and the OMG releases version it with pre-release
+/// numbers (`2.1.0-dev.20260501`), which an exact `=2.0.0` requirement never matches. Semantic
+/// versioning makes a same-major, not-older library backward compatible with the pin, so the pin
+/// is satisfied by it; a constraint on a newer minor, a different major, or any comparator syntax
+/// (`>=1.0.0, <2.0.0`) keeps its strict meaning. Only the bundled library is relaxed: a project
+/// dependency stays exact.
+fn resolve_compatible_standard_library(
+    usage: &ProjectUsage,
+    standard: &[&ProjectDependencyCandidate],
+) -> Option<ProjectDependencyResolution> {
+    let wanted = Version::parse(usage.version_constraint.as_deref()?.trim()).ok()?;
+    let compatible: Vec<&ProjectDependencyCandidate> = standard
+        .iter()
+        .copied()
+        .filter(|candidate| {
+            Version::parse(&candidate.version).is_ok_and(|version| {
+                version.major == wanted.major
+                    && (version.minor, version.patch) >= (wanted.minor, wanted.patch)
+            })
+        })
+        .collect();
+    if compatible.is_empty() {
+        return None;
+    }
+    // Select among the compatible candidates exactly as an unconstrained usage would, then keep
+    // the constraint the author wrote.
+    let unconstrained = ProjectUsage {
+        version_constraint: None,
+        ..usage.clone()
+    };
+    match resolve_usage(&unconstrained, Some(&compatible)) {
+        ProjectDependencyResolution::Satisfied {
+            resource,
+            project_name,
+            selected_version,
+            package_roots,
+            kind,
+            ..
+        } => Some(ProjectDependencyResolution::Satisfied {
+            resource,
+            version_constraint: usage.version_constraint.clone(),
+            project_name,
+            selected_version,
+            package_roots,
+            kind,
+        }),
+        _ => None,
     }
 }
 
@@ -836,5 +897,99 @@ mod tests {
                 PathBuf::from("kernel")
             ]
         );
+    }
+
+    fn bundled(version: &str) -> ProjectDependencyCandidate {
+        ProjectDependencyCandidate {
+            resource: "https://www.omg.org/spec/SysML/20250201/Systems-Library.kpar".into(),
+            project_name: "SysML Systems Library".into(),
+            version: version.into(),
+            package_roots: vec![PathBuf::from("SysML_Systems_Library")],
+            kind: ProjectDependencyCandidateKind::StandardLibrary,
+        }
+    }
+
+    fn standard_usage(constraint: &str) -> ProjectUsage {
+        ProjectUsage {
+            resource: "https://www.omg.org/spec/SysML/20250201/Systems-Library.kpar".into(),
+            version_constraint: Some(constraint.into()),
+        }
+    }
+
+    fn resolve_standard(constraint: &str, library: &str) -> ProjectDependencyResolution {
+        let candidate = bundled(library);
+        resolve_standard_library_usage(
+            &standard_usage(constraint),
+            Some(&vec![&candidate]),
+            StandardLibraryAvailability::Available,
+        )
+    }
+
+    /// The OMG releases version the standard library with pre-release numbers, which an exact
+    /// requirement never matches; a pin on an earlier release of the same major still holds.
+    #[test]
+    fn a_bare_standard_library_pin_is_satisfied_by_a_same_major_library_that_is_not_older() {
+        for (constraint, library) in [
+            ("2.0.0", "2.1.0-dev.20260501"),
+            ("2.1.0", "2.1.0-dev.20260501"),
+            ("2.0.0", "2.0.0"),
+            ("2.0.0", "2.3.4"),
+        ] {
+            let ProjectDependencyResolution::Satisfied {
+                version_constraint,
+                selected_version,
+                kind,
+                ..
+            } = resolve_standard(constraint, library)
+            else {
+                panic!("{constraint} against {library} should be satisfied");
+            };
+            assert_eq!(version_constraint.as_deref(), Some(constraint));
+            assert_eq!(selected_version, library);
+            assert_eq!(kind, ProjectDependencyKind::StandardLibraryConstraint);
+        }
+    }
+
+    #[test]
+    fn a_standard_library_pin_on_a_newer_minor_or_another_major_stays_a_mismatch() {
+        for (constraint, library) in [
+            ("2.5.0", "2.1.0-dev.20260501"),
+            ("3.0.0", "2.1.0-dev.20260501"),
+            ("1.0.0", "2.1.0-dev.20260501"),
+            ("9.0.0", "2.1.0-dev.20260501"),
+        ] {
+            assert!(
+                matches!(
+                    resolve_standard(constraint, library),
+                    ProjectDependencyResolution::StandardLibraryVersionMismatch { .. }
+                ),
+                "{constraint} against {library} must stay a mismatch"
+            );
+        }
+    }
+
+    #[test]
+    fn comparator_syntax_on_the_standard_library_keeps_its_strict_meaning() {
+        assert!(matches!(
+            resolve_standard(">=1.0.0, <2.0.0", "2.1.0-dev.20260501"),
+            ProjectDependencyResolution::StandardLibraryVersionMismatch { .. }
+        ));
+        assert!(matches!(
+            resolve_standard("=2.0.0", "2.1.0-dev.20260501"),
+            ProjectDependencyResolution::StandardLibraryVersionMismatch { .. }
+        ));
+    }
+
+    /// Only the bundled library is relaxed: a project dependency is still exact.
+    #[test]
+    fn a_project_dependency_pin_stays_exact() {
+        let mut candidate = bundled("2.1.0-dev.20260501");
+        candidate.kind = ProjectDependencyCandidateKind::Project;
+        let resolutions =
+            resolve_project_dependencies(&project(vec![standard_usage("2.0.0")]), &[candidate]);
+        assert!(matches!(
+            resolutions[0],
+            ProjectDependencyResolution::VersionMismatch { .. }
+        ));
     }
 }

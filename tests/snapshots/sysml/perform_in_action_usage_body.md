@@ -92,7 +92,7 @@ package Functions {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:1490960f8af27372137c9d6a527805db43ac68e8508adb110a009c1a198b4bcd") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c25d5bad3ee69cc750ceb44d61aeb61663071ead8c5f3fde4feba7005c59f295") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/perform_in_action_usage_body.md") (qualified-name "Functions"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/perform_in_action_usage_body.md") (qualified-name "Functions::Engine"))) (kind part-def) (membership (kind owning) (visibility default)))

@@ -33,7 +33,7 @@ package DirectTypingExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:78f38058673ad8477a65a6518a7312ad8b8e06c3234b0aa1dcecb5caf7fc1078") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9b11fb25c272b15bf3392d16342ec52395f954e81bd50f0a44579b88baa1ecb8") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_direct_typing.md") (qualified-name "DirectTypingExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_direct_typing.md") (path (named (kind package) (name "DirectTypingExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -230,7 +230,7 @@ package DirectTypingExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:250cd8abe6055ff19f8591b55a1bcc8fab33fd87a1e3221fa8ed3be066683595",
+  "modelDigest": "blake3:91577aa21210e54987ec627a4910b37b6321550219b361001090839ee2f14562",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_direct_typing.md",

@@ -44,7 +44,7 @@ package Filters {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2bf659b2c307cf65acb144e8f20b48d0f85bd9456398cac8842819c085122e12") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d9c3cffdb5cdf5bc1886047215d81c0de2acefea58eaf6a951040f11044407ae") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Filters"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Filters")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -248,7 +248,7 @@ package Filters {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:63adb1df333de88734eb52d9ca91120c9e66f2d1bfa8ca89c2e4480a6031b4c5",
+  "modelDigest": "blake3:d09fc6606c0f4d868ba4edaf020c80577549c00264a62bb99451dc4f22381b54",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

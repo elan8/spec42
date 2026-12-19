@@ -37,7 +37,7 @@ package AcceptActionTriggerSpecialization {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:57ae107ef3dbcee61fd49de5e5f6057f76d0ca56ab01772c299ce9e7650f9fec") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:025f2ebb91177f01d1ea2f2facf39ff91294d3651fca028943309e0f96bb6957") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_conditional_accept_action_trigger_specialization.md") (qualified-name "AcceptActionTriggerSpecialization"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_conditional_accept_action_trigger_specialization.md") (qualified-name "AcceptActionTriggerSpecialization::Machine"))) (kind state-def) (membership (kind owning) (visibility default)))

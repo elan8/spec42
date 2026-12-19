@@ -36,7 +36,7 @@ package Redefinition {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:eb0156ca8a55dac097615ecf3e85b3ba338bdb105cf44ec9074ea350df79efa5") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d0419817970ef0b3241d77dad3b5a89e64d69287293855e5d6f2ed3326bba8b8") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_for_loop_action_usage_var_redefinition.md") (qualified-name "Redefinition"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_for_loop_action_usage_var_redefinition.md") (qualified-name "Redefinition::Step"))) (kind action-def) (membership (kind owning) (visibility default)))

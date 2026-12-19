@@ -146,7 +146,7 @@ package Typing {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:07f9e042ae93eb1638447145177d40ecdb0f725ae25e9bcdae6d7a115aaf61ab") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:ec973631a48b2ff35fcca8f020e2b973a6749d096cfd8a7163a31daef6dfc191") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/usage_definition_typing.md") (qualified-name "Typing"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/usage_definition_typing.md") (qualified-name "Typing::Car"))) (kind part-def) (membership (kind owning) (visibility default)))

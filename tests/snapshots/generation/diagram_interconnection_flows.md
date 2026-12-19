@@ -40,7 +40,7 @@ package Feed {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8b01a17039facd3d330171f591665457112d09d1d9e970d934a2578ed9a0f8d1") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5a78ed0476e06e2064fe30d67f87a9dcd16c169cc1656600470dcf0dc0b0fa1f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Feed"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Feed")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -671,7 +671,7 @@ package Feed {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:8eee87c53a3e12643cbd8c06c4dabb66c85957aa9b39e6a7eedc0b9db8a0ff69",
+  "modelDigest": "blake3:a47643431bba87c5a418cf913a6f7133ec06ff8b63440f4aae6d78749e4c9c0d",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

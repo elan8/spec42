@@ -40,7 +40,7 @@ package BareTerminate {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:55e5951d33b513cf9db19518d0836f4c161904840320f008563368e92382b7f8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9481a80b7e3214dc7ecfae6c5392c268371d2d01c539014f8d7cf38ef1a4a6f3") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "BareTerminate"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "BareTerminate")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -227,7 +227,7 @@ package BareTerminate {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:379483aa5e1b16033ef52f66fb5dda2d0eafd875e9be873ea0e1571e444678be",
+  "modelDigest": "blake3:8830c31d52ee740124a02dda4f73913494d7041548e218f7bc2165565c18b76b",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

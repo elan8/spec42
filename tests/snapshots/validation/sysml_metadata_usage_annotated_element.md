@@ -71,7 +71,7 @@ package Metadata {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9e8ffc50073fc902ff31672a9969ff5f2d9e8a07140ca06cb1f891e0b1f8d689") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9145be28ca7d6ef098c9c4991e8caf322bdf5668c2a37dbec22b38bdb187fe69") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/sysml_metadata_usage_annotated_element.md") (qualified-name "Metadata"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/sysml_metadata_usage_annotated_element.md") (path (named (kind package) (name "Metadata")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ParametersOfInterestMetadata") (import (shape namespace) (recursive false))))))

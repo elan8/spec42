@@ -68,7 +68,7 @@ package IndexedAccess {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4d88a45f480a3fa00b4adefb3571f025ece025097b2a820f3fbb4327784ffc81") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:909c54bc3d35c15ae7b032a8f097377d594f5aab2d63bf621404fcba189f9bcd") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/indexed_member_access.md") (qualified-name "IndexedAccess"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/indexed_member_access.md") (path (named (kind package) (name "IndexedAccess")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

@@ -46,7 +46,7 @@ package GeneratedActionForms {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e961090ac40455d7c985db977f266241bfc9e40dac1dd19c928ef3ce9612157e") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c9d68f400ae66713d4cbf988fcaa0b08ef0b5c26306a27ac87cdd4185a498e11") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_send_terminate_transition.md") (qualified-name "GeneratedActionForms"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/generated_library_specialization_send_terminate_transition.md") (qualified-name "GeneratedActionForms::Act"))) (kind action-def) (membership (kind owning) (visibility default)))

@@ -48,7 +48,7 @@ package ScenarioViews {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f14ce8a90114a53b09f00a743cf435523f2bdacff537683be825ab722543c4d0") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:12329619445bad8837a39088aa218aa26af9b73d7d322eee6da61355bc370b11") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_configuration_change.md") (qualified-name "ScenarioViews"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_configuration_change.md") (path (named (kind package) (name "ScenarioViews")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -380,7 +380,7 @@ package ScenarioViews {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2682d86f4f94cef76cdba8a78b51fb62fb4bd62370b2f61b7989772087bea736",
+  "modelDigest": "blake3:b4f09fa9861bebaa0e3cdbcbf6c76b6b6fb198a45052a230e0b8075b04daafd3",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_configuration_change.md",

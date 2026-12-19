@@ -36,7 +36,7 @@ package Garage {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:38c3d9b4df6ec9c9ed243544fdd928ee8d4344d91401f849946dd16d8745f2f9") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2cd8aec76ea0a55e1432a4790c53ffab036341bbf7d71d1c54e71079549bf79e") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Garage"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Garage")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -313,7 +313,7 @@ package Garage {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:7c8ef6f8ed42d7a2a9c1d565eb4728d5c1e1ad2f25d330fdf45141b80ade85ad",
+  "modelDigest": "blake3:4b8b3f718fa64d39f1c8f4c553185e7fa130870a1190c5b5b1511defedf1a9d1",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -108,7 +108,7 @@ package Spec {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8966a13a8fec826419f40ecafdc485394d124f49bae2d900d96965b6bd64804b") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:bf07c368422a8da745409818a8eb27edf3b9a92c84534ddb4bb7d7a7a7cf4aee") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/specialization_redefinition.md") (qualified-name "Spec"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/specialization_redefinition.md") (qualified-name "Spec::A"))) (kind part-def) (membership (kind owning) (visibility default)) (authored (membership (kind owning) (visibility default)) (relationships (specialization (reference "B")))))

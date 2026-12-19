@@ -39,7 +39,7 @@ package CableExportRepro {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:768eb5f624655393bdf68c00fec2ad2509f582868fa93ed0ea57163d7f3d5f96") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:83b8a97bfce2ebac6e3de76975db8038d2fb2b15d1367c0d6b539338c127ea21") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/connection_end_ports.md") (qualified-name "CableExportRepro"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/connection_end_ports.md") (qualified-name "CableExportRepro::Cable"))) (kind connection-def) (membership (kind owning) (visibility default)))

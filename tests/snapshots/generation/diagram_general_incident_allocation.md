@@ -47,7 +47,7 @@ package Deployment {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e25bbbee0535dd8ea36ce518253f7a8e9a30a9210220ff042d12850b61e5ac28") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:2154b6836e504afe7d5580f95224a9f942f56842c4c1b4bd97c0f8ad414dba23") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_incident_allocation.md") (qualified-name "Deployment"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_incident_allocation.md") (path (named (kind package) (name "Deployment")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -633,7 +633,7 @@ package Deployment {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:5141219810d78eb9848d46b444aeee979022c73a7f26917cbddf4c15871e4c84",
+  "modelDigest": "blake3:bccdee8ff014b26e76e5323ac56534bb0393ea19d3faa67d30ef6f5503851366",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_incident_allocation.md",

@@ -42,7 +42,7 @@ package Links {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0525682b4202320ed1e6cf33f61e7d9954301fc8f72b8f15d9d1d4cc153b0a51") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:4114ed376e36a132636f48ebf7ce83842464b7969180b81d6501c1f3c6ae017b") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Links"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Links")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -951,7 +951,7 @@ package Links {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:b828ec482f7ebddb25b0599f6a81d0d635bcfc19c265fc65bf86e0c7be812159",
+  "modelDigest": "blake3:593f0f1feb7d681f47fe06231297dbe3f2c924acda43dd2cc06eaaabf5dea60a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

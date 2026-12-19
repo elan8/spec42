@@ -26,7 +26,7 @@ package P {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c0b92364fd76cfbe243a76e1c3d859c7d1b374d14eed23bf03e18189de9cffe7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:e7c8321928af4da497b78a04d58ddaca6264bf4b8e8f21419c9da40144fbfbbe") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/same_name_different_kind_siblings.md") (qualified-name "P"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/same_name_different_kind_siblings.md") (path (named (kind package) (name "P")) (named (kind metadata-def) (name "Safety"))))) (kind metadata-def) (membership (kind owning) (visibility default)))

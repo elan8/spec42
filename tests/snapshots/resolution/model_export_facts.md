@@ -41,7 +41,7 @@ package ExportFacts {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:171acb8b81634f78e675322aa2c2019551654366dc40c78a00b0ff6e478a1803") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c54b48e238d48c85a9386c8ae1dc974cc6c32e2da8ecf3eece507d6e40e3de04") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model_export_facts.md") (qualified-name "ExportFacts"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model_export_facts.md") (path (named (kind package) (name "ExportFacts")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

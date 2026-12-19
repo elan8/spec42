@@ -51,7 +51,7 @@ package InheritedViews {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:f2b51d320ed8f95d4bf0f6ce398ac63937051914cddb6fc9a77c95302aa0ada7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:323747d759b8520dca9dd813d8f9e31be3b8251d5e745873f46b1c758878ae1c") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "InheritedViews"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "InheritedViews")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -658,7 +658,7 @@ package InheritedViews {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:4ddbaf8f6231f65274ce6596145cded173a5394217706a7f5428c0a2bfa7bde6",
+  "modelDigest": "blake3:741317452538edd1b0209c68f41d5bc3e7bace5cb74d4686cffdc1a3d9f747c6",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -42,7 +42,7 @@ package BrowserProbe {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:638aa0c870ecf7db2ff7b04d8869f338f1e44c4ef124c60f9e98fbca3e6e63dc") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:22297732fba1312e953f37f55964fc01fdea58d7fd9c01137a18fef1e36f09da") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/structure.kerml") (qualified-name "KernelModel"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/structure.kerml") (qualified-name "KernelModel::Holder"))) (kind class-def) (membership (kind owning) (visibility default)))
@@ -156,7 +156,7 @@ package BrowserProbe {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:2234461f210650fd36a3325d63811e2f179ff9dc114144235a4159821292b930",
+  "modelDigest": "blake3:a15c8ba999f5f93405321830953ea4d8d44de947957eb8d29b02245d27439515",
   "documents": [
     {
       "uri": "memory://snapshot/structure.kerml",

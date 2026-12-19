@@ -44,7 +44,7 @@ package PackageExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:18b22d5b132d1677cc71393b04cdda8a179ae73dfc8046d2202d83c32b70d22a") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:0c3773305a522b51264638fbd688e24865d47215308ab307f4a340accb29ddeb") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_general_packages.md") (qualified-name "PackageExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_general_packages.md") (path (named (kind package) (name "PackageExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -227,7 +227,7 @@ package PackageExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:4c0330e1246ffd85924d7ac7787edaf7528dcadbff881b15db82e02b3f5ddf55",
+  "modelDigest": "blake3:0a0da1401d144ab14bbc73ac6720cc815e078a59ea862bdf800fef980d990b38",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_general_packages.md",

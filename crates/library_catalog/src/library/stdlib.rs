@@ -724,7 +724,7 @@ mod tests {
 
         let install_path = PathBuf::from(&metadata.install_path);
         let scalar_values = install_path
-            .join("Kernel_Data_Type_Library-1.0.0")
+            .join("Kernel_Data_Type_Library-1.1.0-dev.20260501")
             .join("ScalarValues.kerml");
         assert!(
             scalar_values.is_file(),

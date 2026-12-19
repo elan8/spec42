@@ -81,7 +81,7 @@ package Spelling {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:9dad11c72d4db05fc54d6800f05515c5ed246a40cc82cf0ad4fc42568c94caf8") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:fca45a84b540de2588d7228d3ebc94bd618ee7be1574f7229de01d670fe03455") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagnostic_message_spelling.md") (qualified-name "Spelling"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagnostic_message_spelling.md") (path (named (kind package) (name "Spelling")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

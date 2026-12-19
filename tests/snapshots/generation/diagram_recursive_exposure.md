@@ -31,7 +31,7 @@ package RecursiveExample {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:04db353d733bc8b3dfb2d84929ddb534d241340d0e65e6a73b00b364c3f69e2d") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:d9375ad502cde339ea615e588d50138e7988e403923bb267a56cf9e593642dd2") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_recursive_exposure.md") (qualified-name "RecursiveExample"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_recursive_exposure.md") (path (named (kind package) (name "RecursiveExample")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -206,7 +206,7 @@ package RecursiveExample {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:675253b6c574b0d8995bba7a3257ccb66d1270ecbe940db5681d8b169f4aa4bc",
+  "modelDigest": "blake3:85538f0a89f74607469147786691ec9addc0b2c43028d3cbe964b2ef6d0c30cd",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_recursive_exposure.md",

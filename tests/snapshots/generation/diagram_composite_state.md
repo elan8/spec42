@@ -44,7 +44,7 @@ package Lamp {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:bd3d024429e4ee1b9867fda3ca826a1938d1156e65594dad56b4478edfb577e7") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:930fbeb1950ca46e79677bd0601e7410e5c2100134741a5e30a831539918fc5d") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "Lamp"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "Lamp")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -1184,7 +1184,7 @@ package Lamp {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:96d4b23c1f2aef3eade35c753a27c13579b238227c92fc2d2fd7f71338a36369",
+  "modelDigest": "blake3:ab18ded45c18e164285f8435cfbabae5594c2e275262c02a1eab9a698453e06e",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -1,7 +1,7 @@
 # Diagram notation assessment
 
 How the four view kinds that engineering documents use most compare with the graphical notation
-of SysML v2 (specification clause 8.2.3, release 2026-04). The reference is the graphical BNF
+of SysML v2 (specification clause 8.2.3, release 2026-05). The reference is the graphical BNF
 and its notation images in `Systems-Modeling/SysML-v2-Release`, `bnf/SysML-graphical-bnf.html`.
 The generated [notation inventory](SYSML-NOTATION-INVENTORY.md) counts every production; this
 document judges what is drawn.

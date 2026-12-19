@@ -63,7 +63,7 @@ package CollectionBodies {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:3e7c98012153b6fb9c75baa33d59dea3890407a4b5b3e714ba853098bc1eb9c3") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:7f0c25bdb41f107b9dbd51f4688e54b13ffed181d1773afce3162fc5364b7b22") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/collection_expression_bodies.md") (qualified-name "CollectionBodies"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/collection_expression_bodies.md") (path (named (kind package) (name "CollectionBodies")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "ScalarValues") (import (shape namespace) (recursive false))))))

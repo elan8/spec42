@@ -54,7 +54,7 @@ package ConnectorIncomplete {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:c055b456b5c5a7b71e771efd51179d86452ca6fd0f4d7de6a9197c87b6d03760") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a1dbcd9722e1b5fd99ed882960336b8a616768478ea920ca32d61f3216fb0502") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_connector_incomplete.md") (qualified-name "ConnectorIncomplete"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_interconnection_connector_incomplete.md") (path (named (kind package) (name "ConnectorIncomplete")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -235,7 +235,7 @@ package ConnectorIncomplete {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:3fcc4e274a5a7b292d484095151cc90825ab3f76f17f3fa9a4ee48cd2aac12be",
+  "modelDigest": "blake3:122262d3358cbdc35996bdb0551d6ef8fc9e6d05903649900b666ed0dc533510",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_interconnection_connector_incomplete.md",

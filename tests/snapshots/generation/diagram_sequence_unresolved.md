@@ -34,7 +34,7 @@ package SequenceNegative {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:8e77318b3df28695c167d3ed558fb09f83b564d8d2a89412ce3dbe46a15fcbde") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a2fd2f197424d530304fc7e3d8677fe3d7d7ebba69368835e4ecb21362d5ebf8") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/diagram_sequence_unresolved.md") (qualified-name "SequenceNegative"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/diagram_sequence_unresolved.md") (path (named (kind package) (name "SequenceNegative")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -136,7 +136,7 @@ package SequenceNegative {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:e49f096ded33e353e45ae149807f1b0c98c0ddbec00818ce5847f6a26d26963f",
+  "modelDigest": "blake3:c77d1685c7ed04d751f3fd759f154b465f1467bba644305f24365b31bb2da982",
   "documents": [
     {
       "uri": "memory://snapshot/diagram_sequence_unresolved.md",

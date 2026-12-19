@@ -51,7 +51,7 @@ package RedefinedParts {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:5646d506d01810c3108b92fbcd6ffbd4eaa1c5a9748d5dcdadca82fa90b07541") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:a928b6250464e03d13891a58a14bcf32009560be7caa62ec4856d838eedf243f") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/model.sysml") (qualified-name "RedefinedParts"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/model.sysml") (path (named (kind package) (name "RedefinedParts")) (anonymous (kind import) (ordinal 0))))) (kind import) (membership (kind import) (visibility private)) (authored (membership (kind import) (visibility private)) (relationships (namespaceImport (reference "StandardViewDefinitions") (import (shape namespace) (recursive false))))))
@@ -540,7 +540,7 @@ package RedefinedParts {
 ~~~json
 {
   "schemaVersion": 15,
-  "modelDigest": "blake3:0a49ec9e9bd4999ba3745bebf22d5c94d6c7b29507bf47c95f7a05c681d2f6d4",
+  "modelDigest": "blake3:035e5e1328200126a360100d23059c104b489dd089011b9c48d68dfef3dfa16a",
   "documents": [
     {
       "uri": "memory://snapshot/model.sysml",

@@ -11,7 +11,7 @@ source (MIT) and fully local.
 ## Why Spec42
 
 - **Follows the OMG standard.** Spec42 implements the SysML v2 and KerML textual notation and the
-  eight standard view kinds. The official OMG standard library (2026-04) is bundled, and Spec42 is
+  eight standard view kinds. The official OMG standard library (2026-05) is bundled, and Spec42 is
   tested on the release's example models.
 - **One engine everywhere.** The `spec42` command line tool and the GitHub Action run the same analysis as the
   editor, so a model that is clean in VS Code is clean in CI.

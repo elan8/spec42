@@ -37,7 +37,7 @@ package Repro {
 # SMG
 ~~~sexpr
 (semantic-model
-  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:120cbff055f10a8a3c57daf082b55e728dff06fff6e126c25cb603eaac059cd4") (admitted (standard-library 94)))
+  (publication (phase resolved) (completeness complete) (has-evaluation true) (source-digest "blake3:69fae5e125b38c09503244d57423e7f7c96bc3968bc1e57b73246558ac6897d5") (admitted (standard-library 94)))
   (declarations
     (declaration (id (node (document "memory://snapshot/requirement_and_concern_in_item_def_body.md") (qualified-name "Repro"))) (kind package) (membership (kind owning) (visibility default)))
     (declaration (id (node (document "memory://snapshot/requirement_and_concern_in_item_def_body.md") (qualified-name "Repro::Driver"))) (kind part-def) (membership (kind owning) (visibility default)))

@@ -204,7 +204,7 @@ mod tests {
             dest.display()
         );
         let scalar_values = dest
-            .join("Kernel_Data_Type_Library-1.0.0")
+            .join("Kernel_Data_Type_Library-1.1.0-dev.20260501")
             .join("ScalarValues.kerml");
         if !scalar_values.is_file() {
             panic!(
