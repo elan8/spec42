@@ -219,6 +219,38 @@ To build against a local parser checkout, uncomment the `[patch."https://…"]` 
 because the workspace no longer depends on the published crate. Comment it out again before
 producing evidence for a bump; an active patch changes what the graph resolves.
 
+### Updating the OMG SysML release
+
+The release (`config/standard-library.json`) pins the standard library, the vendored textual
+BNF, the library fixtures under `tests/snapshots/sysml.library` and the OMG corpus baseline. One
+command moves all of them:
+
+```sh
+node scripts/bump-sysml-release.mjs 2026-06 --plan   # what would change; writes nothing
+node scripts/bump-sysml-release.mjs 2026-06          # do it
+```
+
+It fetches the tag, regenerates the library config from the release's own archives, replaces the
+library fixtures (reporting which sources changed), re-vendors the BNF and updates the production
+counts, renames the release and the archive names wherever the repository mentions them, runs the
+generators, `cargo snapshot update` and the OMG corpus, and re-records the corpus baseline. It
+prints a report with a **Review before committing** list. What it leaves for a person:
+
+- **A library that is new in the release** has no resource URLs to take over from the config; the
+  script stops and says which one to add.
+- **Pins on a library version** (`versionConstraint` in a test) are reported, not changed: they
+  say what a test means, and the bundled library satisfies a bare pin of the same major version.
+- **Snapshot and corpus changes beyond digests** are summarised. Read them: they are the effect of
+  the new release on Spec42, and the corpus line says how many diagnostics it gained or lost.
+- A fixture that holds a formatted copy of its library file (spaces for tabs, SysML-reserved
+  names quoted) is compared ignoring whitespace and quotes, so only real content changes
+  rewrite it; a replaced one may need its reserved names quoted again.
+
+Run the local gate afterwards, as for any change (`scripts/minici.sh`). The parser has its own
+grammar pin (`docs/conformance-target` there) and is updated separately, above; bump the parser
+first when the release changes the grammar. `Rehearse a SysML release` (Actions) runs the same
+command with `--plan` against the newest release tag every week, so a bump never starts cold.
+
 ### Retiring a string heuristic
 
 A consumer that answers a SysML question from text is exempt in `syntax_authority.rs` only while

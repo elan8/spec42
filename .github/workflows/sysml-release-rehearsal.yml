@@ -1,0 +1,58 @@
+name: Rehearse a SysML release
+
+# Reports what moving to another release of the OMG SysML v2 release repository would change,
+# without changing anything: `scripts/bump-sysml-release.mjs <tag> --plan`. Weekly it looks at the
+# newest release tag, so a bump is never a cold start. Run it by hand for a specific tag.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to rehearse (default: the newest tag of the release repository)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: Plan the bump
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Choose the release
+        id: release
+        run: |
+          current=$(node -p "require('./config/standard-library.json').version")
+          repo=$(node -p "require('./config/standard-library.json').repo")
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag=$(git ls-remote --tags --refs "https://github.com/${repo}.git" \
+              | sed 's|.*refs/tags/||' | grep -E '^[0-9]{4}-[0-9]{2}$' | sort | tail -1)
+          fi
+          echo "current=${current}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Plan the bump
+        if: steps.release.outputs.tag != steps.release.outputs.current
+        run: |
+          node scripts/bump-sysml-release.mjs "${{ steps.release.outputs.tag }}" --plan --report plan.md
+          cat plan.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Nothing newer
+        if: steps.release.outputs.tag == steps.release.outputs.current
+        run: echo "Already on ${{ steps.release.outputs.current }}." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: steps.release.outputs.tag != steps.release.outputs.current
+        with:
+          name: sysml-release-plan
+          path: plan.md

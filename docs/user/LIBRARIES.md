@@ -50,7 +50,7 @@ explicit standard-library usage constrains that baseline instead of selecting an
 A bare `versionConstraint` such as `2.0.0` is an exact version for a project dependency. For the
 bundled standard library it is satisfied by a library of the same major version that is at least
 as new, because a project cannot choose the bundled library and the OMG releases number it with
-pre-release versions (the `2026-05` SysML libraries are `2.1.0-dev.20260501`). A pin on a newer
+pre-release versions (for example `2.1.0-dev.20260501`). A pin on a newer
 minor version or another major version, and any comparator such as `>=1.0.0, <2.0.0`, keeps its
 strict meaning and reports a dependency mismatch.
 
