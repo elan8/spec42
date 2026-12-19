@@ -1193,7 +1193,7 @@ dependencies = [
  "memchr",
  "regex-automata",
  "same-file",
- "walkdir",
+ "walkdir 2.5.1",
  "winapi-util",
 ]
 
@@ -1274,7 +1274,7 @@ dependencies = [
  "sysml_query",
  "tempfile",
  "thiserror",
- "walkdir",
+ "walkdir 3.1.1",
  "zip",
 ]
 
@@ -1326,7 +1326,7 @@ dependencies = [
  "sysml_query",
  "tempfile",
  "toml 0.9.11+spec-1.1.0",
- "walkdir",
+ "walkdir 3.1.1",
  "zip",
 ]
 
@@ -2723,6 +2723,18 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkdir"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d99cfc326f8bdfc7d9b8db9c2f02873a493eb56853f75a568893b4a9eaa843c2"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys",
 ]
 
 [[package]]
