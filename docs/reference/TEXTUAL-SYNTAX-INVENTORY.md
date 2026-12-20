@@ -1,6 +1,6 @@
 # SysML/KerML textual syntax coverage (generated)
 
-Source: `https://github.com/Systems-Modeling/SysML-v2-Release` release `2026-05`, parser `d0a07639cb11eb2cab9e988be9a8e733b63b0474`.
+Source: `https://github.com/Systems-Modeling/SysML-v2-Release` release `2026-05`, parser `960ed596077a5e6e0eb2cce245e794bff62557ad`.
 
 Productions: **641** (SysML 351, KerML 290); supported: **40**; recovered: **0**; unsupported: **0**; untested: **601**.
 

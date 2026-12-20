@@ -2,7 +2,7 @@
   "source": {
     "repository": "https://github.com/Systems-Modeling/SysML-v2-Release",
     "version": "2026-05",
-    "parserRevision": "d0a07639cb11eb2cab9e988be9a8e733b63b0474",
+    "parserRevision": "960ed596077a5e6e0eb2cce245e794bff62557ad",
     "sysmlBnf": "tools/sysml_reference/SysML-textual-bnf.kebnf",
     "kermlBnf": "tools/sysml_reference/KerML-textual-bnf.kebnf",
     "sysmlBnfSha256": "sha256:4a3b143252e3d8ed4700fc4a94c0e1b32595cc6f64e61a65b483b19871691289",
