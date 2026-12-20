@@ -206,18 +206,6 @@ package '9-Verification-simplified' {
       )
       (diagnostic
         (severity warning)
-        (code "perform_target_invalid_kind")
-        (source "semantic")
-        (range (start 78 11) (end 78 26))
-        (related-information
-          (related
-            (uri "memory://snapshot/9_verification_simplified.md")
-            (range (start 50 2) (end 75 3))
-          )
-        )
-      )
-      (diagnostic
-        (severity warning)
         (code "unresolved_reference")
         (source "semantic")
         (range (start 88 17) (end 88 28))

@@ -89,18 +89,6 @@ package 'Flashlight Example' {
         (range (start 17 8) (end 17 16))
       )
       (diagnostic
-        (severity warning)
-        (code "perform_target_invalid_kind")
-        (source "semantic")
-        (range (start 22 11) (end 22 40))
-        (related-information
-          (related
-            (uri "memory://snapshot/flashlight_example.md")
-            (range (start 47 2) (end 47 91))
-          )
-        )
-      )
-      (diagnostic
         (severity information)
         (code "untyped_part_usage")
         (source "semantic")

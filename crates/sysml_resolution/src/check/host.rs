@@ -99,12 +99,33 @@ pub(crate) fn is_state_kind(kind: DeclarationKind) -> bool {
 
 /// Whether a declaration kind states behavior a `perform` or a succession can name.
 ///
+/// That is an `ActionDefinition` or `ActionUsage` or one of their specializations: SysML makes a
+/// calculation an action, a case (analysis, verification or use case) a calculation, a state an
+/// action, a transition an action usage, and a flow connection an action usage as well.
+///
 /// The control nodes are included because a succession legitimately sequences them: `first decide
 /// d then merge m;` relates two nodes that are steps, not action usages.
 pub(crate) fn is_action_kind(kind: DeclarationKind) -> bool {
     matches!(
         kind,
-        DeclarationKind::ActionDefinition
+        DeclarationKind::CalcDefinition
+            | DeclarationKind::CalcUsage
+            | DeclarationKind::CaseDefinition
+            | DeclarationKind::CaseUsage
+            | DeclarationKind::AnalysisCaseDefinition
+            | DeclarationKind::AnalysisCaseUsage
+            | DeclarationKind::VerificationCaseDefinition
+            | DeclarationKind::VerificationCaseUsage
+            | DeclarationKind::UseCaseDefinition
+            | DeclarationKind::UseCaseUsage
+            | DeclarationKind::StateDefinition
+            | DeclarationKind::StateUsage
+            | DeclarationKind::ExhibitStateUsage
+            | DeclarationKind::Transition
+            | DeclarationKind::Flow
+            | DeclarationKind::SuccessionFlow
+            | DeclarationKind::FlowDefinition
+            | DeclarationKind::ActionDefinition
             | DeclarationKind::ActionUsage
             | DeclarationKind::AcceptActionUsage
             | DeclarationKind::SendActionUsage
