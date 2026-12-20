@@ -313,7 +313,11 @@ fn cli_and_lsp_publish_the_same_multifile_diagnostics_in_both_orders() {
             stdlib_path: None,
             kpar_library_paths: vec![],
             project_libraries: vec![],
-            disabled_kpar_libraries: vec![],
+            // The test server never embeds the KPAR libraries; the CLI embeds them whenever
+            // `embed-kpar-libraries` is enabled, which `cargo test --workspace` does by feature
+            // unification. Admitted library documents suppress `missing_library_context`, so
+            // leaving them on made the two hosts differ only in a workspace-wide run.
+            disabled_kpar_libraries: vec!["domain".into(), "renderings".into()],
             no_stdlib: true,
             stdio: false,
             command: None,
