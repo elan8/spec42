@@ -258,14 +258,15 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         self.collect_connection_structure(declared, diagnostics)?;
         self.collect_behavior_structure(declared, diagnostics)?;
         self.collect_requirement_case_structure(declared, diagnostics)?;
-        self.collect_view_structure(document, declared, diagnostics)?;
+        self.collect_view_structure(document, declared, buckets, diagnostics)?;
         self.collect_declaration_rules(document, declared, diagnostics)?;
-        self.collect_inherited_value_rules(document, diagnostics)?;
+        self.collect_inherited_value_rules(document, buckets, diagnostics)?;
         self.collect_analysis_status(declared, diagnostics)?;
         Ok(())
     }
@@ -1615,6 +1616,7 @@ impl<D> SemanticModel<D> {
         &self,
         document: DocumentIdx,
         declared: &[DeclarationId],
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         for id in declared.iter().copied() {
@@ -1720,15 +1722,8 @@ impl<D> SemanticModel<D> {
             }
         }
 
-        for record in self.storage.documentation.iter() {
+        for &record in buckets.documentation {
             if record.form != AnnotationForm::TextualRepresentation || record.language.is_some() {
-                continue;
-            }
-            let declaration = self
-                .storage
-                .declaration(record.element)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if declaration.document != document {
                 continue;
             }
             diagnostics.push(Diagnostic {
@@ -1982,9 +1977,10 @@ impl<D> SemanticModel<D> {
     pub(crate) fn collect_inherited_value_rules(
         &self,
         document: DocumentIdx,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
-        for relationship in self.resolution.implied_relationships.iter() {
+        for &relationship in buckets.implied_relationships {
             if relationship.kind == ReferenceKind::Redefinition {
                 self.collect_inherited_value_pair(
                     relationship.source,
@@ -2293,6 +2289,7 @@ impl<D> SemanticModel<D> {
         document: DocumentIdx,
         already: usize,
         availability: sysml_contract::StandardLibraryAvailability,
+        buckets: &crate::check::DocumentCheckBuckets<'_>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         if availability == sysml_contract::StandardLibraryAvailability::Available {
@@ -2320,18 +2317,10 @@ impl<D> SemanticModel<D> {
         // Reported at the first import the document authored: that is the declaration a reader
         // would add a library for. A document with no import states no external dependency.
         let mut first: Option<(TextRange, DeclarationId)> = None;
-        for (index, reference) in self.storage.references.iter().enumerate() {
+        for &(_, reference) in buckets.references {
             if reference.import.is_none() {
                 continue;
             }
-            let source = self
-                .storage
-                .declaration(reference.source)
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if source.document != document {
-                continue;
-            }
-            let _ = index;
             let range = document_range(&self.storage, document, &reference.span)?;
             if first.is_none_or(|(current, _)| range < current) {
                 first = Some((range, reference.source));
