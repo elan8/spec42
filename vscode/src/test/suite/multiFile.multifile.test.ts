@@ -35,6 +35,29 @@ describe("Multi-file VS Code Flows", () => {
     await closeAllEditorsForTests();
   });
 
+  it("offers Create View for a part definition and usage through the filtered VS Code provider", async function () {
+    this.timeout(60000);
+    const kind = "refactor.spec42.createView";
+    for (const [file, name] of [["def.sysml", "Spec42SmokeWidget"], ["use.sysml", "widget"]]) {
+      const doc = await vscode.workspace.openTextDocument(getFixturePath(file));
+      await waitForLanguageServerReady(doc);
+      const at = findPosition(doc, ` ${name}`);
+      const range = new vscode.Range(at, at);
+      // Match the explicit Create View command. An unfiltered provider call can succeed
+      // even when the LSP server fails to advertise this kind to VS Code (#627).
+      const actions = await waitFor(`Create View for ${name}`, () =>
+        vscode.commands.executeCommand<vscode.CodeAction[]>(
+          "vscode.executeCodeActionProvider", doc.uri, range, kind,
+        ), value => Boolean(value?.some(action => action.kind?.value === kind)));
+      const createActions = actions.filter(action => action.kind?.value === kind);
+      assert.deepStrictEqual(createActions.map(action => action.title), [
+        `Create View of ${name}: Interconnection View`,
+        `Create View of ${name}: General View of its structure`,
+      ]);
+      assert.ok(createActions.every(action => action.edit), "Each Create View action should include an edit");
+    }
+  });
+
   it("goes from a usage to its cross-file definition", async () => {
     const useDoc = await vscode.workspace.openTextDocument(getFixturePath("use.sysml"));
     await vscode.window.showTextDocument(useDoc);

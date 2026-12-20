@@ -18,6 +18,14 @@ fn lsp_initialize_advertises_remaining_feature_capabilities() {
     assert!(caps["linkedEditingRangeProvider"].is_null());
     assert!(caps["monikerProvider"].is_null());
     assert!(caps["callHierarchyProvider"].is_null());
+    assert!(
+        caps["codeActionProvider"]["codeActionKinds"]
+            .as_array()
+            .is_some_and(|kinds| kinds
+                .iter()
+                .any(|kind| kind == "refactor.spec42.createView")),
+        "Create View must be advertised for clients that filter code action providers by kind"
+    );
     assert_eq!(
         caps["experimental"]["typeHierarchyProvider"].as_bool(),
         Some(true),
