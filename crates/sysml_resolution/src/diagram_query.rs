@@ -1531,6 +1531,12 @@ impl PublishedResolution {
         } else {
             Vec::new()
         };
+        // The conjugated port definition is minted for every port definition and has no
+        // notation of its own (SysML 8.3.12.3); a conjugated port shows it as its typing.
+        occurrences.retain(|_, (identity, _)| {
+            all.get(identity)
+                .is_none_or(|entry| entry.kind != ElementKind::ConjugatedPortDefinition)
+        });
         let mut elements = occurrences
             .iter()
             .filter_map(|(occurrence_id, (identity, owner))| {
