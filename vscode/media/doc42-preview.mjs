@@ -13,6 +13,7 @@ const maxZoom = 4;
 const renderMargin = 200;
 document.getElementById("save").onclick = () => vscode.postMessage("save");
 document.getElementById("open").onclick = () => vscode.postMessage("open");
+document.getElementById("switch-document").onclick = () => vscode.postMessage("switch-document");
 const live = document.getElementById("live");
 const liveStatus = document.getElementById("live-status");
 if (live) live.onclick = () => vscode.postMessage("live");

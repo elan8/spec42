@@ -101,6 +101,8 @@ After opening a SysML workspace, the **Spec42** sidebar includes these sections.
    your zoom and reading position and shows the previous PDF if generation fails. Turn
    off Live Preview or close the PDF tab to stop background builds. Use **Save As…** to
    export the current preview.
+   Choose **Document…** in the PDF toolbar to switch to another document in the project
+   while keeping the selected live or manual mode.
 
 Under **ModelApps → Elan8 API token**, choose **Check token…** to check the
 workstation’s token online, or **Enter token…** to verify and save a token for Elan8

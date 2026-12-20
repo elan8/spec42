@@ -56,6 +56,7 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
   tool.description = "PDFs";
   tool.tooltip = new vscode.MarkdownString(
     "**Doc42**\n\nGenerate engineering PDFs from your SysML v2 model.\n\n"
+    + "Live Preview keeps a document up to date as you save changes.\n\n"
     + "Listing and checking documents are free. PDF generation requires an Elan8 subscription that includes Doc42 or an active trial.",
   );
   const plans = toolAction("Plans and trials", command.plans, "link-external");
@@ -127,7 +128,7 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
       view.refresh();
     }),
     vscode.commands.registerCommand(command.live, async (root?: string) => {
-      await doc42.chooseAndRun("build", root, undefined, true);
+      await doc42.chooseAndRun("build", root, undefined, { live: true });
       view.refresh();
     }),
     vscode.commands.registerCommand(command.open, (root?: string) => doc42.openLast(root)),
@@ -152,6 +153,7 @@ class Doc42Controller implements vscode.Disposable {
     this.outputRoot = join((context.storageUri ?? context.globalStorageUri).fsPath, "doc42-results");
     this.preview = new Doc42Preview(context.extensionUri, this.outputRoot,
       (result, enabled) => enabled ? this.startLive(result) : this.stopLive(),
+      (result, live) => this.chooseAndRun("build", result.project, undefined, { live, switchDocument: true }),
       () => {
         this.stopLive();
         for (const directory of this.liveOutputs.splice(0)) void rm(directory, { recursive: true, force: true }).catch(() => {});
@@ -283,12 +285,14 @@ class Doc42Controller implements vscode.Disposable {
       item.id = `doc42-document:${JSON.stringify([root, document.qualified_name])}`;
       const details = this.documentDetails(document);
       item.description = details;
-      item.tooltip = [`Generate PDF for ${label}`, details, document.qualified_name].filter(Boolean).join("\n");
+      item.tooltip = [`Generate PDF for ${label}`, details, document.qualified_name,
+        "Enable Live Preview in the PDF toolbar for automatic updates."].filter(Boolean).join("\n");
       return item;
     });
+    const livePreview = toolAction("Live Preview…", command.live, "sync", root);
+    livePreview.tooltip = "Open a document beside the editor and automatically regenerate its PDF when you save changes.";
     return [
-      toolAction("Generate All", command.generateAll, "play", root),
-      toolAction("Live Preview…", command.live, "sync", root),
+      livePreview, toolAction("Generate All", command.generateAll, "play", root),
       ...entries, toolAction("Check document…", command.check, "checklist", root), ...actions,
     ];
   }
@@ -315,13 +319,17 @@ class Doc42Controller implements vscode.Disposable {
     });
   }
 
-  async chooseAndRun(mode: "build" | "check", root?: string, selection?: Selection, live = false): Promise<void> {
+  async chooseAndRun(mode: "build" | "check", root?: string, selection?: Selection,
+    options: { live?: boolean; switchDocument?: boolean } = {}): Promise<void> {
     if (!this.requireTrust() || !this.supported) return;
     await this.exclusive(async () => {
+      const { live = false, switchDocument = false } = options;
+      const column = this.preview.column;
       const project = await this.selectProject(root);
       if (!project || !await this.saveProjectEdits(project)) return;
       const installation = await this.requireInstallation(this.lifetime.signal);
-      const selected = selection ?? await this.chooseDocument(installation.path, project, mode, live);
+      const selected = selection ?? await this.chooseDocument(installation.path, project, mode,
+        switchDocument ? "switch" : live ? "live" : undefined);
       if (!selected || (!selection && !await this.saveProjectEdits(project))) return;
       const args = this.modelArgs(project);
       const checkArgs = selected === "all" ? args : [...args, "--doc", selected.name];
@@ -372,7 +380,7 @@ class Doc42Controller implements vscode.Disposable {
       const results = await this.progress(label, signal =>
         this.generate(installation.path, project, buildArgs, names, checked, signal),
       );
-      if (results) await this.openResults(results, live);
+      if (results) await this.openResults(results, live, column);
     });
   }
 
@@ -385,7 +393,7 @@ class Doc42Controller implements vscode.Disposable {
     });
   }
 
-  private async openResults(results: Doc42Result[], live = false): Promise<void> {
+  private async openResults(results: Doc42Result[], live = false, column?: vscode.ViewColumn): Promise<void> {
     const result = results.length === 1 ? results[0] : (await vscode.window.showQuickPick(
       results.map(result => ({ label: result.title, description: basename(result.file), result })),
       { title: "Open a generated Doc42 PDF" },
@@ -394,7 +402,7 @@ class Doc42Controller implements vscode.Disposable {
     if (!await stat(result.file).then(file => file.isFile(), () => false)) {
       throw new Error("The generated PDF is no longer available. Generate it again.");
     }
-    this.preview.open(result);
+    this.preview.open(result, column);
     if (live) this.startLive(result);
   }
 
@@ -572,7 +580,7 @@ class Doc42Controller implements vscode.Disposable {
     }));
   }
 
-  private async chooseDocument(executable: string, project: Project, mode: "build" | "check", live = false): Promise<Selection | undefined> {
+  private async chooseDocument(executable: string, project: Project, mode: "build" | "check", preview?: "live" | "switch"): Promise<Selection | undefined> {
     const documents = await this.progress("Finding Doc42 documents", signal => this.list(executable, project, signal));
     if (!documents) return;
     if (!documents.length) {
@@ -593,11 +601,12 @@ class Doc42Controller implements vscode.Disposable {
       detail: document.qualified_name,
       selection: { name: document.qualified_name } as Selection,
     }));
-    if (mode === "build" && !live) {
+    if (mode === "build" && !preview) {
       items.unshift({ label: "Generate All", description: "", detail: "", selection: "all" });
     }
     return (await vscode.window.showQuickPick(items, {
-      title: live ? "Live preview a Doc42 document" : mode === "build" ? "Generate Doc42 PDFs" : "Check a Doc42 document",
+      title: preview === "switch" ? "Switch Doc42 document" : preview === "live" ? "Live preview a Doc42 document"
+        : mode === "build" ? "Generate Doc42 PDFs" : "Check a Doc42 document",
       matchOnDetail: true,
     }))?.selection;
   }

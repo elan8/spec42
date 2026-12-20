@@ -18,9 +18,12 @@ export class Doc42Preview implements vscode.Disposable {
 
   constructor(private readonly extensionUri: vscode.Uri, private readonly outputRoot: string,
     private readonly onLive: (result: Doc42Result, enabled: boolean) => void,
+    private readonly onSwitch: (result: Doc42Result, live: boolean) => Promise<void>,
     private readonly onClose: () => void, private readonly onDisplayed: () => void) {}
 
-  open(result: Doc42Result): void {
+  get column(): vscode.ViewColumn | undefined { return this.panel?.viewColumn; }
+
+  open(result: Doc42Result, column = this.column ?? vscode.ViewColumn.Beside): void {
     if (this.panel && this.result?.file === result.file) {
       this.panel.reveal();
       return;
@@ -29,7 +32,7 @@ export class Doc42Preview implements vscode.Disposable {
     const file = vscode.Uri.file(result.file);
     const assets = vscode.Uri.joinPath(this.extensionUri, "media", "pdfjs");
     const panel = vscode.window.createWebviewPanel("spec42.doc42Preview", result.title, {
-      viewColumn: vscode.ViewColumn.Beside, preserveFocus: true,
+      viewColumn: column, preserveFocus: true,
     }, {
       enableScripts: true,
       retainContextWhenHidden: true,
@@ -58,6 +61,8 @@ export class Doc42Preview implements vscode.Disposable {
           throw new Error("No external PDF viewer could be opened. Use Save As to copy the file.");
         } else if (message === "live" && result.name) {
           this.onLive(result, !this.live);
+        } else if (message === "switch-document") {
+          await this.onSwitch(result, this.live);
         } else if (message === "ready") {
           this.sendStatus();
           if (this.pending) this.sendPdf();
@@ -107,6 +112,9 @@ export class Doc42Preview implements vscode.Disposable {
     button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
     button:disabled { opacity: .5; cursor: default; }
     button[aria-pressed="true"] { border-color: var(--vscode-focusBorder); }
+    #live[aria-pressed="true"] { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+    #live[aria-pressed="true"]:hover { background: var(--vscode-button-hoverBackground); }
+    .live-controls, .export-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     #status { flex: 1; }
     #live-status { color: var(--vscode-descriptionForeground); }
     #zoom-level { min-width: 4em; text-align: center; }
@@ -127,9 +135,9 @@ export class Doc42Preview implements vscode.Disposable {
       <button id="zoom-in" aria-label="Zoom in" disabled>+</button>
     </div>
     <span id="status" role="status">Loading PDF…</span>
-    ${result.name ? '<button id="live" aria-pressed="false" title="Automatically regenerate when project inputs are saved">Live Preview</button><span id="live-status" role="status"></span>' : ''}
-    <button id="save">Save As…</button>
-    <button id="open">Open Externally</button>
+    <button id="switch-document" title="Choose another Doc42 document in this project" aria-label="Switch Doc42 document">Document…</button>
+    ${result.name ? '<div class="live-controls"><button id="live" aria-pressed="false" title="Automatically regenerate when project inputs are saved">Live Preview</button><span id="live-status" role="status"></span></div>' : ''}
+    <div class="export-controls"><button id="save">Save As…</button><button id="open">Open Externally</button></div>
   </header>
   <main id="viewport" aria-label="PDF pages" tabindex="0"><div id="pages"></div></main>
   <script type="module" nonce="${nonce}" src="${assetUri}/preview.mjs"></script>
