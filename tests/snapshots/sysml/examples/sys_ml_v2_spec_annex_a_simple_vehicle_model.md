@@ -3016,18 +3016,6 @@ package SimpleVehicleModel{
         (range (start 1238 12) (end 1249 13))
       )
       (diagnostic
-        (severity warning)
-        (code "perform_target_invalid_kind")
-        (source "semantic")
-        (range (start 1239 24) (end 1239 33))
-        (related-information
-          (related
-            (uri "memory://snapshot/sys_ml_v2_spec_annex_a_simple_vehicle_model.md")
-            (range (start 1214 12) (end 1235 13))
-          )
-        )
-      )
-      (diagnostic
         (severity information)
         (code "untyped_part_usage")
         (source "semantic")
@@ -3086,18 +3074,6 @@ package SimpleVehicleModel{
         (code "unresolved_reference")
         (source "semantic")
         (range (start 1446 44) (end 1446 53))
-      )
-      (diagnostic
-        (severity warning)
-        (code "perform_target_invalid_kind")
-        (source "semantic")
-        (range (start 1447 20) (end 1447 38))
-        (related-information
-          (related
-            (uri "memory://snapshot/sys_ml_v2_spec_annex_a_simple_vehicle_model.md")
-            (range (start 1383 12) (end 1399 13))
-          )
-        )
       )
       (diagnostic
         (severity warning)

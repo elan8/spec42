@@ -89,18 +89,6 @@ package 'Verification Case Usage Example' {
       )
       (diagnostic
         (severity warning)
-        (code "perform_target_invalid_kind")
-        (source "semantic")
-        (range (start 15 10) (end 15 25))
-        (related-information
-          (related
-            (uri "memory://snapshot/34_verification_case_usage_example.md")
-            (range (start 10 1) (end 12 2))
-          )
-        )
-      )
-      (diagnostic
-        (severity warning)
         (code "unresolved_reference")
         (source "semantic")
         (range (start 18 11) (end 18 38))
