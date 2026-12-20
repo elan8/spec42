@@ -41,6 +41,7 @@ use crate::model::resolver::PublicationMetadata;
 use crate::model::resolver::PublicationPhase;
 use crate::model::resolver::ResolvedSemanticModel;
 use crate::model::resolver::SettledDiagnostics;
+use crate::pipeline::schedule::BuildSchedule;
 use crate::resolve::effective_types::derive_effective_types;
 use crate::resolve::implied::library_specialization_anchors;
 use crate::resolve::implied::synthesize_constructor_expression_result_specializations;
@@ -844,44 +845,83 @@ impl Resolved {
 
 impl Evaluated {
     /// Phase 6: every derived-fact index, assembled at one barrier.
-    pub(crate) fn index(self) -> Result<(Indexed, ParsedSources), ResolutionError> {
+    pub(crate) fn index(
+        self,
+        schedule: BuildSchedule,
+    ) -> Result<(Indexed, ParsedSources), ResolutionError> {
         let has_evaluation = !self.evaluation.is_empty();
-        let identities = IdentityIndex::build(&self.storage)?;
-        let qualified_names = QualifiedNameIndex::build(&self.storage)?;
-        let documents = DocumentIndex::build(&self.storage, &self.sources)?;
-        let reverse_references =
-            ReverseReferenceIndex::build(self.storage.declarations.len(), &self.resolution)?;
-        let effective_scopes = EffectiveScopeIndex::build(
-            self.storage.declarations.len(),
-            &self.direct_names,
-            &self.effective_imports,
-            &self.resolution.inherited_names,
-        )?;
-        let facts = ElementFactIndex::build(&self.storage, &self.resolution, &self.evaluation)?;
         let types = self.types;
-        // Result binding connectors relate a Function's or Expression's result, which may be
-        // inherited over the settled type closure.
-        let bindings = BindingConnectorIndex::build(&self.storage, &self.resolution, &types)?;
-        // Expression facts read the type closure and the settled evaluation, so they name those
-        // three inputs rather than borrowing a model that does not exist yet.
-        let expressions = ExpressionIndex::build(
-            &ExpressionInputs {
-                storage: &self.storage,
-                resolution: &self.resolution,
-                types: &types,
+        // Every builder below reads only settled inputs and owns a disjoint output, so the
+        // independent ones may run concurrently. Errors still surface in this declared order.
+        let ((identities, independent), scoped) = schedule.join(
+            || {
+                schedule.join(
+                    || IdentityIndex::build(&self.storage),
+                    || {
+                        (
+                            QualifiedNameIndex::build(&self.storage),
+                            DocumentIndex::build(&self.storage, &self.sources),
+                            ReverseReferenceIndex::build(
+                                self.storage.declarations.len(),
+                                &self.resolution,
+                            ),
+                            ElementFactIndex::build(
+                                &self.storage,
+                                &self.resolution,
+                                &self.evaluation,
+                            ),
+                            // Result binding connectors relate a Function's or Expression's
+                            // result, which may be inherited over the settled type closure.
+                            BindingConnectorIndex::build(&self.storage, &self.resolution, &types),
+                            // Expression facts read the type closure and the settled evaluation,
+                            // so they name those three inputs rather than borrowing a model that
+                            // does not exist yet.
+                            ExpressionIndex::build(
+                                &ExpressionInputs {
+                                    storage: &self.storage,
+                                    resolution: &self.resolution,
+                                    types: &types,
+                                },
+                                self.units,
+                                self.filter_conditions,
+                            ),
+                        )
+                    },
+                )
             },
-            self.units,
-            self.filter_conditions,
-        )?;
-        let resolved_expressions = ResolvedExpressionIndex::build(&ResolvedExpressionInputs {
-            storage: &self.storage,
-            sources: &self.sources,
-            resolution: &self.resolution,
-            types: &types,
-            scopes: &effective_scopes,
-            direct_names: &self.direct_names,
-            effective_imports: &self.effective_imports,
-        })?;
+            || {
+                let effective_scopes = EffectiveScopeIndex::build(
+                    self.storage.declarations.len(),
+                    &self.direct_names,
+                    &self.effective_imports,
+                    &self.resolution.inherited_names,
+                )?;
+                let resolved_expressions = ResolvedExpressionIndex::build(
+                    &ResolvedExpressionInputs {
+                        storage: &self.storage,
+                        sources: &self.sources,
+                        resolution: &self.resolution,
+                        types: &types,
+                        scopes: &effective_scopes,
+                        direct_names: &self.direct_names,
+                        effective_imports: &self.effective_imports,
+                    },
+                    schedule,
+                );
+                Ok::<_, ResolutionError>((effective_scopes, resolved_expressions))
+            },
+        );
+        let (qualified_names, documents, reverse_references, facts, bindings, expressions) =
+            independent;
+        let identities = identities?;
+        let qualified_names = qualified_names?;
+        let documents = documents?;
+        let reverse_references = reverse_references?;
+        let (effective_scopes, resolved_expressions) = scoped?;
+        let facts = facts?;
+        let bindings = bindings?;
+        let expressions = expressions?;
+        let resolved_expressions = resolved_expressions?;
         let mut indexed = Indexed {
             storage: self.storage,
             direct_names: self.direct_names,
@@ -909,7 +949,12 @@ impl Evaluated {
             },
         };
         crate::index::expression_typing::settle(&mut indexed);
-        crate::evaluate::contextual::settle(&mut indexed, &self.sources, &self.unit_bindings)?;
+        crate::evaluate::contextual::settle(
+            &mut indexed,
+            &self.sources,
+            &self.unit_bindings,
+            schedule,
+        )?;
         indexed.physical_dimensions = crate::index::physical_dimensions::settle(&indexed);
         Ok((indexed, self.sources))
     }
@@ -981,6 +1026,7 @@ pub(crate) struct SemanticPhaseDurations {
 }
 
 /// The whole phase order, with measurements taken at its owning barriers.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_model(
     storage: SemanticModelStorage,
     sources: ParsedSources,
@@ -988,6 +1034,7 @@ pub(crate) fn build_model(
     standard_library_availability: sysml_contract::StandardLibraryAvailability,
     library: Option<&SettledLibrary>,
     reported: &[Box<str>],
+    schedule: BuildSchedule,
     controls: super::BuildControls<'_>,
 ) -> Result<(ResolvedSemanticModel, ParsedSources, SemanticPhaseDurations), crate::BuildFailure> {
     let identities: Vec<_> = storage
@@ -1011,7 +1058,7 @@ pub(crate) fn build_model(
     let started = std::time::Instant::now();
     controls.checkpoint(crate::ConstructionPhase::Indexing)?;
     let (indexed, sources) = evaluated
-        .index()
+        .index(schedule)
         .map_err(|error| failure(crate::ConstructionPhase::Indexing, error))?;
     let indexing = started.elapsed();
     let started = std::time::Instant::now();

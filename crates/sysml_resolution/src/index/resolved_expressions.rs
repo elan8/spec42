@@ -38,6 +38,7 @@ use crate::model::DeclarationId;
 use crate::model::DocumentIdx;
 use crate::model::ReferenceKind;
 use crate::model::SymbolPathId;
+use crate::pipeline::schedule::BuildSchedule;
 use crate::resolve::names::EffectiveScopeIndex;
 use crate::resolve::results::{ResolutionError, ResolutionResults, ResolutionStatus};
 use crate::OccurrenceRole;
@@ -77,16 +78,29 @@ pub(crate) struct ResolvedExpressionIndex {
     pub(crate) contextual: ContextualExpressionRows,
 }
 
-type ContextualEntry = ((DeclarationId, DeclarationId), ContextualExpressionRow);
+pub(crate) type ContextualEntry = ((DeclarationId, DeclarationId), ContextualExpressionRow);
 
 /// Contextual expression rows keyed by `(context, element)`, stored as one exactly sized,
 /// key-sorted chunk per context.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct ContextualExpressionRows {
     chunks: Box<[Box<[ContextualEntry]>]>,
 }
 
 impl ContextualExpressionRows {
+    /// One key-sorted chunk per context, in ascending context order.
+    pub(crate) fn chunks_mut(&mut self) -> &mut [Box<[ContextualEntry]>] {
+        &mut self.chunks
+    }
+
+    /// Every row, in the same `(context, element)` order as [`Self::iter`].
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut ContextualExpressionRow> {
+        self.chunks
+            .iter_mut()
+            .flat_map(|chunk| chunk.iter_mut())
+            .map(|(_, row)| row)
+    }
+
     fn chunk(&self, context: DeclarationId) -> Option<usize> {
         self.chunks
             .binary_search_by_key(&context, |chunk| chunk[0].0 .0)
@@ -102,6 +116,7 @@ impl ContextualExpressionRows {
         Some(&chunk[index].1)
     }
 
+    #[cfg(test)]
     pub(crate) fn get_mut(
         &mut self,
         key: &(DeclarationId, DeclarationId),
@@ -112,6 +127,11 @@ impl ContextualExpressionRows {
         Some(&mut chunk[index].1)
     }
 
+    #[cfg(test)]
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &(DeclarationId, DeclarationId)> {
+        self.iter().map(|(key, _)| key)
+    }
+
     pub(crate) fn iter(
         &self,
     ) -> impl Iterator<Item = (&(DeclarationId, DeclarationId), &ContextualExpressionRow)> {
@@ -119,10 +139,6 @@ impl ContextualExpressionRows {
             .iter()
             .flat_map(|chunk| chunk.iter())
             .map(|(key, row)| (key, row))
-    }
-
-    pub(crate) fn keys(&self) -> impl Iterator<Item = &(DeclarationId, DeclarationId)> {
-        self.iter().map(|(key, _)| key)
     }
 
     pub(crate) fn range(
@@ -154,7 +170,10 @@ pub(crate) struct ResolvedExpressionInputs<'a> {
 
 impl ResolvedExpressionIndex {
     /// Classifies every authored constraint / calc / value expression into its resolved tree.
-    pub(crate) fn build(inputs: &ResolvedExpressionInputs<'_>) -> Result<Self, ResolutionError> {
+    pub(crate) fn build(
+        inputs: &ResolvedExpressionInputs<'_>,
+        schedule: BuildSchedule,
+    ) -> Result<Self, ResolutionError> {
         let count = inputs.storage.declarations.len();
         let mut rows: Vec<Option<ResolvedExpressionRow>> =
             std::iter::repeat_with(|| None).take(count).collect();
@@ -282,9 +301,11 @@ impl ResolvedExpressionIndex {
                 }
             }
         }
-        let mut chunks = Vec::new();
-        let mut contextual = Vec::new();
-        for context_index in 0..count {
+        let settled_ambiguous = &inputs.resolution.ambiguous_candidates[..];
+        let contexts = schedule.map_init(
+            0..count,
+            || (Vec::new(), settled_ambiguous.to_vec()),
+            |(contextual, ambiguous_candidates), context_index| {
             let context =
                 DeclarationId::from_index(context_index).map_err(|_| ResolutionError::Capacity)?;
             let members = inputs.scopes.members(Some(context));
@@ -292,7 +313,7 @@ impl ResolvedExpressionIndex {
                 .iter()
                 .any(|member| expression_elements[member.index()])
             {
-                continue;
+                return Ok(None);
             }
             let substitutions = effective_substitutions(inputs.types, members, &relevant);
             for (&element, effective) in &substitutions {
@@ -406,8 +427,7 @@ impl ResolvedExpressionIndex {
                             contextual_reference.source = context;
                             let mut candidates = Vec::new();
                             let mut next_candidates = Vec::new();
-                            let mut ambiguous_candidates =
-                                inputs.resolution.ambiguous_candidates.to_vec();
+                            ambiguous_candidates.truncate(settled_ambiguous.len());
                             let mut work = crate::resolve::results::ResolutionWork::default();
                             let status = crate::resolve::resolve_member_access_reference(
                                 &inputs.storage.declarations,
@@ -423,7 +443,7 @@ impl ResolvedExpressionIndex {
                                     memberships: None,
                                 },
                                 crate::resolve::ResolutionScratch {
-                                    ambiguous_candidates: &mut ambiguous_candidates,
+                                    ambiguous_candidates,
                                     candidates: &mut candidates,
                                     next_candidates: &mut next_candidates,
                                     work: &mut work,
@@ -506,9 +526,11 @@ impl ResolvedExpressionIndex {
                     },
                 ));
             }
-            if !contextual.is_empty() {
-                chunks.push(contextual.drain(..).collect::<Box<[_]>>());
-            }
+            Ok((!contextual.is_empty()).then(|| contextual.drain(..).collect::<Box<[_]>>()))
+        });
+        let mut chunks = Vec::new();
+        for chunk in contexts {
+            chunks.extend(chunk?);
         }
         Ok(Self {
             rows: rows.into_boxed_slice(),
