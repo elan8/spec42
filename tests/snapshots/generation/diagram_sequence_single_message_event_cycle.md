@@ -516,11 +516,6 @@ package SingleCycle {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "SingleCycle::Scenario::only::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "SingleCycle::Scenario::p"
     },
     {
@@ -551,34 +546,6 @@ package SingleCycle {
       "sourceDomain": "workspace"
     },
     {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "SingleCycle::Scenario::only",
-      "source": 8,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "SingleCycle::Scenario::only",
-      "source": 9,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "SingleCycle::Scenario::only::",
-      "source": 8,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "SingleCycle::Scenario::only::",
-      "source": 9,
-      "sourceDomain": "workspace"
-    },
-    {
       "kind": "relationship",
       "ordinal": 0,
       "relationshipKind": "containment",
@@ -598,33 +565,21 @@ package SingleCycle {
     },
     {
       "kind": "relationship",
-      "ordinal": 10,
+      "ordinal": 6,
       "relationshipKind": "containment",
       "source": 1
     },
     {
       "kind": "relationship",
-      "ordinal": 30,
+      "ordinal": 22,
       "relationshipKind": "succession",
       "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 31,
+      "ordinal": 23,
       "relationshipKind": "succession",
       "source": 2
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 6,
-      "relationshipKind": "containment",
-      "source": 3
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 8,
-      "relationshipKind": "containment",
-      "source": 3
     },
     {
       "kind": "relationship",
@@ -640,55 +595,43 @@ package SingleCycle {
     },
     {
       "kind": "relationship",
-      "ordinal": 7,
-      "relationshipKind": "containment",
-      "source": 4
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 9,
-      "relationshipKind": "containment",
-      "source": 4
-    },
-    {
-      "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "containment",
-      "source": 5
+      "source": 4
     },
     {
       "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "typing",
-      "source": 5
+      "source": 4
     },
     {
       "kind": "relationship",
       "ordinal": 5,
       "relationshipKind": "flow",
-      "source": 6
+      "source": 5
     },
     {
       "kind": "relationship",
       "ordinal": 3,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 6
     },
     {
       "kind": "relationship",
       "ordinal": 7,
       "relationshipKind": "typing",
-      "source": 7
+      "source": 6
     },
     {
       "kind": "relationship",
-      "ordinal": 11,
+      "ordinal": 7,
       "relationshipKind": "succession",
-      "source": 8
+      "source": 7
     }
   ],
   "selectedView": {
-    "reference": 9,
+    "reference": 8,
     "kind": "sequence-view",
     "name": "seq",
     "source": 13
@@ -701,9 +644,9 @@ package SingleCycle {
         "witness": [
           {
             "events": [
-              8,
-              10,
-              8
+              4,
+              6,
+              4
             ],
             "provenance": "implied",
             "source": 2,
@@ -718,45 +661,45 @@ package SingleCycle {
       {
         "kind": "containment",
         "navigation": 1,
-        "origin": 7,
+        "origin": 3,
         "provenance": "authored",
-        "reference": 15,
+        "reference": 10,
         "source": 0,
-        "target": 7
+        "target": 3
       },
       {
         "kind": "containment",
         "navigation": 3,
-        "origin": 8,
+        "origin": 4,
         "provenance": "authored",
-        "reference": 27,
-        "source": 7,
-        "target": 8
+        "reference": 18,
+        "source": 3,
+        "target": 4
       },
       {
         "kind": "containment",
         "navigation": 4,
-        "origin": 9,
+        "origin": 5,
         "provenance": "authored",
-        "reference": 16,
+        "reference": 11,
         "source": 0,
-        "target": 9
+        "target": 5
       },
       {
         "kind": "containment",
         "navigation": 6,
-        "origin": 10,
+        "origin": 6,
         "provenance": "authored",
-        "reference": 30,
-        "source": 9,
-        "target": 10
+        "reference": 21,
+        "source": 5,
+        "target": 6
       },
       {
         "kind": "containment",
         "navigation": 7,
         "origin": 2,
         "provenance": "authored",
-        "reference": 17,
+        "reference": 12,
         "source": 0,
         "target": 2
       },
@@ -765,44 +708,8 @@ package SingleCycle {
         "navigation": 8,
         "origin": 2,
         "provenance": "implied",
-        "reference": 29,
-        "source": 8,
-        "target": 10
-      },
-      {
-        "kind": "containment",
-        "navigation": 8,
-        "origin": 3,
-        "provenance": "authored",
-        "reference": 21,
-        "source": 2,
-        "target": 3
-      },
-      {
-        "kind": "containment",
-        "navigation": 8,
-        "origin": 4,
-        "provenance": "authored",
-        "reference": 25,
-        "source": 3,
-        "target": 4
-      },
-      {
-        "kind": "containment",
-        "navigation": 9,
-        "origin": 5,
-        "provenance": "authored",
-        "reference": 22,
-        "source": 2,
-        "target": 5
-      },
-      {
-        "kind": "containment",
-        "navigation": 9,
-        "origin": 6,
-        "provenance": "authored",
-        "reference": 26,
-        "source": 5,
+        "reference": 20,
+        "source": 4,
         "target": 6
       },
       {
@@ -810,7 +717,7 @@ package SingleCycle {
         "navigation": 10,
         "origin": 1,
         "provenance": "authored",
-        "reference": 18,
+        "reference": 13,
         "source": 0,
         "target": 1
       },
@@ -819,9 +726,9 @@ package SingleCycle {
         "navigation": 11,
         "origin": 1,
         "provenance": "implied",
-        "reference": 32,
-        "source": 10,
-        "target": 8
+        "reference": 23,
+        "source": 6,
+        "target": 4
       }
     ],
     "exposedRoots": [
@@ -833,8 +740,8 @@ package SingleCycle {
         2
       ],
       "participants": [
-        7,
-        9
+        3,
+        5
       ]
     },
     "nodes": [
@@ -843,8 +750,8 @@ package SingleCycle {
           {
             "kind": "parts",
             "members": [
-              7,
-              9
+              3,
+              5
             ],
             "provenance": "direct"
           },
@@ -884,7 +791,7 @@ package SingleCycle {
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:53ff0f01f56afe10b40c38cfc0189e8519c42ab448ab387608837a685d6801f2",
-        "reference": 10,
+        "reference": 9,
         "source": 10,
         "stateSubaction": null,
         "successionGuard": null,
@@ -912,87 +819,11 @@ package SingleCycle {
         }
       },
       {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:5d7f764962dae33b53a9b5f75a358ac1e5d91186fec247fd53b703015025025d",
-        "reference": 11,
-        "source": 8,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 3,
-        "presentationKey": "p:2fb44d20ce929849f40b604cb15b3592f2e7f5137064aa79d1b1469050717abe",
-        "reference": 13,
-        "source": 8,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:b88b46c37732ce853f1677edbe23ee31383a344d84762e7949f146ee5434a05f",
-        "reference": 12,
-        "source": 9,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 5,
-        "presentationKey": "p:2dab827aa56a031dabc9648da561321a5662298afd5dfdddb976640e4de25594",
-        "reference": 14,
-        "source": 9,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
         "compartments": [
           {
             "kind": "occurrences",
             "members": [
-              8
+              4
             ],
             "provenance": "direct"
           }
@@ -1006,7 +837,7 @@ package SingleCycle {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:af69f3e4bacd4b229a0e0f25de70380e3bc8497ad4bdfb31864eb3a5d5314a73",
-        "reference": 5,
+        "reference": 4,
         "source": 1,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1029,9 +860,9 @@ package SingleCycle {
         "multiplicity": null,
         "name": "sendEvent",
         "notationRole": "usage",
-        "owner": 7,
+        "owner": 3,
         "presentationKey": "p:24c4f18f9537c6884981a3aeade006f56312abb1bbcf2c641d43f8dc38e8f7bb",
-        "reference": 6,
+        "reference": 5,
         "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1044,7 +875,7 @@ package SingleCycle {
           {
             "kind": "occurrences",
             "members": [
-              10
+              6
             ],
             "provenance": "direct"
           }
@@ -1058,7 +889,7 @@ package SingleCycle {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:1964cb706119df2afe52f9639724eb43efd3b349f0092ea7b5762c899d692e5d",
-        "reference": 7,
+        "reference": 6,
         "source": 4,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1081,9 +912,9 @@ package SingleCycle {
         "multiplicity": null,
         "name": "receiveEvent",
         "notationRole": "usage",
-        "owner": 9,
+        "owner": 5,
         "presentationKey": "p:ef11da8d0f9ec2e5d0870f6282100ab6dfed0c734eae3e191cbef80286f400ad",
-        "reference": 8,
+        "reference": 7,
         "source": 6,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1097,8 +928,8 @@ package SingleCycle {
         "kind": "typing",
         "navigation": 2,
         "provenance": "authored",
-        "reference": 28,
-        "source": 7,
+        "reference": 19,
+        "source": 3,
         "target": {
           "reference": 0,
           "status": "resolved"
@@ -1108,8 +939,8 @@ package SingleCycle {
         "kind": "typing",
         "navigation": 5,
         "provenance": "authored",
-        "reference": 31,
-        "source": 9,
+        "reference": 22,
+        "source": 5,
         "target": {
           "reference": 0,
           "status": "resolved"
@@ -1119,10 +950,10 @@ package SingleCycle {
         "kind": "flowSource",
         "navigation": 8,
         "provenance": "authored",
-        "reference": 23,
+        "reference": 16,
         "source": 2,
         "target": {
-          "node": 8,
+          "node": 4,
           "status": "resolved"
         }
       },
@@ -1130,10 +961,10 @@ package SingleCycle {
         "kind": "flowTarget",
         "navigation": 9,
         "provenance": "authored",
-        "reference": 24,
+        "reference": 17,
         "source": 2,
         "target": {
-          "node": 10,
+          "node": 6,
           "status": "resolved"
         }
       },
@@ -1141,10 +972,10 @@ package SingleCycle {
         "kind": "succession",
         "navigation": 11,
         "provenance": "authored",
-        "reference": 19,
+        "reference": 14,
         "source": 1,
         "target": {
-          "node": 10,
+          "node": 6,
           "status": "resolved"
         }
       },
@@ -1152,10 +983,10 @@ package SingleCycle {
         "kind": "succession",
         "navigation": 12,
         "provenance": "authored",
-        "reference": 20,
+        "reference": 15,
         "source": 1,
         "target": {
-          "node": 8,
+          "node": 4,
           "status": "resolved"
         }
       }
@@ -1163,8 +994,8 @@ package SingleCycle {
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        7,
-        9
+        3,
+        5
       ],
       "messages": [
         {
@@ -1176,11 +1007,11 @@ package SingleCycle {
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 7,
+            "lifeline": 3,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 9,
+            "lifeline": 5,
             "status": "resolved"
           }
         }
