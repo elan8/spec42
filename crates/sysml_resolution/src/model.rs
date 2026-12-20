@@ -1526,10 +1526,26 @@ impl ReferenceKind {
 }
 
 /// Unit evidence used by the folding algebra. The authored spelling travels separately.
+///
+/// A unit is one resolved unit (`m`), or a product of resolved units with integer exponents
+/// (`m^2`, `m/s`) that a multiplication or division of quantities produces. Units are identified,
+/// not converted: `m` and `mm` stay different units, so a product only combines the units it is
+/// given.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct QuantityUnit {
     pub(crate) text: String,
     pub(crate) binding: QuantityUnitBinding,
+    /// The factors of a product unit, sorted by declaration. Empty for a single unit, whose
+    /// `binding` carries it.
+    pub(crate) product: Vec<UnitFactor>,
+}
+
+/// One resolved unit raised to a non-zero integer power, with its authored spelling.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct UnitFactor {
+    pub(crate) unit: DeclarationId,
+    pub(crate) exponent: i32,
+    pub(crate) text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1539,7 +1555,25 @@ pub(crate) enum QuantityUnitBinding {
     Unsupported,
 }
 
+/// The unit of a product or quotient of two quantities.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CombinedUnit {
+    /// Every unit cancelled: the result is a plain number.
+    Dimensionless,
+    Unit(QuantityUnit),
+}
+
 impl QuantityUnit {
+    /// A single resolved unit.
+    pub(crate) fn single(text: String, unit: DeclarationId) -> Self {
+        Self {
+            text,
+            binding: QuantityUnitBinding::Resolved(unit),
+            product: Vec::new(),
+        }
+    }
+
+    /// The identity of a single resolved unit; a product has none.
     pub(crate) fn identity(&self) -> Option<DeclarationId> {
         match self.binding {
             QuantityUnitBinding::Resolved(id) => Some(id),
@@ -1547,9 +1581,111 @@ impl QuantityUnit {
         }
     }
 
+    /// The unit as resolved factors, or `None` when any part of it is unresolved.
+    pub(crate) fn factors(&self) -> Option<Vec<UnitFactor>> {
+        if !self.product.is_empty() {
+            return Some(self.product.clone());
+        }
+        self.identity().map(|unit| {
+            vec![UnitFactor {
+                unit,
+                exponent: 1,
+                text: self.text.clone(),
+            }]
+        })
+    }
+
     pub(crate) fn same_unit(&self, other: &Self) -> bool {
-        self.identity()
-            .is_some_and(|id| other.identity() == Some(id))
+        match (self.factors(), other.factors()) {
+            (Some(left), Some(right)) => {
+                left.len() == right.len()
+                    && left
+                        .iter()
+                        .zip(&right)
+                        .all(|(l, r)| l.unit == r.unit && l.exponent == r.exponent)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether this unit is resolved, alone or as a product.
+    pub(crate) fn is_resolved(&self) -> bool {
+        self.factors().is_some()
+    }
+
+    /// The unit of `self * other` (`divide` false) or `self / other` (`divide` true), or `None`
+    /// when either unit is unresolved.
+    pub(crate) fn combined(&self, other: &Self, divide: bool) -> Option<CombinedUnit> {
+        let mut factors = self.factors()?;
+        for factor in other.factors()? {
+            let exponent = if divide {
+                -factor.exponent
+            } else {
+                factor.exponent
+            };
+            match factors.iter_mut().find(|known| known.unit == factor.unit) {
+                Some(known) => known.exponent += exponent,
+                None => factors.push(UnitFactor { exponent, ..factor }),
+            }
+        }
+        Some(Self::from_factors(factors))
+    }
+
+    /// The unit `1 / self`, or `None` when it is unresolved.
+    pub(crate) fn inverse(&self) -> Option<CombinedUnit> {
+        let factors = self
+            .factors()?
+            .into_iter()
+            .map(|factor| UnitFactor {
+                exponent: -factor.exponent,
+                ..factor
+            })
+            .collect();
+        Some(Self::from_factors(factors))
+    }
+
+    fn from_factors(mut factors: Vec<UnitFactor>) -> CombinedUnit {
+        factors.retain(|factor| factor.exponent != 0);
+        factors.sort_by_key(|factor| factor.unit);
+        match factors.as_slice() {
+            [] => CombinedUnit::Dimensionless,
+            [only] if only.exponent == 1 => {
+                CombinedUnit::Unit(Self::single(only.text.clone(), only.unit))
+            }
+            _ => CombinedUnit::Unit(Self {
+                text: render_unit(&factors),
+                binding: QuantityUnitBinding::Unsupported,
+                product: factors,
+            }),
+        }
+    }
+}
+
+/// The spelling of a product unit: `m^2`, `m/s`, `kg*m/s^2`, `1/s`.
+fn render_unit(factors: &[UnitFactor]) -> String {
+    let part = |factor: &UnitFactor| match factor.exponent.abs() {
+        1 => factor.text.clone(),
+        power => format!("{}^{power}", factor.text),
+    };
+    let numerator: Vec<String> = factors
+        .iter()
+        .filter(|factor| factor.exponent > 0)
+        .map(part)
+        .collect();
+    let denominator: Vec<String> = factors
+        .iter()
+        .filter(|factor| factor.exponent < 0)
+        .map(part)
+        .collect();
+    let top = if numerator.is_empty() {
+        "1".to_owned()
+    } else {
+        numerator.join("*")
+    };
+    match denominator.as_slice() {
+        [] => top,
+        [only] => format!("{top}/{only}"),
+        many => format!("{top}/({})", many.join("*")),
     }
 }
 

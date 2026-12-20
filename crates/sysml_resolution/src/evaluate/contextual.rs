@@ -32,6 +32,7 @@ fn scalar(value: &EvaluatedScalar, identity: Option<DeclarationId>) -> Evaluated
                     QuantityUnitBinding::Unsupported,
                     QuantityUnitBinding::Resolved,
                 ),
+                product: Vec::new(),
             },
         ),
     }
