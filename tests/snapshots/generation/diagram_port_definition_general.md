@@ -126,15 +126,6 @@ package M {
       "document": 0,
       "range": [
         1,
-        4,
-        1,
-        15
-      ]
-    },
-    {
-      "document": 0,
-      "range": [
-        1,
         13,
         1,
         14
@@ -160,43 +151,20 @@ package M {
       "document": 0,
       "kind": "qualified-name",
       "qualifiedName": "M::g"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "ConjugatedPortDefinition",
-      "ownerQualifiedName": "M::P",
-      "source": 0,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 0,
-      "relationshipKind": "containment",
-      "source": 0
     }
   ],
   "selectedView": {
     "reference": 1,
     "kind": "general-view",
     "name": "g",
-    "source": 2
+    "source": 1
   },
   "completeness": {
     "status": "complete",
     "reasons": []
   },
   "projection": {
-    "edges": [
-      {
-        "kind": "containment",
-        "navigation": 0,
-        "origin": 1,
-        "provenance": "authored",
-        "reference": 3,
-        "source": 0,
-        "target": 1
-      }
-    ],
+    "edges": [],
     "exposedRoots": [
       0
     ],
@@ -219,25 +187,6 @@ package M {
         "owner": null,
         "presentationKey": "p:feaf1ddf3327cc57d0886a2ae69581f175a277917681218546047e777fca7de6",
         "reference": 0,
-        "source": 1,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "ConjugatedPortDefinition",
-        "multiplicity": null,
-        "name": "~P",
-        "notationRole": "definition",
-        "owner": 0,
-        "presentationKey": "p:e61e6db2411330b165be61348f8573c45777e0bfdc5daba02af17e4b394854a4",
-        "reference": 2,
         "source": 0,
         "stateSubaction": null,
         "successionGuard": null,
