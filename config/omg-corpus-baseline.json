@@ -189,21 +189,6 @@
         {
           "file": "09-Verification/9-Verification-simplified.sysml",
           "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 78,
-              "character": 11
-            },
-            "end": {
-              "line": 78,
-              "character": 26
-            }
-          }
-        },
-        {
-          "file": "09-Verification/9-Verification-simplified.sysml",
-          "severity": 2,
           "code": "unresolved_reference",
           "range": {
             "start": {
@@ -960,21 +945,6 @@
         {
           "file": "Flashlight Example/Flashlight Example.sysml",
           "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 22,
-              "character": 11
-            },
-            "end": {
-              "line": 22,
-              "character": 40
-            }
-          }
-        },
-        {
-          "file": "Flashlight Example/Flashlight Example.sysml",
-          "severity": 2,
           "code": "unresolved_reference",
           "range": {
             "start": {
@@ -1359,21 +1329,6 @@
             "end": {
               "line": 22,
               "character": 15
-            }
-          }
-        },
-        {
-          "file": "Simple Tests/UseCaseTest.sysml",
-          "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 33,
-              "character": 10
-            },
-            "end": {
-              "line": 33,
-              "character": 11
             }
           }
         },
@@ -2295,36 +2250,6 @@
         {
           "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
           "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 1239,
-              "character": 24
-            },
-            "end": {
-              "line": 1239,
-              "character": 33
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 1447,
-              "character": 20
-            },
-            "end": {
-              "line": 1447,
-              "character": 38
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 2,
           "code": "subsetting_target_not_accessible",
           "range": {
             "start": {
@@ -2790,21 +2715,6 @@
             "end": {
               "line": 40,
               "character": 83
-            }
-          }
-        },
-        {
-          "file": "34. Verification/Verification Case Usage Example.sysml",
-          "severity": 2,
-          "code": "perform_target_invalid_kind",
-          "range": {
-            "start": {
-              "line": 15,
-              "character": 10
-            },
-            "end": {
-              "line": 15,
-              "character": 25
             }
           }
         },
