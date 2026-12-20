@@ -6,38 +6,71 @@ export interface Doc42Result {
   file: string;
   title: string;
   project: string;
+  name?: string;
 }
 
 export class Doc42Preview implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
-  private file?: string;
+  private result?: Doc42Result;
+  private pending?: { result: Doc42Result; url: string; status: string };
+  private live = false;
+  private liveStatus = "";
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(private readonly extensionUri: vscode.Uri, private readonly outputRoot: string,
+    private readonly onLive: (result: Doc42Result, enabled: boolean) => void,
+    private readonly onClose: () => void, private readonly onDisplayed: () => void) {}
 
   open(result: Doc42Result): void {
-    if (this.panel && this.file === result.file) {
+    if (this.panel && this.result?.file === result.file) {
       this.panel.reveal();
       return;
     }
     this.dispose();
     const file = vscode.Uri.file(result.file);
     const assets = vscode.Uri.joinPath(this.extensionUri, "media", "pdfjs");
-    const panel = vscode.window.createWebviewPanel("spec42.doc42Preview", result.title, vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel("spec42.doc42Preview", result.title, {
+      viewColumn: vscode.ViewColumn.Beside, preserveFocus: true,
+    }, {
       enableScripts: true,
-      localResourceRoots: [assets, vscode.Uri.file(dirname(result.file))],
+      retainContextWhenHidden: true,
+      localResourceRoots: [assets, vscode.Uri.file(this.outputRoot)],
     });
     this.panel = panel;
-    this.file = result.file;
+    this.result = result;
+    const visibility = panel.onDidChangeViewState(event => {
+      if (!event.webviewPanel.visible) return;
+      this.sendStatus();
+      if (this.pending) this.sendPdf();
+    });
     const messages = panel.webview.onDidReceiveMessage(async (message: unknown) => {
       try {
+        const result = this.result;
+        if (!result) return;
+        const file = vscode.Uri.file(result.file);
         if (message === "save") {
+          const contents = await vscode.workspace.fs.readFile(file);
           const destination = await vscode.window.showSaveDialog({
             defaultUri: vscode.Uri.file(join(result.project, basename(result.file))),
             filters: { PDF: ["pdf"] },
           });
-          if (destination) await vscode.workspace.fs.copy(file, destination, { overwrite: true });
+          if (destination) await vscode.workspace.fs.writeFile(destination, contents);
         } else if (message === "open" && !await vscode.env.openExternal(file)) {
           throw new Error("No external PDF viewer could be opened. Use Save As to copy the file.");
+        } else if (message === "live" && result.name) {
+          this.onLive(result, !this.live);
+        } else if (message === "ready") {
+          this.sendStatus();
+          if (this.pending) this.sendPdf();
+        } else if (typeof message === "object" && message !== null && "type" in message && "url" in message && this.pending && this.pending.url === message.url) {
+          if (message.type === "displayed") {
+            this.result = this.pending.result;
+            panel.title = this.result.title;
+            if (this.liveStatus === "Displaying…") this.setLiveStatus(this.pending.status);
+          } else if (message.type === "display-error") {
+            if (this.liveStatus === "Displaying…") this.setLiveStatus("Stale · PDF could not be displayed");
+          } else return;
+          this.pending = undefined;
+          this.onDisplayed();
         }
       } catch (error) {
         void vscode.window.showErrorMessage(`Doc42: ${error instanceof Error ? error.message : String(error)}`);
@@ -45,8 +78,13 @@ export class Doc42Preview implements vscode.Disposable {
     });
     panel.onDidDispose(() => {
       messages.dispose();
+      visibility.dispose();
       this.panel = undefined;
-      this.file = undefined;
+      this.result = undefined;
+      this.pending = undefined;
+      this.live = false;
+      this.liveStatus = "";
+      this.onClose();
     });
 
     const nonce = randomBytes(16).toString("hex");
@@ -70,6 +108,7 @@ export class Doc42Preview implements vscode.Disposable {
     button:disabled { opacity: .5; cursor: default; }
     button[aria-pressed="true"] { border-color: var(--vscode-focusBorder); }
     #status { flex: 1; }
+    #live-status { color: var(--vscode-descriptionForeground); }
     #zoom-level { min-width: 4em; text-align: center; }
     #viewport { flex: 1; min-height: 0; position: relative; overflow: auto; overflow-anchor: none; scrollbar-gutter: stable; background: var(--vscode-editorWidget-background); }
     #viewport:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
@@ -88,6 +127,7 @@ export class Doc42Preview implements vscode.Disposable {
       <button id="zoom-in" aria-label="Zoom in" disabled>+</button>
     </div>
     <span id="status" role="status">Loading PDF…</span>
+    ${result.name ? '<button id="live" aria-pressed="false" title="Automatically regenerate when project inputs are saved">Live Preview</button><span id="live-status" role="status"></span>' : ''}
     <button id="save">Save As…</button>
     <button id="open">Open Externally</button>
   </header>
@@ -102,6 +142,35 @@ export class Doc42Preview implements vscode.Disposable {
   }
 
   invalidate(files: string[]): void {
-    if (this.file && files.includes(this.file)) this.dispose();
+    if (this.result && files.includes(this.result.file)) this.dispose();
+  }
+
+  setLive(enabled: boolean): void {
+    this.live = enabled;
+    this.setLiveStatus(enabled ? "Updating…" : "");
+  }
+
+  setLiveStatus(status: string): void {
+    this.liveStatus = status;
+    this.sendStatus();
+  }
+
+  private sendStatus(): void {
+    void this.panel?.webview.postMessage({ type: "live-status", enabled: this.live, status: this.liveStatus });
+  }
+
+  update(result: Doc42Result, status: string): void {
+    if (!this.panel) return;
+    this.pending = { result, status, url: this.panel.webview.asWebviewUri(vscode.Uri.file(result.file)).toString() };
+    this.setLiveStatus("Displaying…");
+    this.sendPdf();
+  }
+
+  private sendPdf(): void {
+    void this.panel?.webview.postMessage({ type: "pdf", url: this.pending?.url });
+  }
+
+  retains(directory: string): boolean {
+    return [this.result, this.pending?.result].some(result => result && dirname(result.file) === directory);
   }
 }

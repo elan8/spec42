@@ -41,6 +41,11 @@ pub enum Command {
     /// List the model's diagram views, or render one as SVG or as its diagram product JSON.
     Diagram(DiagramArgs),
     Doctor(DoctorArgs),
+    /// Print the library directories declared in a project's spec42.toml as JSON.
+    ProjectLibraryPaths {
+        /// Directory containing the project configuration.
+        root: PathBuf,
+    },
     /// Explain a diagnostic code.
     ExplainDiagnostic(ExplainDiagnosticArgs),
     /// Validation summary plus a read-only, schema-versioned JSON export of a publication's
