@@ -1029,11 +1029,6 @@ package Seq {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "Seq::Scenario::ackMsg::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "Seq::Scenario::p"
     },
     {
@@ -1050,11 +1045,6 @@ package Seq {
       "document": 0,
       "kind": "qualified-name",
       "qualifiedName": "Seq::Scenario::pressMsg"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
-      "qualifiedName": "Seq::Scenario::pressMsg::"
     },
     {
       "document": 0,
@@ -1094,11 +1084,6 @@ package Seq {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "Seq::Scenario::telemetryMsg::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "Seq::seq"
     },
     {
@@ -1106,90 +1091,6 @@ package Seq {
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "Seq::Scenario",
       "source": 25,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::ackMsg",
-      "source": 15,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::ackMsg",
-      "source": 16,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::ackMsg::",
-      "source": 15,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::ackMsg::",
-      "source": 16,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::pressMsg",
-      "source": 19,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::pressMsg",
-      "source": 20,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::pressMsg::",
-      "source": 19,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::pressMsg::",
-      "source": 20,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::telemetryMsg",
-      "source": 23,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Seq::Scenario::telemetryMsg",
-      "source": 24,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::telemetryMsg::",
-      "source": 23,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Seq::Scenario::telemetryMsg::",
-      "source": 24,
       "sourceDomain": "workspace"
     },
     {
@@ -1224,13 +1125,13 @@ package Seq {
     },
     {
       "kind": "relationship",
-      "ordinal": 20,
+      "ordinal": 16,
       "relationshipKind": "containment",
       "source": 6
     },
     {
       "kind": "relationship",
-      "ordinal": 26,
+      "ordinal": 18,
       "relationshipKind": "containment",
       "source": 6
     },
@@ -1245,18 +1146,6 @@ package Seq {
       "ordinal": 30,
       "relationshipKind": "succession",
       "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 16,
-      "relationshipKind": "containment",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 18,
-      "relationshipKind": "containment",
-      "source": 8
     },
     {
       "kind": "relationship",
@@ -1278,199 +1167,139 @@ package Seq {
     },
     {
       "kind": "relationship",
-      "ordinal": 17,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 19,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "containment",
-      "source": 10
+      "source": 9
     },
     {
       "kind": "relationship",
       "ordinal": 3,
       "relationshipKind": "containment",
-      "source": 10
+      "source": 9
     },
     {
       "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "typing",
-      "source": 10
+      "source": 9
     },
     {
       "kind": "relationship",
-      "ordinal": 21,
+      "ordinal": 17,
       "relationshipKind": "flow",
-      "source": 12
+      "source": 11
     },
     {
       "kind": "relationship",
       "ordinal": 2,
       "relationshipKind": "succession",
+      "source": 11
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 41,
+      "relationshipKind": "flowPayloadType",
       "source": 12
     },
     {
       "kind": "relationship",
-      "ordinal": 22,
-      "relationshipKind": "containment",
-      "source": 13
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 24,
-      "relationshipKind": "containment",
-      "source": 13
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 49,
-      "relationshipKind": "flowPayloadType",
-      "source": 13
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 50,
+      "ordinal": 42,
       "relationshipKind": "flowSource",
-      "source": 13
+      "source": 12
     },
     {
       "kind": "relationship",
-      "ordinal": 51,
+      "ordinal": 43,
       "relationshipKind": "flowTarget",
-      "source": 13
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 23,
-      "relationshipKind": "containment",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 25,
-      "relationshipKind": "containment",
-      "source": 14
+      "source": 12
     },
     {
       "kind": "relationship",
       "ordinal": 5,
       "relationshipKind": "containment",
-      "source": 15
+      "source": 13
     },
     {
       "kind": "relationship",
       "ordinal": 6,
       "relationshipKind": "containment",
-      "source": 15
+      "source": 13
     },
     {
       "kind": "relationship",
       "ordinal": 8,
       "relationshipKind": "containment",
-      "source": 15
+      "source": 13
     },
     {
       "kind": "relationship",
       "ordinal": 10,
       "relationshipKind": "typing",
-      "source": 15
+      "source": 13
     },
     {
       "kind": "relationship",
       "ordinal": 7,
       "relationshipKind": "succession",
-      "source": 16
+      "source": 14
     },
     {
       "kind": "relationship",
-      "ordinal": 27,
+      "ordinal": 19,
       "relationshipKind": "flow",
-      "source": 17
+      "source": 15
     },
     {
       "kind": "relationship",
       "ordinal": 9,
       "relationshipKind": "succession",
-      "source": 17
+      "source": 15
     },
     {
       "kind": "relationship",
       "ordinal": 13,
       "relationshipKind": "succession",
-      "source": 17
+      "source": 15
     },
     {
       "kind": "relationship",
       "ordinal": 15,
       "relationshipKind": "flow",
-      "source": 18
+      "source": 16
     },
     {
       "kind": "relationship",
       "ordinal": 11,
       "relationshipKind": "containment",
-      "source": 19
+      "source": 17
     },
     {
       "kind": "relationship",
       "ordinal": 22,
       "relationshipKind": "typing",
+      "source": 17
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 50,
+      "relationshipKind": "flowPayloadType",
       "source": 19
     },
     {
       "kind": "relationship",
-      "ordinal": 28,
-      "relationshipKind": "containment",
-      "source": 21
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 30,
-      "relationshipKind": "containment",
-      "source": 21
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 66,
-      "relationshipKind": "flowPayloadType",
-      "source": 21
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 67,
+      "ordinal": 51,
       "relationshipKind": "flowSource",
-      "source": 21
+      "source": 19
     },
     {
       "kind": "relationship",
-      "ordinal": 68,
+      "ordinal": 52,
       "relationshipKind": "flowTarget",
-      "source": 21
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 29,
-      "relationshipKind": "containment",
-      "source": 22
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 31,
-      "relationshipKind": "containment",
-      "source": 22
+      "source": 19
     }
   ],
   "selectedView": {
-    "reference": 23,
+    "reference": 20,
     "kind": "sequence-view",
     "name": "seq",
     "source": 28
@@ -1483,9 +1312,9 @@ package Seq {
         "witness": [
           {
             "events": [
-              22,
-              21,
-              22
+              10,
+              9,
+              10
             ],
             "provenance": "implied",
             "source": 2,
@@ -1498,13 +1327,13 @@ package Seq {
         "witness": [
           {
             "events": [
-              21,
-              22,
-              21
+              9,
+              10,
+              9
             ],
             "provenance": "implied",
-            "source": 12,
-            "target": 12
+            "source": 4,
+            "target": 4
           }
         ]
       }
@@ -1515,117 +1344,117 @@ package Seq {
       {
         "kind": "containment",
         "navigation": 1,
-        "origin": 17,
+        "origin": 5,
         "provenance": "authored",
-        "reference": 37,
+        "reference": 22,
         "source": 0,
-        "target": 17
+        "target": 5
       },
       {
         "kind": "containment",
         "navigation": 4,
-        "origin": 18,
+        "origin": 6,
         "provenance": "authored",
-        "reference": 53,
-        "source": 17,
-        "target": 18
+        "reference": 34,
+        "source": 5,
+        "target": 6
       },
       {
         "kind": "succession",
         "navigation": 4,
-        "origin": 18,
+        "origin": 6,
         "provenance": "authored",
-        "reference": 57,
-        "source": 19,
-        "target": 18
+        "reference": 38,
+        "source": 7,
+        "target": 6
       },
       {
         "kind": "containment",
         "navigation": 3,
-        "origin": 19,
+        "origin": 7,
         "provenance": "authored",
-        "reference": 54,
-        "source": 17,
-        "target": 19
+        "reference": 35,
+        "source": 5,
+        "target": 7
       },
       {
         "kind": "containment",
         "navigation": 5,
-        "origin": 20,
+        "origin": 8,
         "provenance": "authored",
-        "reference": 38,
+        "reference": 23,
         "source": 0,
-        "target": 20
+        "target": 8
       },
       {
         "kind": "containment",
         "navigation": 7,
-        "origin": 21,
+        "origin": 9,
         "provenance": "authored",
-        "reference": 65,
-        "source": 20,
-        "target": 21
+        "reference": 42,
+        "source": 8,
+        "target": 9
       },
       {
         "kind": "containment",
         "navigation": 8,
-        "origin": 22,
+        "origin": 10,
         "provenance": "authored",
-        "reference": 66,
-        "source": 20,
-        "target": 22
+        "reference": 43,
+        "source": 8,
+        "target": 10
       },
       {
         "kind": "succession",
         "navigation": 8,
-        "origin": 22,
+        "origin": 10,
         "provenance": "authored",
-        "reference": 69,
-        "source": 21,
-        "target": 22
+        "reference": 46,
+        "source": 9,
+        "target": 10
       },
       {
         "kind": "containment",
         "navigation": 9,
-        "origin": 23,
+        "origin": 11,
         "provenance": "authored",
-        "reference": 67,
-        "source": 20,
-        "target": 23
+        "reference": 44,
+        "source": 8,
+        "target": 11
       },
       {
         "kind": "succession",
         "navigation": 9,
-        "origin": 23,
+        "origin": 11,
         "provenance": "authored",
-        "reference": 71,
-        "source": 22,
-        "target": 23
+        "reference": 48,
+        "source": 10,
+        "target": 11
       },
       {
         "kind": "containment",
         "navigation": 10,
-        "origin": 24,
+        "origin": 12,
         "provenance": "authored",
-        "reference": 39,
+        "reference": 24,
         "source": 0,
-        "target": 24
+        "target": 12
       },
       {
         "kind": "containment",
         "navigation": 12,
-        "origin": 25,
+        "origin": 13,
         "provenance": "authored",
-        "reference": 74,
-        "source": 24,
-        "target": 25
+        "reference": 51,
+        "source": 12,
+        "target": 13
       },
       {
         "kind": "containment",
         "navigation": 25,
         "origin": 1,
         "provenance": "authored",
-        "reference": 40,
+        "reference": 25,
         "source": 0,
         "target": 1
       },
@@ -1634,124 +1463,52 @@ package Seq {
         "navigation": 26,
         "origin": 1,
         "provenance": "implied",
-        "reference": 72,
-        "source": 22,
-        "target": 21
-      },
-      {
-        "kind": "containment",
-        "navigation": 13,
-        "origin": 7,
-        "provenance": "authored",
-        "reference": 41,
-        "source": 0,
-        "target": 7
-      },
-      {
-        "kind": "flow",
-        "navigation": 14,
-        "origin": 7,
-        "provenance": "implied",
-        "reference": 73,
-        "source": 23,
-        "target": 18
-      },
-      {
-        "kind": "containment",
-        "navigation": 15,
-        "origin": 8,
-        "provenance": "authored",
-        "reference": 46,
-        "source": 7,
-        "target": 8
-      },
-      {
-        "kind": "containment",
-        "navigation": 15,
-        "origin": 9,
-        "provenance": "authored",
-        "reference": 51,
-        "source": 8,
+        "reference": 49,
+        "source": 10,
         "target": 9
       },
       {
         "kind": "containment",
-        "navigation": 16,
-        "origin": 10,
+        "navigation": 13,
+        "origin": 3,
         "provenance": "authored",
-        "reference": 47,
-        "source": 7,
-        "target": 10
+        "reference": 26,
+        "source": 0,
+        "target": 3
       },
       {
-        "kind": "containment",
-        "navigation": 16,
-        "origin": 11,
-        "provenance": "authored",
-        "reference": 52,
-        "source": 10,
-        "target": 11
+        "kind": "flow",
+        "navigation": 14,
+        "origin": 3,
+        "provenance": "implied",
+        "reference": 50,
+        "source": 11,
+        "target": 6
       },
       {
         "kind": "containment",
         "navigation": 17,
-        "origin": 12,
+        "origin": 4,
         "provenance": "authored",
-        "reference": 42,
+        "reference": 27,
         "source": 0,
-        "target": 12
+        "target": 4
       },
       {
         "kind": "flow",
         "navigation": 18,
-        "origin": 12,
+        "origin": 4,
         "provenance": "implied",
-        "reference": 56,
-        "source": 19,
-        "target": 21
-      },
-      {
-        "kind": "containment",
-        "navigation": 19,
-        "origin": 13,
-        "provenance": "authored",
-        "reference": 58,
-        "source": 12,
-        "target": 13
-      },
-      {
-        "kind": "containment",
-        "navigation": 19,
-        "origin": 14,
-        "provenance": "authored",
-        "reference": 63,
-        "source": 13,
-        "target": 14
-      },
-      {
-        "kind": "containment",
-        "navigation": 20,
-        "origin": 15,
-        "provenance": "authored",
-        "reference": 59,
-        "source": 12,
-        "target": 15
-      },
-      {
-        "kind": "containment",
-        "navigation": 20,
-        "origin": 16,
-        "provenance": "authored",
-        "reference": 64,
-        "source": 15,
-        "target": 16
+        "reference": 37,
+        "source": 7,
+        "target": 9
       },
       {
         "kind": "containment",
         "navigation": 21,
         "origin": 2,
         "provenance": "authored",
-        "reference": 43,
+        "reference": 28,
         "source": 0,
         "target": 2
       },
@@ -1760,45 +1517,9 @@ package Seq {
         "navigation": 22,
         "origin": 2,
         "provenance": "implied",
-        "reference": 70,
-        "source": 22,
-        "target": 25
-      },
-      {
-        "kind": "containment",
-        "navigation": 23,
-        "origin": 3,
-        "provenance": "authored",
-        "reference": 76,
-        "source": 2,
-        "target": 3
-      },
-      {
-        "kind": "containment",
-        "navigation": 23,
-        "origin": 4,
-        "provenance": "authored",
-        "reference": 81,
-        "source": 3,
-        "target": 4
-      },
-      {
-        "kind": "containment",
-        "navigation": 24,
-        "origin": 5,
-        "provenance": "authored",
-        "reference": 77,
-        "source": 2,
-        "target": 5
-      },
-      {
-        "kind": "containment",
-        "navigation": 24,
-        "origin": 6,
-        "provenance": "authored",
-        "reference": 82,
-        "source": 5,
-        "target": 6
+        "reference": 47,
+        "source": 10,
+        "target": 13
       }
     ],
     "exposedRoots": [
@@ -1808,13 +1529,13 @@ package Seq {
     "metadata": {
       "messages": [
         2,
-        7,
-        12
+        3,
+        4
       ],
       "participants": [
-        17,
-        20,
-        24
+        5,
+        8,
+        12
       ]
     },
     "nodes": [
@@ -1823,9 +1544,9 @@ package Seq {
           {
             "kind": "parts",
             "members": [
-              17,
-              20,
-              24
+              5,
+              8,
+              12
             ],
             "provenance": "direct"
           },
@@ -1833,8 +1554,8 @@ package Seq {
             "kind": "connections",
             "members": [
               2,
-              7,
-              12
+              3,
+              4
             ],
             "provenance": "direct"
           }
@@ -1867,7 +1588,7 @@ package Seq {
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:2bd50e1e9cf9e28acabc8d329c102e6c0032a788f729b30eda22dfe11b1dc331",
-        "reference": 24,
+        "reference": 21,
         "source": 25,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1886,84 +1607,8 @@ package Seq {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:88ba6dd301189fbdee50464d0f0b60bb19800da277fdab91f062be78a8dc833a",
-        "reference": 21,
+        "reference": 19,
         "source": 21,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:06b4be6c280ea54a0336569f17c09947dc2263a660166c37261c8c549522fa8d",
-        "reference": 33,
-        "source": 23,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 3,
-        "presentationKey": "p:7ee67e0b3b1c52cd2fe1ebfe97ce70c1ac9a9ddead46fb054a4d388ced50026f",
-        "reference": 35,
-        "source": 23,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:dec796974bb6a0c74730ce1799574ebd704656a0fac6fc724d86ce4c51b25e69",
-        "reference": 34,
-        "source": 24,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 5,
-        "presentationKey": "p:b3d9893f2a8a297e5ec05d6f187c6e21847e38fd54b09f669162988e6eccac19",
-        "reference": 36,
-        "source": 24,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -1994,166 +1639,14 @@ package Seq {
         "conjugated": false,
         "direction": null,
         "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 7,
-        "presentationKey": "p:fda665bb5dcf757d289d6c30f80e2839afb996c176ed4ac55c7b7bbb110de506",
-        "reference": 25,
-        "source": 15,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 8,
-        "presentationKey": "p:53c30f3463ee7129675c3b3badde9fa0749284abb4039774756cc566e6ecb81a",
-        "reference": 27,
-        "source": 15,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 7,
-        "presentationKey": "p:e38f905e91ed9cecfe7f5a778ff4e2aa84a6e069d966105d926dd5d870b9b66b",
-        "reference": 26,
-        "source": 16,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 10,
-        "presentationKey": "p:2a8a15c82ee0d2674074534cd6423983fdb028827ea474e1270ab9b0bc95dceb",
-        "reference": 28,
-        "source": 16,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
         "metaclass": "FlowUsage",
         "multiplicity": null,
         "name": "pressMsg",
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:d23c2d51f4e88a9134e376c21c691308cb25d780588dc025dc8affd2dd2e99bd",
-        "reference": 13,
+        "reference": 12,
         "source": 17,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 12,
-        "presentationKey": "p:7d0058319dcce299444347caff7b56d2e53808da6a3796b7e6f5705bd85c45c4",
-        "reference": 29,
-        "source": 19,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 13,
-        "presentationKey": "p:f7b6836d6b9efd237371985d7f053c606095e87bdaa9168c791b0e2227af4ec0",
-        "reference": 31,
-        "source": 19,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 12,
-        "presentationKey": "p:6d9a167c970502fca14d91018654498cceafa6face77b956d4cb76e0bffcd375",
-        "reference": 30,
-        "source": 20,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 15,
-        "presentationKey": "p:a68aa004a66de7ed35d2a6ed34adc10d192ced7bdf5ba1d0d09e3839d99531f3",
-        "reference": 32,
-        "source": 20,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -2165,8 +1658,8 @@ package Seq {
           {
             "kind": "occurrences",
             "members": [
-              18,
-              19
+              6,
+              7
             ],
             "provenance": "direct"
           }
@@ -2180,7 +1673,7 @@ package Seq {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:48bbfe44cd9001b42a0423f2af7356174a8e42a8b00d437cfb5bb0b38214f7ef",
-        "reference": 10,
+        "reference": 9,
         "source": 1,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2203,9 +1696,9 @@ package Seq {
         "multiplicity": null,
         "name": "r3",
         "notationRole": "usage",
-        "owner": 17,
+        "owner": 5,
         "presentationKey": "p:7f8397881a228e59ed8b5472d57708f39588d5ad6766761839bbb7ba45c82c88",
-        "reference": 11,
+        "reference": 10,
         "source": 4,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2222,9 +1715,9 @@ package Seq {
         "multiplicity": null,
         "name": "s1",
         "notationRole": "usage",
-        "owner": 17,
+        "owner": 5,
         "presentationKey": "p:15ca8876178d30574c062dfb7265909bc18e5e7d4fae667c0861e1b141e3d6cd",
-        "reference": 12,
+        "reference": 11,
         "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2237,9 +1730,9 @@ package Seq {
           {
             "kind": "occurrences",
             "members": [
-              21,
-              22,
-              23
+              9,
+              10,
+              11
             ],
             "provenance": "direct"
           }
@@ -2253,7 +1746,7 @@ package Seq {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:0ee158d53b160a7ca1af8da9c86c0731dfaa32d0ed973ef92d43154af1208924",
-        "reference": 15,
+        "reference": 13,
         "source": 5,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2276,9 +1769,9 @@ package Seq {
         "multiplicity": null,
         "name": "r1",
         "notationRole": "usage",
-        "owner": 20,
+        "owner": 8,
         "presentationKey": "p:731824dbc7f4258056b0e719e12d77272852c7550045eae76955d180e08d74e1",
-        "reference": 16,
+        "reference": 14,
         "source": 7,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2295,9 +1788,9 @@ package Seq {
         "multiplicity": null,
         "name": "s2",
         "notationRole": "usage",
-        "owner": 20,
+        "owner": 8,
         "presentationKey": "p:0e271bd1a054f097abdad59f7135d40e40ec719c842c1ba11f441852c04b1e4d",
-        "reference": 17,
+        "reference": 15,
         "source": 8,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2314,9 +1807,9 @@ package Seq {
         "multiplicity": null,
         "name": "s3",
         "notationRole": "usage",
-        "owner": 20,
+        "owner": 8,
         "presentationKey": "p:77e77647e69a08d3773022d5233463767d627e466a9d52a15c6ba5b5e1a5e17a",
-        "reference": 18,
+        "reference": 16,
         "source": 9,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2329,7 +1822,7 @@ package Seq {
           {
             "kind": "occurrences",
             "members": [
-              25
+              13
             ],
             "provenance": "direct"
           }
@@ -2343,7 +1836,7 @@ package Seq {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:f7eb7048882c5f4211f49bf0784d426f867fb9915026e0eb600bb85612bb5406",
-        "reference": 19,
+        "reference": 17,
         "source": 10,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2366,9 +1859,9 @@ package Seq {
         "multiplicity": null,
         "name": "r2",
         "notationRole": "usage",
-        "owner": 24,
+        "owner": 12,
         "presentationKey": "p:defac9c141933e8af9d43dc03c17437b668fa9b483ed87b51725ba34133d4827",
-        "reference": 20,
+        "reference": 18,
         "source": 12,
         "stateSubaction": null,
         "successionGuard": null,
@@ -2382,8 +1875,8 @@ package Seq {
         "kind": "typing",
         "navigation": 2,
         "provenance": "authored",
-        "reference": 55,
-        "source": 17,
+        "reference": 36,
+        "source": 5,
         "target": {
           "reference": 3,
           "status": "resolved"
@@ -2393,8 +1886,8 @@ package Seq {
         "kind": "typing",
         "navigation": 6,
         "provenance": "authored",
-        "reference": 68,
-        "source": 20,
+        "reference": 45,
+        "source": 8,
         "target": {
           "reference": 4,
           "status": "resolved"
@@ -2404,8 +1897,8 @@ package Seq {
         "kind": "typing",
         "navigation": 11,
         "provenance": "authored",
-        "reference": 75,
-        "source": 24,
+        "reference": 52,
+        "source": 12,
         "target": {
           "reference": 5,
           "status": "resolved"
@@ -2415,10 +1908,10 @@ package Seq {
         "kind": "succession",
         "navigation": 26,
         "provenance": "authored",
-        "reference": 44,
+        "reference": 29,
         "source": 1,
         "target": {
-          "node": 22,
+          "node": 10,
           "status": "resolved"
         }
       },
@@ -2426,10 +1919,10 @@ package Seq {
         "kind": "succession",
         "navigation": 27,
         "provenance": "authored",
-        "reference": 45,
+        "reference": 30,
         "source": 1,
         "target": {
-          "node": 21,
+          "node": 9,
           "status": "resolved"
         }
       },
@@ -2437,8 +1930,8 @@ package Seq {
         "kind": "flowPayloadType",
         "navigation": 14,
         "provenance": "authored",
-        "reference": 48,
-        "source": 7,
+        "reference": 31,
+        "source": 3,
         "target": {
           "reference": 2,
           "status": "resolved"
@@ -2448,10 +1941,10 @@ package Seq {
         "kind": "flowSource",
         "navigation": 15,
         "provenance": "authored",
-        "reference": 49,
-        "source": 7,
+        "reference": 32,
+        "source": 3,
         "target": {
-          "node": 23,
+          "node": 11,
           "status": "resolved"
         }
       },
@@ -2459,10 +1952,10 @@ package Seq {
         "kind": "flowTarget",
         "navigation": 16,
         "provenance": "authored",
-        "reference": 50,
-        "source": 7,
+        "reference": 33,
+        "source": 3,
         "target": {
-          "node": 18,
+          "node": 6,
           "status": "resolved"
         }
       },
@@ -2470,8 +1963,8 @@ package Seq {
         "kind": "flowPayloadType",
         "navigation": 18,
         "provenance": "authored",
-        "reference": 60,
-        "source": 12,
+        "reference": 39,
+        "source": 4,
         "target": {
           "reference": 0,
           "status": "resolved"
@@ -2481,10 +1974,10 @@ package Seq {
         "kind": "flowSource",
         "navigation": 19,
         "provenance": "authored",
-        "reference": 61,
-        "source": 12,
+        "reference": 40,
+        "source": 4,
         "target": {
-          "node": 19,
+          "node": 7,
           "status": "resolved"
         }
       },
@@ -2492,10 +1985,10 @@ package Seq {
         "kind": "flowTarget",
         "navigation": 20,
         "provenance": "authored",
-        "reference": 62,
-        "source": 12,
+        "reference": 41,
+        "source": 4,
         "target": {
-          "node": 21,
+          "node": 9,
           "status": "resolved"
         }
       },
@@ -2503,7 +1996,7 @@ package Seq {
         "kind": "flowPayloadType",
         "navigation": 22,
         "provenance": "authored",
-        "reference": 78,
+        "reference": 53,
         "source": 2,
         "target": {
           "reference": 1,
@@ -2514,10 +2007,10 @@ package Seq {
         "kind": "flowSource",
         "navigation": 23,
         "provenance": "authored",
-        "reference": 79,
+        "reference": 54,
         "source": 2,
         "target": {
-          "node": 22,
+          "node": 10,
           "status": "resolved"
         }
       },
@@ -2525,10 +2018,10 @@ package Seq {
         "kind": "flowTarget",
         "navigation": 24,
         "provenance": "authored",
-        "reference": 80,
+        "reference": 55,
         "source": 2,
         "target": {
-          "node": 25,
+          "node": 13,
           "status": "resolved"
         }
       }
@@ -2536,9 +2029,9 @@ package Seq {
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        17,
-        20,
-        24
+        5,
+        8,
+        12
       ],
       "messages": [
         {
@@ -2550,45 +2043,45 @@ package Seq {
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 20,
+            "lifeline": 8,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 24,
+            "lifeline": 12,
             "status": "resolved"
           }
         },
         {
           "label": "ackMsg",
           "navigation": 13,
-          "node": 7,
+          "node": 3,
           "order": {
             "status": "blocked-by-cycle"
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 20,
+            "lifeline": 8,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 17,
+            "lifeline": 5,
             "status": "resolved"
           }
         },
         {
           "label": "pressMsg",
           "navigation": 17,
-          "node": 12,
+          "node": 4,
           "order": {
             "status": "cyclic"
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 17,
+            "lifeline": 5,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 20,
+            "lifeline": 8,
             "status": "resolved"
           }
         }

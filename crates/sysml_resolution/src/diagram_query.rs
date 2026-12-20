@@ -1220,6 +1220,14 @@ impl PublishedResolution {
                 }
             }
         }
+        // A sequence view draws its lifelines, their events and its messages. What a lifeline's
+        // type contains (ports, attributes, nested parts, and their types in turn) is drawn
+        // nowhere, and grows with the nesting of the types, so below a lifeline only the features
+        // a message end resolves to, or contains, are projected.
+        let sequence_end_targets = (view_entry.kind() == DiagramViewKind::Sequence)
+            .then(|| self.sequence_message_end_targets(&roots, &all))
+            .flatten();
+        let mut sequence_reach = BTreeMap::<SymbolId, bool>::new();
         let mut queue = VecDeque::new();
         for root in &roots {
             // The scene id of an occurrence is published text, so the boundary token is taken
@@ -1367,6 +1375,36 @@ impl PublishedResolution {
                 // SysML usage that is an expression -- a calculation or a constraint -- is a node.
                 if is_declaration_structure(child.kind) {
                     continue;
+                }
+                if let Some(targets) = &sequence_end_targets {
+                    let below_root = owner_occurrence.semantic_path.len() >= 2;
+                    let in_structure = below_root
+                        && all.get(&owner).is_some_and(|entry| {
+                            [
+                                ElementKind::PartUsage,
+                                ElementKind::PortUsage,
+                                ElementKind::ItemUsage,
+                            ]
+                            .into_iter()
+                            .any(|kind| entry.kind.conforms_to(kind))
+                        });
+                    // The ends a flow declares for its endpoints are lowering structure, as in
+                    // the browser; the message's own endpoints are its relationships.
+                    if (below_root && child.kind == ElementKind::FlowEnd)
+                        || (in_structure
+                            && !matches!(
+                                child.kind,
+                                ElementKind::OccurrenceUsage | ElementKind::SuccessionAsUsage
+                            )
+                            && !self.reaches_sequence_end(
+                                child.identity,
+                                targets,
+                                &direct_children,
+                                &mut sequence_reach,
+                            ))
+                    {
+                        continue;
+                    }
                 }
                 if !self.diagram_view_selects(&view_entry, child.identity, &mut reasons) {
                     continue;
@@ -3033,6 +3071,88 @@ impl PublishedResolution {
 
     /// Whether `view` selects `candidate`. A default view has no filter, so it selects every
     /// candidate, as an authored view without filter conditions does.
+    /// The features that the message ends of a sequence view's roots resolve to, or `None` when
+    /// they cannot be read, in which case nothing below a lifeline is left out.
+    fn sequence_message_end_targets(
+        &self,
+        roots: &BTreeSet<SymbolId>,
+        all: &BTreeMap<SymbolId, SymbolEntry>,
+    ) -> Option<BTreeSet<SymbolId>> {
+        let mut targets = BTreeSet::new();
+        for entry in all.values() {
+            if !entry.kind.conforms_to(ElementKind::FlowConnectionUsage) {
+                continue;
+            }
+            let mut owner = entry.owner;
+            let mut under_root = false;
+            for _ in 0..64 {
+                let Some(current) = owner else { break };
+                if roots.contains(&current) {
+                    under_root = true;
+                    break;
+                }
+                owner = all.get(&current).and_then(|parent| parent.owner);
+            }
+            if !under_root {
+                continue;
+            }
+            let inspection = usable_value(self.inspect(entry.identity))?;
+            for relationship in inspection.relationships.iter() {
+                if !matches!(
+                    relationship_kind_from_name(relationship.kind),
+                    Some(DiagramRelationshipKind::FlowSource | DiagramRelationshipKind::FlowTarget)
+                ) {
+                    continue;
+                }
+                match &relationship.target {
+                    RelationshipTarget::Resolved(target) => {
+                        targets.insert(*target);
+                    }
+                    RelationshipTarget::Ambiguous(candidates) => targets.extend(candidates.iter()),
+                    RelationshipTarget::Unresolved | RelationshipTarget::Unsupported => {}
+                }
+            }
+        }
+        Some(targets)
+    }
+
+    /// Whether `feature` is one of `targets`, or has one among the features it declares or
+    /// inherits, at any depth. One search with its own visited set, so a recursive type ends the
+    /// search instead of repeating it; the answer for `feature` is kept, so a type that many
+    /// lifelines share is searched once.
+    fn reaches_sequence_end(
+        &self,
+        feature: SymbolId,
+        targets: &BTreeSet<SymbolId>,
+        direct_children: &BTreeMap<SymbolId, Vec<SymbolId>>,
+        settled: &mut BTreeMap<SymbolId, bool>,
+    ) -> bool {
+        if let Some(answer) = settled.get(&feature) {
+            return *answer;
+        }
+        let mut visited = BTreeSet::from([feature]);
+        let mut pending = vec![feature];
+        let mut found = false;
+        while let Some(current) = pending.pop() {
+            if targets.contains(&current) {
+                found = true;
+                break;
+            }
+            let members = resolved_values(self.effective_features(current))
+                .iter()
+                .map(|member| member.identity)
+                .chain(direct_children.get(&current).into_iter().flatten().copied())
+                .collect::<Vec<_>>();
+            for member in members {
+                if visited.insert(member) {
+                    pending.push(member);
+                }
+            }
+        }
+        settled.insert(feature, found);
+        found
+    }
+
     fn diagram_view_selects(
         &self,
         view: &DiagramProjectedView,
