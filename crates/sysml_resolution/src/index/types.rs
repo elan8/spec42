@@ -17,6 +17,7 @@ use crate::model::AuthoredReferenceId;
 use crate::model::DeclarationId;
 use crate::model::MembershipKind;
 use crate::model::ReferenceKind;
+use crate::resolve::components::visit_components_targets_first;
 use crate::resolve::effective_types::derive_effective_types;
 pub(crate) use crate::resolve::effective_types::EffectiveTypeSource;
 use crate::resolve::implied::{resolve_library_specialization_anchor, LibrarySpecializationAnchor};
@@ -1116,67 +1117,60 @@ fn closed_cycles_without_anything(
 
 /// Saturates the direct edges into their transitive closure.
 ///
-/// A bounded fixed point over the immutable previous-pass state, mirroring the ancestor closure
-/// the resolver already builds for inherited names: each pass reads the previous complete closure
-/// and writes a separate next buffer, swapped only at the pass barrier, so no pass observes its
-/// own partial results. Each pass only ever adds pairs, and the pair set is bounded by
-/// `declarations^2`, so the loop reaches a fixed point well inside `declarations + 1` passes even
-/// when the input contains a specialization cycle.
-///
-/// A path's scopes are the intersection of its edges' scopes, so a pair already present under a
-/// wider scope can still gain a narrower one on a later pass; the loop therefore continues while
-/// scope bits change, not only while pairs appear.
-///
-/// Rows are sorted vectors rather than maps, and each pass rebuilds the next row from scratch
-/// rather than copying the previous one forward. Carrying a per-declaration map across passes cost
-/// a deep clone of every ancestor set on every pass -- for the standard library that was the
-/// single most expensive step of the whole publication barrier.
+/// A path's scopes are the intersection of its edges' scopes, and an entry carries the union over
+/// every path that reaches it. Strongly connected components are visited after every component
+/// they reach, so the rows a component reads outside itself are already final: an acyclic
+/// declaration is computed once, and a cycle is iterated to its least fixed point within the
+/// component.
 pub(crate) fn saturate(
     direct: &[Vec<(DeclarationId, u8)>],
     count: usize,
 ) -> Result<Vec<Vec<(DeclarationId, u8)>>, ResolutionError> {
-    let mut closure = direct.to_vec();
-    // Each pass is a Jacobi step `closure'[i] = direct[i] + closure[parents of i]`. A row whose
-    // parents' rows did not change in the previous pass would recompute to exactly its current
-    // value, so only rows with a changed parent are recomputed; updates are committed after the
-    // pass, keeping every pass identical to the full step and the result the same fixed point.
-    let mut changed = vec![true; count];
+    if direct.len() != count
+        || direct
+            .iter()
+            .flatten()
+            .any(|(parent, _)| parent.index() >= count)
+    {
+        return Err(ResolutionError::InvalidStorage);
+    }
+    let parents: Vec<Vec<DeclarationId>> = direct
+        .iter()
+        .map(|row| row.iter().map(|(parent, _)| *parent).collect())
+        .collect();
+    let mut closure: Vec<Vec<(DeclarationId, u8)>> = vec![Vec::new(); count];
     let mut row = Vec::new();
-    let mut updates: Vec<(usize, Vec<(DeclarationId, u8)>)> = Vec::new();
-    let pass_limit = count.checked_add(1).ok_or(ResolutionError::Capacity)?;
-    for _ in 0..pass_limit {
-        updates.clear();
-        for index in 0..count {
-            if !direct[index]
+    visit_components_targets_first(&parents, |component, _| {
+        let is_cyclic = component.len() > 1
+            || parents[component[0]]
                 .iter()
-                .any(|(parent, _)| changed[parent.index()])
-            {
-                continue;
-            }
-            row.clear();
-            for (parent, parent_scopes) in &direct[index] {
-                row.push((*parent, *parent_scopes));
-                for (ancestor, ancestor_scopes) in &closure[parent.index()] {
-                    let scopes = parent_scopes & ancestor_scopes;
-                    if scopes != 0 {
-                        row.push((*ancestor, scopes));
+                .any(|parent| parent.index() == component[0]);
+        // Rows only grow from empty over the finite `(DeclarationId, u8)` domain, so iteration
+        // inside a cyclic component always converges.
+        loop {
+            let mut changed = false;
+            for member in component.iter().copied() {
+                row.clear();
+                for (parent, parent_scopes) in &direct[member] {
+                    row.push((*parent, *parent_scopes));
+                    for (ancestor, ancestor_scopes) in &closure[parent.index()] {
+                        let scopes = parent_scopes & ancestor_scopes;
+                        if scopes != 0 {
+                            row.push((*ancestor, scopes));
+                        }
                     }
                 }
+                merge_scopes(&mut row);
+                if row != closure[member] {
+                    closure[member] = row.clone();
+                    changed = true;
+                }
             }
-            merge_scopes(&mut row);
-            if row != closure[index] {
-                updates.push((index, row.clone()));
+            if !is_cyclic || !changed {
+                return Ok::<(), ResolutionError>(());
             }
         }
-        changed.fill(false);
-        if updates.is_empty() {
-            break;
-        }
-        for (index, updated) in updates.drain(..) {
-            changed[index] = true;
-            closure[index] = updated;
-        }
-    }
+    })?;
     Ok(closure)
 }
 

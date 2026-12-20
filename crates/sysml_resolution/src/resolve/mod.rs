@@ -1,5 +1,6 @@
 //! Phase 3: name resolution, run to convergence under an explicit bound.
 
+pub(crate) mod components;
 pub(crate) mod constructor_features;
 pub(crate) mod effective_types;
 pub(crate) mod end_features;
@@ -1825,14 +1826,13 @@ fn build_ancestor_closures_for<R: ResolutionReferenceFact>(
             }
         }
     }
-    let mut direct_parents: Vec<std::collections::BTreeSet<DeclarationId>> =
-        vec![Default::default(); declarations.len()];
+    let mut direct_parents: Vec<Vec<DeclarationId>> = vec![Vec::new(); declarations.len()];
     if expand_alias_targets {
         for (source, target) in &alias_targets {
             direct_parents
                 .get_mut(source.index())
                 .ok_or(ResolutionError::InvalidStorage)?
-                .insert(*target);
+                .push(*target);
         }
     }
     for (index, reference) in references.iter().enumerate() {
@@ -1864,10 +1864,10 @@ fn build_ancestor_closures_for<R: ResolutionReferenceFact>(
                     .get(current.index())
                     .is_some_and(|declaration| declaration.kind != DeclarationKind::Alias)
                 {
-                    slot.insert(current);
+                    slot.push(current);
                 }
             } else {
-                slot.insert(target);
+                slot.push(target);
             }
         }
     }
@@ -1881,7 +1881,7 @@ fn build_ancestor_closures_for<R: ResolutionReferenceFact>(
         if relationship.target.index() >= declarations.len() {
             return Err(ResolutionError::InvalidStorage);
         }
-        slot.insert(relationship.target);
+        slot.push(relationship.target);
     }
 
     // A chain's effective types include its final chaining feature's types. These lookup
@@ -1891,60 +1891,76 @@ fn build_ancestor_closures_for<R: ResolutionReferenceFact>(
         direct_parents
             .get_mut(source.index())
             .ok_or(ResolutionError::InvalidStorage)?
-            .insert(*target);
+            .push(*target);
     }
 
-    let mut dependants = vec![Vec::new(); declarations.len()];
-    let mut closure = direct_parents.clone();
-    let mut queue = std::collections::VecDeque::new();
-    for (source, parents) in direct_parents.iter().enumerate() {
-        let source = DeclarationId::from_index(source).map_err(|_| ResolutionError::Capacity)?;
-        for parent in parents {
-            dependants
-                .get_mut(parent.index())
-                .ok_or(ResolutionError::InvalidStorage)?
-                .push(source);
-            queue.push_back((source, *parent));
-        }
+    close_direct_parents(direct_parents)
+}
+
+/// The strict transitive closure of `direct_parents`, and the declarations that reach themselves.
+fn close_direct_parents(
+    mut direct_parents: Vec<Vec<DeclarationId>>,
+) -> Result<AncestorClosures, ResolutionError> {
+    let count = direct_parents.len();
+    for parents in &mut direct_parents {
+        parents.sort_unstable();
+        parents.dedup();
     }
-    for row in &mut dependants {
-        row.sort_unstable();
-        row.dedup();
-    }
-    // Each finite `(source, ancestor)` fact is inserted and queued once. This reaches the same
-    // deterministic transitive closure as repeated whole-model passes without making hierarchy
-    // depth multiply the cost of copying every declaration's row.
-    while let Some((source, ancestor)) = queue.pop_front() {
-        for dependant in dependants
-            .get(source.index())
-            .ok_or(ResolutionError::InvalidStorage)?
-        {
-            let row = closure
-                .get_mut(dependant.index())
-                .ok_or(ResolutionError::InvalidStorage)?;
-            if row.insert(ancestor) {
-                queue.push_back((*dependant, ancestor));
-            }
-        }
+    if direct_parents
+        .iter()
+        .flatten()
+        .any(|parent| parent.index() >= count)
+    {
+        return Err(ResolutionError::InvalidStorage);
     }
 
+    // Components are completed parents-first, so every closure outside the current component is
+    // final when it is read. All members of a component reach the same ancestors; a cyclic
+    // component also reaches each of its own members, which is what marks them cyclic.
     let mut cyclic = std::collections::BTreeSet::new();
-    let mut closures = Vec::with_capacity(declarations.len());
-    for (index, ancestors) in closure.into_iter().enumerate() {
-        let id = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-        if ancestors.contains(&id) {
-            cyclic.insert(id);
-            closures.push(
-                ancestors
-                    .into_iter()
-                    .filter(|ancestor| *ancestor != id)
-                    .collect::<Vec<_>>()
-                    .into_boxed_slice(),
-            );
-        } else {
-            closures.push(ancestors.into_iter().collect::<Vec<_>>().into_boxed_slice());
-        }
-    }
+    let mut closures: Vec<Box<[DeclarationId]>> = vec![Box::default(); count];
+    let mut shared = Vec::new();
+    crate::resolve::components::visit_components_targets_first(
+        &direct_parents,
+        |component, component_of| {
+            let is_cyclic = component.len() > 1
+                || direct_parents[component[0]]
+                    .iter()
+                    .any(|parent| parent.index() == component[0]);
+            shared.clear();
+            for member in component.iter().copied() {
+                for parent in &direct_parents[member] {
+                    if component_of[parent.index()] == component_of[member] {
+                        continue;
+                    }
+                    shared.push(*parent);
+                    shared.extend_from_slice(&closures[parent.index()]);
+                }
+                if is_cyclic {
+                    shared.push(
+                        DeclarationId::from_index(member).map_err(|_| ResolutionError::Capacity)?,
+                    );
+                }
+            }
+            shared.sort_unstable();
+            shared.dedup();
+            for member in component.iter().copied() {
+                let id =
+                    DeclarationId::from_index(member).map_err(|_| ResolutionError::Capacity)?;
+                closures[member] = if is_cyclic {
+                    cyclic.insert(id);
+                    shared
+                        .iter()
+                        .copied()
+                        .filter(|ancestor| *ancestor != id)
+                        .collect()
+                } else {
+                    shared.as_slice().into()
+                };
+            }
+            Ok(())
+        },
+    )?;
     Ok((closures, cyclic))
 }
 

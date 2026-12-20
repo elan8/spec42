@@ -506,6 +506,44 @@ pub(crate) fn applicable_library_metaclasses(
     metaclasses
 }
 
+/// The generated rules of each [`applicable_library_metaclasses`] entry, in the same order.
+type ApplicableRules = (
+    Box<[&'static LibrarySpecializationRule]>,
+    Box<[&'static ConditionalLibrarySpecializationRule]>,
+);
+
+/// [`applicable_library_metaclasses`] by the only facts it reads: the declaration kind and, for an
+/// `OccurrenceUsage`, the event modifier.
+#[derive(Default)]
+struct ApplicableRulesByShape(
+    std::collections::BTreeMap<(crate::model::DeclarationKind, bool), Box<[ApplicableRules]>>,
+);
+
+impl ApplicableRulesByShape {
+    fn get(
+        &mut self,
+        storage: &SemanticModelStorage,
+        source: DeclarationId,
+        kind: crate::model::DeclarationKind,
+    ) -> &[ApplicableRules] {
+        let event = kind == crate::model::DeclarationKind::OccurrenceUsage
+            && storage
+                .declaration_facts(source)
+                .is_some_and(|facts| facts.modifiers.event);
+        self.0.entry((kind, event)).or_insert_with(|| {
+            applicable_library_metaclasses(storage, source, kind)
+                .into_iter()
+                .map(|metaclass| {
+                    (
+                        metaclass.rules().collect(),
+                        metaclass.conditional_rules().collect(),
+                    )
+                })
+                .collect()
+        })
+    }
+}
+
 /// Metaclasses whose generated `specializesFromLibrary` rules apply to `kind`.
 ///
 /// A `specializesFromLibrary` constraint holds for every instance of its metaclass, including
@@ -3032,14 +3070,15 @@ pub(crate) fn synthesize_generated_library_specializations(
         OwnedTypingTargets::collect(storage.declarations.len(), references, outcomes);
     let variant_members = crate::resolve::usage_composition::variant_member_flags(storage)?;
     let conjugated = conjugated_types(storage);
+    let mut applicable = ApplicableRulesByShape::default();
     let mut implied = Vec::new();
     for (index, declaration) in storage.declarations.iter().enumerate() {
         let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
         if conjugated.contains(&source) {
             continue;
         }
-        for metaclass in applicable_library_metaclasses(storage, source, declaration.kind) {
-            for rule in metaclass.rules() {
+        for (rules, conditional_rules) in applicable.get(storage, source, declaration.kind) {
+            for rule in rules.iter() {
                 let Some(LibrarySpecializationAnchor::Resolved(anchor)) =
                     anchor_facts.generated_outcome(rule.rule_id)
                 else {
@@ -3059,7 +3098,7 @@ pub(crate) fn synthesize_generated_library_specializations(
                     target: *anchor,
                 });
             }
-            for rule in metaclass.conditional_rules() {
+            for rule in conditional_rules.iter() {
                 if !conditional_library_specialization_predicate_holds_with_resolution(
                     storage,
                     &variant_members,
@@ -3124,14 +3163,15 @@ pub(crate) fn provisional_library_specializations(
     }
     let variant_members = crate::resolve::usage_composition::variant_member_flags(storage)?;
     let conjugated = conjugated_types(storage);
+    let mut applicable = ApplicableRulesByShape::default();
     let mut implied = Vec::new();
     for (index, declaration) in storage.declarations.iter().enumerate() {
         let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
         if conjugated.contains(&source) {
             continue;
         }
-        for metaclass in applicable_library_metaclasses(storage, source, declaration.kind) {
-            for rule in metaclass.rules() {
+        for (rules, conditional_rules) in applicable.get(storage, source, declaration.kind) {
+            for rule in rules.iter() {
                 let Some(LibrarySpecializationAnchor::Resolved(anchor)) =
                     anchor_facts.generated_outcome(rule.rule_id)
                 else {
@@ -3146,7 +3186,7 @@ pub(crate) fn provisional_library_specializations(
                     target: *anchor,
                 });
             }
-            for rule in metaclass.conditional_rules() {
+            for rule in conditional_rules.iter() {
                 if !conditional_library_specialization_predicate_holds_with_variants(
                     storage,
                     &variant_members,
