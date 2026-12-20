@@ -219,7 +219,7 @@ impl ResolvedExpressionIndex {
                 }
             }
         }
-        let mut contextual = std::collections::BTreeMap::new();
+        let mut contextual = Vec::new();
         for context_index in 0..count {
             let context =
                 DeclarationId::from_index(context_index).map_err(|_| ResolutionError::Capacity)?;
@@ -237,7 +237,7 @@ impl ResolvedExpressionIndex {
                     continue;
                 }
                 if effective.len() != 1 {
-                    contextual.insert(
+                    contextual.push((
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
@@ -249,7 +249,7 @@ impl ResolvedExpressionIndex {
                                 effective.to_vec().into_boxed_slice(),
                             ),
                         },
-                    );
+                    ));
                     continue;
                 }
                 let effective = effective[0];
@@ -283,7 +283,7 @@ impl ResolvedExpressionIndex {
                     continue;
                 }
                 if origins.len() != 1 {
-                    contextual.insert(
+                    contextual.push((
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
@@ -295,7 +295,7 @@ impl ResolvedExpressionIndex {
                                 origins.into_boxed_slice(),
                             ),
                         },
-                    );
+                    ));
                     continue;
                 }
                 let origin = origins[0];
@@ -424,7 +424,7 @@ impl ResolvedExpressionIndex {
                 }
                 ambiguous.sort_unstable();
                 ambiguous.dedup();
-                contextual.insert(
+                contextual.push((
                     (context, element),
                     ContextualExpressionRow {
                         evaluation: crate::EvaluationState::NotRun,
@@ -440,13 +440,13 @@ impl ResolvedExpressionIndex {
                             ContextualExpressionResult::Ambiguous(ambiguous.into_boxed_slice())
                         },
                     },
-                );
+                ));
             }
         }
         Ok(Self {
             rows: rows.into_boxed_slice(),
             bodies,
-            contextual,
+            contextual: contextual.into_iter().collect(),
         })
     }
 
