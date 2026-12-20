@@ -20,6 +20,7 @@ docs/generation/** text eol=lf
 # spec42-snapshot, and the renderer's vitest suites parse them by splitting on
 # "# GENERATED\n"; autocrlf would rewrite every fixture and fail both.
 tests/snapshots/** text eol=lf
+tests/benchmarks/canonical_resolution/fixtures/*.md text eol=lf
 
 # The pinned BNF is hashed byte-for-byte into the generated syntax coverage inventory
 # (`scripts/generate-textual-syntax-inventory.mjs`), and the inventory itself is
