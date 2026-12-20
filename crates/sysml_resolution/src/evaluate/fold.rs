@@ -5,7 +5,7 @@ use sysml_v2_parser::{
     ParsedDocument,
 };
 
-use crate::model::{EvaluatedValue, QuantityUnit, QuantityUnitBinding};
+use crate::model::{CombinedUnit, EvaluatedValue, QuantityUnit, QuantityUnitBinding};
 
 /// Authored occurrence keys join the classifier to canonical resolved reference facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -220,14 +220,27 @@ pub(crate) fn fold_arithmetic(
         (
             EvaluatedValue::Quantity(left, left_unit),
             EvaluatedValue::Quantity(right, right_unit),
-        ) => {
-            if !left_unit.same_unit(&right_unit)
-                || !matches!(op, BinaryOperator::Add | BinaryOperator::Sub)
-            {
-                return EvaluatedValue::UnsupportedUnitOperation;
+        ) => match op {
+            // Only like units add or subtract.
+            BinaryOperator::Add | BinaryOperator::Sub if left_unit.same_unit(&right_unit) => {
+                quantity_result(fold_arithmetic(op, *left, *right), left_unit)
             }
-            quantity_result(fold_arithmetic(op, *left, *right), left_unit)
-        }
+            // A product or quotient combines the units: `m * m` is `m^2`, and `s / s` is a
+            // plain number.
+            BinaryOperator::Mul | BinaryOperator::Div => {
+                let divide = op == BinaryOperator::Div;
+                let Some(combined) = left_unit.combined(&right_unit, divide) else {
+                    return EvaluatedValue::UnsupportedUnitOperation;
+                };
+                let magnitude = if divide {
+                    divide_magnitudes(*left, *right)
+                } else {
+                    fold_arithmetic(op, *left, *right)
+                };
+                with_combined_unit(magnitude, combined)
+            }
+            _ => EvaluatedValue::UnsupportedUnitOperation,
+        },
         (
             EvaluatedValue::Quantity(magnitude, unit),
             scalar @ (EvaluatedValue::Integer(_) | EvaluatedValue::Real(_)),
@@ -240,12 +253,17 @@ pub(crate) fn fold_arithmetic(
         (
             scalar @ (EvaluatedValue::Integer(_) | EvaluatedValue::Real(_)),
             EvaluatedValue::Quantity(magnitude, unit),
-        ) => {
-            if !matches!(op, BinaryOperator::Mul) {
-                return EvaluatedValue::UnsupportedUnitOperation;
+        ) => match op {
+            BinaryOperator::Mul => quantity_result(fold_arithmetic(op, scalar, *magnitude), unit),
+            // `n / quantity` has the inverse unit: `1 / s`.
+            BinaryOperator::Div => {
+                let Some(combined) = unit.inverse() else {
+                    return EvaluatedValue::UnsupportedUnitOperation;
+                };
+                with_combined_unit(divide_magnitudes(scalar, *magnitude), combined)
             }
-            quantity_result(fold_arithmetic(op, scalar, *magnitude), unit)
-        }
+            _ => EvaluatedValue::UnsupportedUnitOperation,
+        },
         (EvaluatedValue::Integer(left), EvaluatedValue::Integer(right))
             if matches!(op, BinaryOperator::Pow | BinaryOperator::Exp) =>
         {
@@ -398,7 +416,7 @@ pub(crate) fn fold_unary(op: &UnaryOperator, value: EvaluatedValue) -> Evaluated
 /// Keep failures outside a quantity value; only a numeric magnitude can carry a unit.
 fn quantity_result(magnitude: EvaluatedValue, unit: QuantityUnit) -> EvaluatedValue {
     match magnitude {
-        EvaluatedValue::Integer(_) | EvaluatedValue::Real(_) if unit.identity().is_some() => {
+        EvaluatedValue::Integer(_) | EvaluatedValue::Real(_) if unit.is_resolved() => {
             EvaluatedValue::Quantity(Box::new(magnitude), unit)
         }
         EvaluatedValue::Integer(_) | EvaluatedValue::Real(_) => {
@@ -406,6 +424,36 @@ fn quantity_result(magnitude: EvaluatedValue, unit: QuantityUnit) -> EvaluatedVa
         }
         other => other,
     }
+}
+
+/// A magnitude with the unit of a product or quotient: a plain number when every unit cancelled.
+fn with_combined_unit(magnitude: EvaluatedValue, combined: CombinedUnit) -> EvaluatedValue {
+    match combined {
+        CombinedUnit::Dimensionless => magnitude,
+        CombinedUnit::Unit(unit) => quantity_result(magnitude, unit),
+    }
+}
+
+/// The quotient of two magnitudes in a quantity quotient. Exact integer quotients stay integers
+/// (`28800 s / 240 s` is `120`); any other quotient is real (`5 s / 2 s` is `2.5`, not the
+/// truncated `2`), because a unit ratio is a measured value rather than a count.
+fn divide_magnitudes(left: EvaluatedValue, right: EvaluatedValue) -> EvaluatedValue {
+    fn real(value: EvaluatedValue) -> EvaluatedValue {
+        match value {
+            EvaluatedValue::Integer(value) => EvaluatedValue::Real(value as f64),
+            other => other,
+        }
+    }
+    if let (EvaluatedValue::Integer(numerator), EvaluatedValue::Integer(denominator)) =
+        (&left, &right)
+    {
+        if numerator.checked_rem(*denominator) == Some(0) {
+            if let Some(quotient) = numerator.checked_div(*denominator) {
+                return EvaluatedValue::Integer(quotient);
+            }
+        }
+    }
+    fold_arithmetic(BinaryOperator::Div, real(left), real(right))
 }
 
 pub(crate) fn literal_expression_value(
@@ -434,6 +482,7 @@ pub(crate) fn literal_expression_value(
                         offset: operands.span.offset,
                         len: operands.span.len,
                     },
+                    product: Vec::new(),
                 },
             ))
         }
@@ -686,4 +735,124 @@ fn fold_numerical(function: NumericalFunction, values: Vec<EvaluatedValue>) -> E
         };
     }
     result
+}
+
+#[cfg(test)]
+mod quantity_unit_tests {
+    use super::*;
+    use crate::model::DeclarationId;
+
+    fn unit(text: &str, id: usize) -> QuantityUnit {
+        QuantityUnit::single(text.into(), DeclarationId::from_index(id).expect("id"))
+    }
+
+    fn quantity(value: EvaluatedValue, unit: QuantityUnit) -> EvaluatedValue {
+        EvaluatedValue::Quantity(Box::new(value), unit)
+    }
+
+    fn unit_of(value: &EvaluatedValue) -> &QuantityUnit {
+        match value {
+            EvaluatedValue::Quantity(_, unit) => unit,
+            other => panic!("expected a quantity, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_product_of_like_units_squares_the_unit_and_compares_with_its_own_kind() {
+        let area = fold_arithmetic(
+            BinaryOperator::Mul,
+            quantity(EvaluatedValue::Real(3.0), unit("m", 1)),
+            quantity(EvaluatedValue::Real(2.0), unit("m", 1)),
+        );
+        assert_eq!(unit_of(&area).text, "m^2");
+        assert_eq!(unit_of(&area).identity(), None);
+        let more = fold_arithmetic(
+            BinaryOperator::Add,
+            area.clone(),
+            quantity(EvaluatedValue::Real(1.0), unit("m", 1)),
+        );
+        // `m^2 + m` is not a sum of like units.
+        assert_eq!(more, EvaluatedValue::UnsupportedUnitOperation);
+        let total = fold_arithmetic(BinaryOperator::Add, area.clone(), area.clone());
+        assert_eq!(
+            fold_literal_comparison(BinaryOperator::Le, area, total),
+            EvaluatedValue::Boolean(true)
+        );
+    }
+
+    #[test]
+    fn a_quotient_of_like_units_is_a_plain_number() {
+        let exact = fold_arithmetic(
+            BinaryOperator::Div,
+            quantity(EvaluatedValue::Integer(28800), unit("s", 2)),
+            quantity(EvaluatedValue::Integer(240), unit("s", 2)),
+        );
+        assert_eq!(exact, EvaluatedValue::Integer(120));
+        // Not truncated: a ratio of measured values is a real number.
+        let inexact = fold_arithmetic(
+            BinaryOperator::Div,
+            quantity(EvaluatedValue::Integer(5), unit("s", 2)),
+            quantity(EvaluatedValue::Integer(2), unit("s", 2)),
+        );
+        assert_eq!(inexact, EvaluatedValue::Real(2.5));
+        assert_eq!(
+            fold_arithmetic(
+                BinaryOperator::Div,
+                quantity(EvaluatedValue::Integer(1), unit("s", 2)),
+                quantity(EvaluatedValue::Integer(0), unit("s", 2)),
+            ),
+            EvaluatedValue::DivisionByZero
+        );
+    }
+
+    #[test]
+    fn different_units_form_a_quotient_unit_and_cancel_when_multiplied_back() {
+        let speed = fold_arithmetic(
+            BinaryOperator::Div,
+            quantity(EvaluatedValue::Integer(100), unit("m", 1)),
+            quantity(EvaluatedValue::Integer(10), unit("s", 2)),
+        );
+        assert_eq!(unit_of(&speed).text, "m/s");
+        assert_eq!(
+            *match &speed {
+                EvaluatedValue::Quantity(magnitude, _) => magnitude.as_ref(),
+                _ => unreachable!(),
+            },
+            EvaluatedValue::Integer(10)
+        );
+        let distance = fold_arithmetic(
+            BinaryOperator::Mul,
+            speed,
+            quantity(EvaluatedValue::Integer(10), unit("s", 2)),
+        );
+        assert!(unit_of(&distance).same_unit(&unit("m", 1)));
+        assert_eq!(unit_of(&distance).identity(), unit("m", 1).identity());
+    }
+
+    #[test]
+    fn a_number_over_a_quantity_has_the_inverse_unit() {
+        let rate = fold_arithmetic(
+            BinaryOperator::Div,
+            EvaluatedValue::Integer(1),
+            quantity(EvaluatedValue::Integer(4), unit("s", 2)),
+        );
+        assert_eq!(unit_of(&rate).text, "1/s");
+    }
+
+    #[test]
+    fn an_unresolved_unit_stays_unsupported() {
+        let authored = QuantityUnit {
+            text: "m".into(),
+            binding: crate::model::QuantityUnitBinding::Authored { offset: 0, len: 1 },
+            product: Vec::new(),
+        };
+        assert_eq!(
+            fold_arithmetic(
+                BinaryOperator::Mul,
+                quantity(EvaluatedValue::Integer(1), authored),
+                quantity(EvaluatedValue::Integer(1), unit("m", 1)),
+            ),
+            EvaluatedValue::UnsupportedUnitOperation
+        );
+    }
 }
