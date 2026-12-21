@@ -14043,10 +14043,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "uri": "memory://snapshot/examples/webshop/WebShopArchitecture.sysml",
       "sourceDomain": "workspace"
-    },
-    {
-      "uri": "memory://snapshot/sysml.library/scalar_values.md",
-      "sourceDomain": "standard-library"
     }
   ],
   "sources": [
@@ -14057,348 +14053,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         9,
         15,
         21
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        5,
-        18,
-        5,
-        28
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        5,
-        31,
-        5,
-        37
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        28,
-        8,
-        28,
-        52
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        28,
-        22,
-        28,
-        32
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        29,
-        13,
-        29,
-        27
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        30,
-        13,
-        30,
-        26
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        34,
-        8,
-        34,
-        51
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        34,
-        22,
-        34,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        35,
-        13,
-        35,
-        29
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        36,
-        13,
-        36,
-        28
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        37,
-        13,
-        37,
-        27
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        38,
-        13,
-        38,
-        26
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        48,
-        8,
-        48,
-        55
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        48,
-        22,
-        48,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        49,
-        13,
-        49,
-        18
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        50,
-        13,
-        50,
-        24
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        51,
-        13,
-        51,
-        27
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        52,
-        13,
-        52,
-        28
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        53,
-        13,
-        53,
-        27
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        57,
-        8,
-        57,
-        55
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        57,
-        22,
-        57,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        58,
-        13,
-        58,
-        18
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        59,
-        13,
-        59,
-        26
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        60,
-        13,
-        60,
-        24
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        64,
-        8,
-        64,
-        56
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        64,
-        22,
-        64,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        65,
-        13,
-        65,
-        18
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        66,
-        13,
-        66,
-        27
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        67,
-        13,
-        67,
-        26
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        68,
-        13,
-        68,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        78,
-        8,
-        78,
-        64
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        78,
-        22,
-        78,
-        33
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        79,
-        8,
-        79,
-        39
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        79,
-        22,
-        79,
-        31
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        80,
-        8,
-        80,
-        39
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        80,
-        22,
-        80,
-        32
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        81,
-        13,
-        81,
-        25
-      ]
-    },
-    {
-      "document": 1,
-      "range": [
-        82,
-        13,
-        82,
-        24
       ]
     },
     {
@@ -15244,31 +14898,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::ApiGateway::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::ApiGateway::catalogApiOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::ApiGateway::checkoutApiOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::ApiGateway::publicCatalogIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::ApiGateway::publicCheckoutIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow"
     },
     {
@@ -15309,27 +14938,12 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::authorizePayment::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted"
     },
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome::"
     },
     {
       "document": 1,
@@ -15379,11 +14993,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::forwardCheckout::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::inventoryService"
     },
     {
@@ -15414,11 +15023,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::paymentApproved::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::paymentsService"
     },
     {
@@ -15439,27 +15043,12 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::publishOrderCreated::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock"
     },
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved::"
     },
     {
       "document": 1,
@@ -15484,11 +15073,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutFlow::submitCheckout::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::CheckoutOutcome"
     },
     {
@@ -15504,82 +15088,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::apiIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::inventoryApiOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::orderEventsOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::ordersDbOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::CheckoutService::paymentsApiOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::HttpService::serviceName"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::InventoryService"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::InventoryService::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::InventoryService::apiIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::InventoryService::inventoryDbOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::InventoryService::orderEventsIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::InventoryService::reservationEventsOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::KafkaTopic::channelName"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::KafkaTopic::partitions"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::KafkaTopic::retention"
     },
     {
       "document": 1,
@@ -15590,21 +15099,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       "document": 1,
       "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::OrdersEventsTopic"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::OrdersEventsTopic::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::OrdersEventsTopic::topicEgress"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::OrdersEventsTopic::topicIngress"
     },
     {
       "document": 1,
@@ -15624,31 +15118,6 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     {
       "document": 1,
       "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::PaymentsService::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::PaymentsService::apiIn"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::PaymentsService::paymentsDbOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::PaymentsService::providerOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::SoftwareModule::moduleName"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
       "qualifiedName": "WebShopArchitecture::StockReservation"
     },
     {
@@ -15657,1595 +15126,787 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       "qualifiedName": "WebShopArchitecture::Storefront"
     },
     {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::Storefront::"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::Storefront::catalogApiOut"
-    },
-    {
-      "document": 1,
-      "kind": "qualified-name",
-      "qualifiedName": "WebShopArchitecture::Storefront::checkoutApiOut"
-    },
-    {
-      "document": 2,
-      "kind": "qualified-name",
-      "qualifiedName": "ScalarValues::String"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::ApiGateway",
-      "source": 7,
-      "sourceDomain": "workspace"
-    },
-    {
       "kind": "source-anchor",
       "metaclass": "Documentation",
       "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 40,
+      "source": 2,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 107,
+      "source": 69,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 110,
+      "source": 72,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 113,
+      "source": 75,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 116,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "SuccessionAsUsage",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 119,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "SuccessionAsUsage",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 122,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "SuccessionAsUsage",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 125,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "SuccessionAsUsage",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
-      "source": 128,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::authorizePayment",
-      "source": 81,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::authorizePayment",
-      "source": 82,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::authorizePayment::",
-      "source": 81,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::authorizePayment::",
-      "source": 82,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted",
-      "source": 101,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted",
-      "source": 102,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted::",
-      "source": 101,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutAccepted::",
-      "source": 102,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome",
-      "source": 105,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome",
-      "source": 106,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome::",
-      "source": 105,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::checkoutOutcome::",
-      "source": 106,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::forwardCheckout",
-      "source": 77,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::forwardCheckout",
       "source": 78,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::forwardCheckout::",
-      "source": 77,
+      "metaclass": "SuccessionAsUsage",
+      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
+      "source": 81,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::forwardCheckout::",
-      "source": 78,
+      "metaclass": "SuccessionAsUsage",
+      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
+      "source": 84,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::paymentApproved",
-      "source": 85,
+      "metaclass": "SuccessionAsUsage",
+      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
+      "source": 87,
       "sourceDomain": "workspace"
     },
     {
       "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::paymentApproved",
-      "source": 86,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::paymentApproved::",
-      "source": 85,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::paymentApproved::",
-      "source": 86,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::publishOrderCreated",
-      "source": 97,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::publishOrderCreated",
-      "source": 98,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::publishOrderCreated::",
-      "source": 97,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::publishOrderCreated::",
-      "source": 98,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock",
-      "source": 89,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock",
+      "metaclass": "SuccessionAsUsage",
+      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow",
       "source": 90,
       "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock::",
-      "source": 89,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::reserveStock::",
-      "source": 90,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved",
-      "source": 93,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved",
-      "source": 94,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved::",
-      "source": 93,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::stockReserved::",
-      "source": 94,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::submitCheckout",
-      "source": 73,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::submitCheckout",
-      "source": 74,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::submitCheckout::",
-      "source": 73,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutFlow::submitCheckout::",
-      "source": 74,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::CheckoutService",
-      "source": 13,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::InventoryService",
-      "source": 25,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::OrdersEventsTopic",
-      "source": 31,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::OrdersEventsTopic",
-      "source": 33,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::OrdersEventsTopic",
-      "source": 35,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::PaymentsService",
-      "source": 20,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "AttributeUsage",
-      "ownerQualifiedName": "WebShopArchitecture::Storefront",
-      "source": 3,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 37,
-      "relationshipKind": "redefinition",
-      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 0,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 2,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 4,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 6,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 8,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 10,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 12,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 14,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 16,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 17,
       "relationshipKind": "containment",
-      "source": 7
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 31,
+      "ordinal": 25,
       "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 38,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 44,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 50,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 56,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 62,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 68,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 74,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 95,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 104,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 110,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 116,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 126,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 133,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 2,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 3,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 6,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 7,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 10,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 11,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 14,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 15,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 18,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 19,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 22,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 23,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 26,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 27,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 30,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 31,
-      "relationshipKind": "succession",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 18,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 19,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 20,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 21,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 22,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 23,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 24,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 26,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 27,
-      "relationshipKind": "containment",
-      "source": 9
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 29,
       "relationshipKind": "containment",
-      "source": 9
+      "source": 2
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 31,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 33,
-      "relationshipKind": "typing",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 63,
-      "relationshipKind": "flow",
-      "source": 10
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 28,
-      "relationshipKind": "succession",
-      "source": 10
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 57,
-      "relationshipKind": "flow",
-      "source": 11
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 30,
-      "relationshipKind": "succession",
-      "source": 12
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 25,
-      "relationshipKind": "succession",
-      "source": 13
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 106,
       "relationshipKind": "containment",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 108,
-      "relationshipKind": "containment",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 255,
-      "relationshipKind": "flowPayloadType",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 256,
-      "relationshipKind": "flowSource",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 257,
-      "relationshipKind": "flowTarget",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 5,
-      "relationshipKind": "succession",
-      "source": 14
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 107,
-      "relationshipKind": "containment",
-      "source": 15
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 109,
-      "relationshipKind": "containment",
-      "source": 15
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 112,
-      "relationshipKind": "containment",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 114,
-      "relationshipKind": "containment",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 272,
-      "relationshipKind": "flowPayloadType",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 273,
-      "relationshipKind": "flowSource",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 274,
-      "relationshipKind": "flowTarget",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 15,
-      "relationshipKind": "succession",
-      "source": 16
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 113,
-      "relationshipKind": "containment",
-      "source": 17
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 115,
-      "relationshipKind": "containment",
-      "source": 17
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 58,
-      "relationshipKind": "containment",
-      "source": 18
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 60,
-      "relationshipKind": "containment",
-      "source": 18
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 135,
-      "relationshipKind": "flowPayloadType",
-      "source": 18
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 136,
-      "relationshipKind": "flowSource",
-      "source": 18
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 137,
-      "relationshipKind": "flowTarget",
-      "source": 18
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 59,
-      "relationshipKind": "containment",
-      "source": 19
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 61,
-      "relationshipKind": "containment",
-      "source": 19
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 75,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 76,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 77,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 78,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 79,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 80,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 81,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 82,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 84,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 86,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 88,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 89,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 91,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 93,
-      "relationshipKind": "containment",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 186,
-      "relationshipKind": "typing",
-      "source": 20
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 85,
-      "relationshipKind": "succession",
-      "source": 21
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 105,
-      "relationshipKind": "flow",
-      "source": 22
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 94,
-      "relationshipKind": "succession",
-      "source": 22
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 87,
-      "relationshipKind": "succession",
-      "source": 23
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 134,
-      "relationshipKind": "flow",
-      "source": 24
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 83,
-      "relationshipKind": "succession",
-      "source": 24
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 111,
-      "relationshipKind": "flow",
-      "source": 25
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 92,
-      "relationshipKind": "succession",
-      "source": 26
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 39,
-      "relationshipKind": "flow",
-      "source": 27
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 90,
-      "relationshipKind": "succession",
-      "source": 27
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 64,
-      "relationshipKind": "containment",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 66,
-      "relationshipKind": "containment",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 152,
-      "relationshipKind": "flowPayloadType",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 153,
-      "relationshipKind": "flowSource",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 154,
-      "relationshipKind": "flowTarget",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 3,
-      "relationshipKind": "succession",
-      "source": 28
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 65,
-      "relationshipKind": "containment",
-      "source": 29
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 67,
-      "relationshipKind": "containment",
-      "source": 29
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 117,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 118,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 119,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 120,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 121,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 122,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 123,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 125,
-      "relationshipKind": "containment",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 289,
-      "relationshipKind": "typing",
-      "source": 30
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 45,
-      "relationshipKind": "flow",
-      "source": 31
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 124,
-      "relationshipKind": "succession",
-      "source": 32
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 127,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 128,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 129,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 130,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 131,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 132,
-      "relationshipKind": "containment",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 316,
-      "relationshipKind": "typing",
-      "source": 33
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 70,
-      "relationshipKind": "containment",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 72,
-      "relationshipKind": "containment",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 169,
-      "relationshipKind": "flowPayloadType",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 170,
-      "relationshipKind": "flowSource",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 171,
-      "relationshipKind": "flowTarget",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 7,
-      "relationshipKind": "succession",
-      "source": 35
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 71,
-      "relationshipKind": "containment",
-      "source": 36
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 73,
-      "relationshipKind": "containment",
-      "source": 36
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 96,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 97,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 98,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 99,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 100,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 101,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 103,
-      "relationshipKind": "containment",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 231,
-      "relationshipKind": "typing",
-      "source": 37
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 69,
-      "relationshipKind": "flow",
-      "source": 38
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 102,
-      "relationshipKind": "succession",
-      "source": 39
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 135,
-      "relationshipKind": "containment",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 137,
-      "relationshipKind": "containment",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 337,
-      "relationshipKind": "flowPayloadType",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 338,
-      "relationshipKind": "flowSource",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 339,
-      "relationshipKind": "flowTarget",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 13,
-      "relationshipKind": "succession",
-      "source": 40
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 136,
-      "relationshipKind": "containment",
-      "source": 41
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 138,
-      "relationshipKind": "containment",
-      "source": 41
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 40,
-      "relationshipKind": "containment",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 42,
-      "relationshipKind": "containment",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 84,
-      "relationshipKind": "flowPayloadType",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 85,
-      "relationshipKind": "flowSource",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 86,
-      "relationshipKind": "flowTarget",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 9,
-      "relationshipKind": "succession",
-      "source": 42
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 41,
-      "relationshipKind": "containment",
-      "source": 43
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 43,
-      "relationshipKind": "containment",
-      "source": 43
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 46,
-      "relationshipKind": "containment",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 48,
-      "relationshipKind": "containment",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 101,
-      "relationshipKind": "flowPayloadType",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 102,
-      "relationshipKind": "flowSource",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 103,
-      "relationshipKind": "flowTarget",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 11,
-      "relationshipKind": "succession",
-      "source": 44
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 47,
-      "relationshipKind": "containment",
-      "source": 45
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 49,
-      "relationshipKind": "containment",
-      "source": 45
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 32,
-      "relationshipKind": "containment",
-      "source": 46
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 33,
-      "relationshipKind": "containment",
-      "source": 46
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 34,
-      "relationshipKind": "containment",
-      "source": 46
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 35,
       "relationshipKind": "containment",
-      "source": 46
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 36,
-      "relationshipKind": "containment",
-      "source": 46
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 66,
-      "relationshipKind": "typing",
-      "source": 46
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 51,
-      "relationshipKind": "flow",
-      "source": 48
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 37,
-      "relationshipKind": "succession",
-      "source": 48
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 52,
       "relationshipKind": "containment",
-      "source": 49
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 54,
+      "ordinal": 39,
       "relationshipKind": "containment",
-      "source": 49
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 118,
-      "relationshipKind": "flowPayloadType",
-      "source": 49
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 119,
-      "relationshipKind": "flowSource",
-      "source": 49
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 120,
-      "relationshipKind": "flowTarget",
-      "source": 49
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 1,
-      "relationshipKind": "succession",
-      "source": 49
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 53,
+      "ordinal": 41,
       "relationshipKind": "containment",
-      "source": 50
+      "source": 2
     },
     {
       "kind": "relationship",
       "ordinal": 55,
       "relationshipKind": "containment",
-      "source": 50
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 190,
-      "relationshipKind": "redefinition",
-      "source": 54
+      "ordinal": 59,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 293,
-      "relationshipKind": "redefinition",
-      "source": 62
+      "ordinal": 61,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 320,
-      "relationshipKind": "redefinition",
-      "source": 72
+      "ordinal": 63,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 323,
-      "relationshipKind": "redefinition",
-      "source": 72
+      "ordinal": 67,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 326,
-      "relationshipKind": "redefinition",
-      "source": 72
+      "ordinal": 69,
+      "relationshipKind": "containment",
+      "source": 2
     },
     {
       "kind": "relationship",
-      "ordinal": 235,
-      "relationshipKind": "redefinition",
-      "source": 78
+      "ordinal": 2,
+      "relationshipKind": "succession",
+      "source": 3
     },
     {
       "kind": "relationship",
-      "ordinal": 52,
+      "ordinal": 3,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 6,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 7,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 10,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 11,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 14,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 15,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 18,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 19,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 22,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 23,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 26,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 27,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 30,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 31,
+      "relationshipKind": "succession",
+      "source": 3
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 18,
+      "relationshipKind": "containment",
+      "source": 4
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 20,
+      "relationshipKind": "containment",
+      "source": 4
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 21,
+      "relationshipKind": "containment",
+      "source": 4
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 23,
+      "relationshipKind": "containment",
+      "source": 4
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 33,
       "relationshipKind": "typing",
-      "source": 82
+      "source": 4
     },
     {
       "kind": "relationship",
-      "ordinal": 199,
-      "relationshipKind": "typing",
-      "source": 82
+      "ordinal": 38,
+      "relationshipKind": "flow",
+      "source": 5
     },
     {
       "kind": "relationship",
-      "ordinal": 247,
-      "relationshipKind": "typing",
-      "source": 82
+      "ordinal": 22,
+      "relationshipKind": "succession",
+      "source": 5
     },
     {
       "kind": "relationship",
-      "ordinal": 299,
+      "ordinal": 36,
+      "relationshipKind": "flow",
+      "source": 6
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 24,
+      "relationshipKind": "succession",
+      "source": 7
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 19,
+      "relationshipKind": "succession",
+      "source": 8
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 144,
+      "relationshipKind": "flowPayloadType",
+      "source": 9
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 145,
+      "relationshipKind": "flowSource",
+      "source": 9
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 146,
+      "relationshipKind": "flowTarget",
+      "source": 9
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 5,
+      "relationshipKind": "succession",
+      "source": 9
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 153,
+      "relationshipKind": "flowPayloadType",
+      "source": 10
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 154,
+      "relationshipKind": "flowSource",
+      "source": 10
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 155,
+      "relationshipKind": "flowTarget",
+      "source": 10
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 15,
+      "relationshipKind": "succession",
+      "source": 10
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 84,
+      "relationshipKind": "flowPayloadType",
+      "source": 11
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 85,
+      "relationshipKind": "flowSource",
+      "source": 11
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 86,
+      "relationshipKind": "flowTarget",
+      "source": 11
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 42,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 44,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 46,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 48,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 49,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 51,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 53,
+      "relationshipKind": "containment",
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 111,
       "relationshipKind": "typing",
-      "source": 82
+      "source": 12
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 45,
+      "relationshipKind": "succession",
+      "source": 13
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 60,
+      "relationshipKind": "flow",
+      "source": 14
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 54,
+      "relationshipKind": "succession",
+      "source": 14
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 47,
+      "relationshipKind": "succession",
+      "source": 15
     },
     {
       "kind": "relationship",
       "ordinal": 70,
-      "relationshipKind": "redefinition",
-      "source": 85
+      "relationshipKind": "flow",
+      "source": 16
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 43,
+      "relationshipKind": "succession",
+      "source": 16
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 62,
+      "relationshipKind": "flow",
+      "source": 17
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 52,
+      "relationshipKind": "succession",
+      "source": 18
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 30,
+      "relationshipKind": "flow",
+      "source": 19
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 50,
+      "relationshipKind": "succession",
+      "source": 19
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 93,
+      "relationshipKind": "flowPayloadType",
+      "source": 20
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 94,
+      "relationshipKind": "flowSource",
+      "source": 20
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 95,
+      "relationshipKind": "flowTarget",
+      "source": 20
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 3,
+      "relationshipKind": "succession",
+      "source": 20
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 64,
+      "relationshipKind": "containment",
+      "source": 21
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 66,
+      "relationshipKind": "containment",
+      "source": 21
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 162,
+      "relationshipKind": "typing",
+      "source": 21
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 32,
+      "relationshipKind": "flow",
+      "source": 22
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 65,
+      "relationshipKind": "succession",
+      "source": 23
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 68,
+      "relationshipKind": "containment",
+      "source": 24
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 171,
+      "relationshipKind": "typing",
+      "source": 24
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 102,
+      "relationshipKind": "flowPayloadType",
+      "source": 26
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 103,
+      "relationshipKind": "flowSource",
+      "source": 26
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 104,
+      "relationshipKind": "flowTarget",
+      "source": 26
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 7,
+      "relationshipKind": "succession",
+      "source": 26
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 56,
+      "relationshipKind": "containment",
+      "source": 27
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 58,
+      "relationshipKind": "containment",
+      "source": 27
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 135,
+      "relationshipKind": "typing",
+      "source": 27
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 40,
+      "relationshipKind": "flow",
+      "source": 28
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 57,
+      "relationshipKind": "succession",
+      "source": 29
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 177,
+      "relationshipKind": "flowPayloadType",
+      "source": 30
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 178,
+      "relationshipKind": "flowSource",
+      "source": 30
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 179,
+      "relationshipKind": "flowTarget",
+      "source": 30
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 13,
+      "relationshipKind": "succession",
+      "source": 30
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 57,
+      "relationshipKind": "flowPayloadType",
+      "source": 31
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 58,
+      "relationshipKind": "flowSource",
+      "source": 31
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 59,
+      "relationshipKind": "flowTarget",
+      "source": 31
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 9,
+      "relationshipKind": "succession",
+      "source": 31
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 66,
+      "relationshipKind": "flowPayloadType",
+      "source": 32
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 67,
+      "relationshipKind": "flowSource",
+      "source": 32
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 68,
+      "relationshipKind": "flowTarget",
+      "source": 32
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 11,
+      "relationshipKind": "succession",
+      "source": 32
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 26,
+      "relationshipKind": "containment",
+      "source": 33
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 27,
+      "relationshipKind": "containment",
+      "source": 33
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 48,
+      "relationshipKind": "typing",
+      "source": 33
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 34,
+      "relationshipKind": "flow",
+      "source": 35
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 28,
+      "relationshipKind": "succession",
+      "source": 35
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 75,
+      "relationshipKind": "flowPayloadType",
+      "source": 36
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 76,
+      "relationshipKind": "flowSource",
+      "source": 36
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 77,
+      "relationshipKind": "flowTarget",
+      "source": 36
+    },
+    {
+      "kind": "relationship",
+      "ordinal": 1,
+      "relationshipKind": "succession",
+      "source": 36
     }
   ],
   "selectedView": {
@@ -17262,1254 +15923,642 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     "edges": [
       {
         "kind": "containment",
-        "navigation": 107,
+        "navigation": 69,
         "origin": 1,
         "provenance": "authored",
-        "reference": 143,
+        "reference": 57,
         "source": 0,
         "target": 1
       },
       {
         "kind": "succession",
-        "navigation": 108,
+        "navigation": 70,
         "origin": 1,
         "provenance": "implied",
-        "reference": 328,
-        "source": 20,
-        "target": 30
+        "reference": 176,
+        "source": 12,
+        "target": 14
       },
       {
         "kind": "containment",
-        "navigation": 110,
+        "navigation": 72,
         "origin": 2,
         "provenance": "authored",
-        "reference": 144,
+        "reference": 58,
         "source": 0,
         "target": 2
       },
       {
         "kind": "succession",
-        "navigation": 111,
+        "navigation": 73,
         "origin": 2,
         "provenance": "implied",
-        "reference": 252,
-        "source": 30,
-        "target": 40
+        "reference": 139,
+        "source": 14,
+        "target": 16
       },
       {
         "kind": "containment",
-        "navigation": 113,
+        "navigation": 75,
         "origin": 3,
         "provenance": "authored",
-        "reference": 145,
+        "reference": 59,
         "source": 0,
         "target": 3
       },
       {
         "kind": "succession",
-        "navigation": 114,
+        "navigation": 76,
         "origin": 3,
         "provenance": "implied",
-        "reference": 204,
-        "source": 40,
-        "target": 35
+        "reference": 110,
+        "source": 16,
+        "target": 15
       },
       {
         "kind": "containment",
-        "navigation": 116,
+        "navigation": 78,
         "origin": 4,
         "provenance": "authored",
-        "reference": 146,
+        "reference": 60,
         "source": 0,
         "target": 4
       },
       {
         "kind": "succession",
-        "navigation": 117,
+        "navigation": 79,
         "origin": 4,
         "provenance": "implied",
-        "reference": 278,
-        "source": 35,
+        "reference": 150,
+        "source": 15,
         "target": 10
       },
       {
         "kind": "containment",
-        "navigation": 119,
+        "navigation": 81,
         "origin": 5,
         "provenance": "authored",
-        "reference": 147,
+        "reference": 61,
         "source": 0,
         "target": 5
       },
       {
         "kind": "succession",
-        "navigation": 120,
+        "navigation": 82,
         "origin": 5,
         "provenance": "implied",
-        "reference": 304,
-        "source": 10,
-        "target": 15
-      },
-      {
-        "kind": "containment",
-        "navigation": 122,
-        "origin": 6,
-        "provenance": "authored",
-        "reference": 148,
-        "source": 0,
-        "target": 6
-      },
-      {
-        "kind": "succession",
-        "navigation": 123,
-        "origin": 6,
-        "provenance": "implied",
-        "reference": 312,
-        "source": 15,
-        "target": 50
-      },
-      {
-        "kind": "containment",
-        "navigation": 125,
-        "origin": 7,
-        "provenance": "authored",
-        "reference": 149,
-        "source": 0,
-        "target": 7
-      },
-      {
-        "kind": "succession",
-        "navigation": 126,
-        "origin": 7,
-        "provenance": "implied",
-        "reference": 296,
-        "source": 50,
-        "target": 45
-      },
-      {
-        "kind": "containment",
-        "navigation": 128,
-        "origin": 8,
-        "provenance": "authored",
-        "reference": 150,
-        "source": 0,
-        "target": 8
-      },
-      {
-        "kind": "succession",
-        "navigation": 129,
-        "origin": 8,
-        "provenance": "implied",
-        "reference": 212,
-        "source": 45,
-        "target": 25
-      },
-      {
-        "kind": "containment",
-        "navigation": 40,
-        "origin": 9,
-        "provenance": "authored",
-        "reference": 151,
-        "source": 0,
-        "target": 9
-      },
-      {
-        "kind": "containment",
-        "navigation": 45,
-        "origin": 55,
-        "provenance": "authored",
-        "reference": 152,
-        "source": 0,
-        "target": 55
-      },
-      {
-        "kind": "containment",
-        "navigation": 7,
-        "origin": 64,
-        "provenance": "implied",
-        "reference": 183,
-        "source": 55,
-        "target": 64
-      },
-      {
-        "kind": "containment",
-        "navigation": 12,
-        "origin": 60,
-        "provenance": "implied",
-        "reference": 184,
-        "source": 55,
-        "target": 60
-      },
-      {
-        "kind": "containment",
-        "navigation": 11,
-        "origin": 61,
-        "provenance": "implied",
-        "reference": 185,
-        "source": 55,
-        "target": 61
-      },
-      {
-        "kind": "containment",
-        "navigation": 10,
-        "origin": 62,
-        "provenance": "implied",
-        "reference": 186,
-        "source": 55,
-        "target": 62
-      },
-      {
-        "kind": "containment",
-        "navigation": 9,
-        "origin": 63,
-        "provenance": "implied",
-        "reference": 187,
-        "source": 55,
-        "target": 63
-      },
-      {
-        "kind": "containment",
-        "navigation": 1,
-        "origin": 65,
-        "provenance": "implied",
-        "reference": 188,
-        "source": 55,
-        "target": 65
-      },
-      {
-        "kind": "containment",
-        "navigation": 48,
-        "origin": 56,
-        "provenance": "authored",
-        "reference": 189,
-        "source": 55,
-        "target": 56
-      },
-      {
-        "kind": "succession",
-        "navigation": 48,
-        "origin": 56,
-        "provenance": "authored",
-        "reference": 198,
-        "source": 57,
-        "target": 56
-      },
-      {
-        "kind": "containment",
-        "navigation": 47,
-        "origin": 57,
-        "provenance": "authored",
-        "reference": 190,
-        "source": 55,
-        "target": 57
-      },
-      {
-        "kind": "containment",
-        "navigation": 49,
-        "origin": 58,
-        "provenance": "authored",
-        "reference": 191,
-        "source": 55,
-        "target": 58
-      },
-      {
-        "kind": "succession",
-        "navigation": 49,
-        "origin": 58,
-        "provenance": "authored",
-        "reference": 195,
-        "source": 56,
-        "target": 58
-      },
-      {
-        "kind": "containment",
-        "navigation": 50,
-        "origin": 59,
-        "provenance": "authored",
-        "reference": 192,
-        "source": 55,
-        "target": 59
-      },
-      {
-        "kind": "succession",
-        "navigation": 50,
-        "origin": 59,
-        "provenance": "authored",
-        "reference": 197,
-        "source": 58,
-        "target": 59
-      },
-      {
-        "kind": "containment",
-        "navigation": 41,
-        "origin": 66,
-        "provenance": "authored",
-        "reference": 153,
-        "source": 0,
-        "target": 66
-      },
-      {
-        "kind": "containment",
-        "navigation": 3,
-        "origin": 71,
-        "provenance": "implied",
-        "reference": 315,
-        "source": 66,
-        "target": 71
-      },
-      {
-        "kind": "containment",
-        "navigation": 6,
-        "origin": 69,
-        "provenance": "implied",
-        "reference": 316,
-        "source": 66,
-        "target": 69
-      },
-      {
-        "kind": "containment",
-        "navigation": 5,
-        "origin": 70,
-        "provenance": "implied",
-        "reference": 317,
-        "source": 66,
-        "target": 70
-      },
-      {
-        "kind": "containment",
-        "navigation": 43,
-        "origin": 67,
-        "provenance": "authored",
-        "reference": 318,
-        "source": 66,
-        "target": 67
-      },
-      {
-        "kind": "containment",
-        "navigation": 44,
-        "origin": 68,
-        "provenance": "authored",
-        "reference": 319,
-        "source": 66,
-        "target": 68
-      },
-      {
-        "kind": "succession",
-        "navigation": 44,
-        "origin": 68,
-        "provenance": "authored",
-        "reference": 322,
-        "source": 67,
-        "target": 68
-      },
-      {
-        "kind": "containment",
-        "navigation": 87,
-        "origin": 10,
-        "provenance": "authored",
-        "reference": 154,
-        "source": 0,
-        "target": 10
-      },
-      {
-        "kind": "flow",
-        "navigation": 88,
-        "origin": 10,
-        "provenance": "implied",
-        "reference": 245,
-        "source": 74,
-        "target": 97
-      },
-      {
-        "kind": "containment",
-        "navigation": 89,
-        "origin": 11,
-        "provenance": "authored",
-        "reference": 299,
+        "reference": 163,
         "source": 10,
         "target": 11
       },
       {
         "kind": "containment",
-        "navigation": 89,
-        "origin": 12,
+        "navigation": 84,
+        "origin": 6,
         "provenance": "authored",
-        "reference": 305,
-        "source": 11,
-        "target": 12
-      },
-      {
-        "kind": "containment",
-        "navigation": 90,
-        "origin": 13,
-        "provenance": "authored",
-        "reference": 300,
-        "source": 10,
-        "target": 13
-      },
-      {
-        "kind": "containment",
-        "navigation": 90,
-        "origin": 14,
-        "provenance": "authored",
-        "reference": 306,
-        "source": 13,
-        "target": 14
-      },
-      {
-        "kind": "containment",
-        "navigation": 91,
-        "origin": 15,
-        "provenance": "authored",
-        "reference": 155,
+        "reference": 62,
         "source": 0,
-        "target": 15
+        "target": 6
       },
       {
-        "kind": "flow",
-        "navigation": 92,
-        "origin": 15,
+        "kind": "succession",
+        "navigation": 85,
+        "origin": 6,
         "provenance": "implied",
-        "reference": 264,
-        "source": 96,
-        "target": 77
-      },
-      {
-        "kind": "containment",
-        "navigation": 93,
-        "origin": 16,
-        "provenance": "authored",
-        "reference": 307,
-        "source": 15,
-        "target": 16
-      },
-      {
-        "kind": "containment",
-        "navigation": 93,
-        "origin": 17,
-        "provenance": "authored",
-        "reference": 313,
-        "source": 16,
-        "target": 17
-      },
-      {
-        "kind": "containment",
-        "navigation": 94,
-        "origin": 18,
-        "provenance": "authored",
-        "reference": 308,
-        "source": 15,
+        "reference": 167,
+        "source": 11,
         "target": 18
       },
       {
         "kind": "containment",
-        "navigation": 94,
+        "navigation": 87,
+        "origin": 7,
+        "provenance": "authored",
+        "reference": 63,
+        "source": 0,
+        "target": 7
+      },
+      {
+        "kind": "succession",
+        "navigation": 88,
+        "origin": 7,
+        "provenance": "implied",
+        "reference": 159,
+        "source": 18,
+        "target": 17
+      },
+      {
+        "kind": "containment",
+        "navigation": 90,
+        "origin": 8,
+        "provenance": "authored",
+        "reference": 64,
+        "source": 0,
+        "target": 8
+      },
+      {
+        "kind": "succession",
+        "navigation": 91,
+        "origin": 8,
+        "provenance": "implied",
+        "reference": 114,
+        "source": 17,
+        "target": 13
+      },
+      {
+        "kind": "containment",
+        "navigation": 2,
+        "origin": 9,
+        "provenance": "authored",
+        "reference": 65,
+        "source": 0,
+        "target": 9
+      },
+      {
+        "kind": "containment",
+        "navigation": 7,
         "origin": 19,
         "provenance": "authored",
-        "reference": 314,
-        "source": 18,
+        "reference": 66,
+        "source": 0,
         "target": 19
       },
       {
         "kind": "containment",
-        "navigation": 71,
+        "navigation": 10,
         "origin": 20,
         "provenance": "authored",
-        "reference": 156,
-        "source": 0,
+        "reference": 97,
+        "source": 19,
         "target": 20
       },
       {
-        "kind": "flow",
-        "navigation": 72,
+        "kind": "succession",
+        "navigation": 10,
         "origin": 20,
-        "provenance": "implied",
-        "reference": 321,
-        "source": 67,
-        "target": 57
+        "provenance": "authored",
+        "reference": 106,
+        "source": 21,
+        "target": 20
       },
       {
         "kind": "containment",
-        "navigation": 73,
+        "navigation": 9,
         "origin": 21,
         "provenance": "authored",
-        "reference": 323,
-        "source": 20,
+        "reference": 98,
+        "source": 19,
         "target": 21
       },
       {
         "kind": "containment",
-        "navigation": 73,
+        "navigation": 11,
         "origin": 22,
         "provenance": "authored",
-        "reference": 329,
-        "source": 21,
+        "reference": 99,
+        "source": 19,
+        "target": 22
+      },
+      {
+        "kind": "succession",
+        "navigation": 11,
+        "origin": 22,
+        "provenance": "authored",
+        "reference": 103,
+        "source": 20,
         "target": 22
       },
       {
         "kind": "containment",
-        "navigation": 74,
+        "navigation": 12,
         "origin": 23,
         "provenance": "authored",
-        "reference": 324,
-        "source": 20,
+        "reference": 100,
+        "source": 19,
+        "target": 23
+      },
+      {
+        "kind": "succession",
+        "navigation": 12,
+        "origin": 23,
+        "provenance": "authored",
+        "reference": 105,
+        "source": 22,
         "target": 23
       },
       {
         "kind": "containment",
-        "navigation": 74,
+        "navigation": 3,
         "origin": 24,
         "provenance": "authored",
-        "reference": 330,
-        "source": 23,
+        "reference": 67,
+        "source": 0,
         "target": 24
       },
       {
         "kind": "containment",
-        "navigation": 103,
+        "navigation": 5,
         "origin": 25,
         "provenance": "authored",
-        "reference": 157,
-        "source": 0,
+        "reference": 168,
+        "source": 24,
         "target": 25
       },
       {
-        "kind": "flow",
-        "navigation": 104,
-        "origin": 25,
-        "provenance": "implied",
-        "reference": 196,
-        "source": 59,
-        "target": 68
-      },
-      {
         "kind": "containment",
-        "navigation": 105,
+        "navigation": 6,
         "origin": 26,
         "provenance": "authored",
-        "reference": 215,
+        "reference": 169,
+        "source": 24,
+        "target": 26
+      },
+      {
+        "kind": "succession",
+        "navigation": 6,
+        "origin": 26,
+        "provenance": "authored",
+        "reference": 172,
         "source": 25,
         "target": 26
       },
       {
         "kind": "containment",
-        "navigation": 105,
-        "origin": 27,
+        "navigation": 49,
+        "origin": 10,
         "provenance": "authored",
-        "reference": 220,
-        "source": 26,
-        "target": 27
-      },
-      {
-        "kind": "containment",
-        "navigation": 106,
-        "origin": 28,
-        "provenance": "authored",
-        "reference": 216,
-        "source": 25,
-        "target": 28
-      },
-      {
-        "kind": "containment",
-        "navigation": 106,
-        "origin": 29,
-        "provenance": "authored",
-        "reference": 221,
-        "source": 28,
-        "target": 29
-      },
-      {
-        "kind": "containment",
-        "navigation": 75,
-        "origin": 30,
-        "provenance": "authored",
-        "reference": 158,
+        "reference": 68,
         "source": 0,
-        "target": 30
+        "target": 10
       },
       {
         "kind": "flow",
-        "navigation": 76,
-        "origin": 30,
+        "navigation": 50,
+        "origin": 10,
         "provenance": "implied",
-        "reference": 194,
-        "source": 56,
-        "target": 76
-      },
-      {
-        "kind": "containment",
-        "navigation": 77,
-        "origin": 31,
-        "provenance": "authored",
-        "reference": 247,
-        "source": 30,
-        "target": 31
-      },
-      {
-        "kind": "containment",
-        "navigation": 77,
-        "origin": 32,
-        "provenance": "authored",
-        "reference": 253,
-        "source": 31,
-        "target": 32
-      },
-      {
-        "kind": "containment",
-        "navigation": 78,
-        "origin": 33,
-        "provenance": "authored",
-        "reference": 248,
-        "source": 30,
-        "target": 33
-      },
-      {
-        "kind": "containment",
-        "navigation": 78,
-        "origin": 34,
-        "provenance": "authored",
-        "reference": 254,
-        "source": 33,
-        "target": 34
-      },
-      {
-        "kind": "containment",
-        "navigation": 83,
-        "origin": 35,
-        "provenance": "authored",
-        "reference": 159,
-        "source": 0,
-        "target": 35
-      },
-      {
-        "kind": "flow",
-        "navigation": 84,
-        "origin": 35,
-        "provenance": "implied",
-        "reference": 289,
-        "source": 88,
-        "target": 79
-      },
-      {
-        "kind": "containment",
-        "navigation": 85,
-        "origin": 36,
-        "provenance": "authored",
-        "reference": 273,
-        "source": 35,
-        "target": 36
-      },
-      {
-        "kind": "containment",
-        "navigation": 85,
-        "origin": 37,
-        "provenance": "authored",
-        "reference": 279,
-        "source": 36,
-        "target": 37
-      },
-      {
-        "kind": "containment",
-        "navigation": 86,
-        "origin": 38,
-        "provenance": "authored",
-        "reference": 274,
-        "source": 35,
-        "target": 38
-      },
-      {
-        "kind": "containment",
-        "navigation": 86,
-        "origin": 39,
-        "provenance": "authored",
-        "reference": 280,
-        "source": 38,
-        "target": 39
-      },
-      {
-        "kind": "containment",
-        "navigation": 51,
-        "origin": 72,
-        "provenance": "authored",
-        "reference": 160,
-        "source": 0,
-        "target": 72
-      },
-      {
-        "kind": "containment",
-        "navigation": 13,
-        "origin": 86,
-        "provenance": "implied",
-        "reference": 222,
-        "source": 72,
-        "target": 86
-      },
-      {
-        "kind": "containment",
-        "navigation": 15,
-        "origin": 85,
-        "provenance": "implied",
-        "reference": 223,
-        "source": 72,
-        "target": 85
-      },
-      {
-        "kind": "containment",
-        "navigation": 16,
-        "origin": 81,
-        "provenance": "implied",
-        "reference": 224,
-        "source": 72,
-        "target": 81
-      },
-      {
-        "kind": "containment",
-        "navigation": 1,
-        "origin": 80,
-        "provenance": "implied",
-        "reference": 225,
-        "source": 72,
-        "target": 80
-      },
-      {
-        "kind": "containment",
-        "navigation": 19,
-        "origin": 82,
-        "provenance": "implied",
-        "reference": 226,
-        "source": 72,
-        "target": 82
-      },
-      {
-        "kind": "containment",
-        "navigation": 17,
-        "origin": 83,
-        "provenance": "implied",
-        "reference": 227,
-        "source": 72,
-        "target": 83
-      },
-      {
-        "kind": "containment",
-        "navigation": 18,
-        "origin": 84,
-        "provenance": "implied",
-        "reference": 228,
-        "source": 72,
-        "target": 84
-      },
-      {
-        "kind": "containment",
-        "navigation": 59,
-        "origin": 73,
-        "provenance": "authored",
-        "reference": 229,
-        "source": 72,
-        "target": 73
-      },
-      {
-        "kind": "succession",
-        "navigation": 59,
-        "origin": 73,
-        "provenance": "authored",
-        "reference": 242,
-        "source": 78,
-        "target": 73
-      },
-      {
-        "kind": "containment",
-        "navigation": 56,
-        "origin": 74,
-        "provenance": "authored",
-        "reference": 230,
-        "source": 72,
-        "target": 74
-      },
-      {
-        "kind": "succession",
-        "navigation": 56,
-        "origin": 74,
-        "provenance": "authored",
-        "reference": 237,
-        "source": 79,
-        "target": 74
-      },
-      {
-        "kind": "containment",
-        "navigation": 54,
-        "origin": 75,
-        "provenance": "authored",
-        "reference": 231,
-        "source": 72,
-        "target": 75
-      },
-      {
-        "kind": "succession",
-        "navigation": 54,
-        "origin": 75,
-        "provenance": "authored",
-        "reference": 240,
-        "source": 76,
-        "target": 75
+        "reference": 134,
+        "source": 29,
+        "target": 40
       },
       {
         "kind": "containment",
         "navigation": 53,
-        "origin": 76,
+        "origin": 11,
         "provenance": "authored",
-        "reference": 232,
-        "source": 72,
-        "target": 76
-      },
-      {
-        "kind": "containment",
-        "navigation": 57,
-        "origin": 77,
-        "provenance": "authored",
-        "reference": 233,
-        "source": 72,
-        "target": 77
-      },
-      {
-        "kind": "succession",
-        "navigation": 57,
-        "origin": 77,
-        "provenance": "authored",
-        "reference": 246,
-        "source": 74,
-        "target": 77
-      },
-      {
-        "kind": "containment",
-        "navigation": 58,
-        "origin": 78,
-        "provenance": "authored",
-        "reference": 234,
-        "source": 72,
-        "target": 78
-      },
-      {
-        "kind": "succession",
-        "navigation": 58,
-        "origin": 78,
-        "provenance": "authored",
-        "reference": 244,
-        "source": 77,
-        "target": 78
-      },
-      {
-        "kind": "containment",
-        "navigation": 55,
-        "origin": 79,
-        "provenance": "authored",
-        "reference": 235,
-        "source": 72,
-        "target": 79
-      },
-      {
-        "kind": "succession",
-        "navigation": 55,
-        "origin": 79,
-        "provenance": "authored",
-        "reference": 239,
-        "source": 75,
-        "target": 79
-      },
-      {
-        "kind": "containment",
-        "navigation": 60,
-        "origin": 87,
-        "provenance": "authored",
-        "reference": 161,
+        "reference": 69,
         "source": 0,
-        "target": 87
+        "target": 11
+      },
+      {
+        "kind": "flow",
+        "navigation": 54,
+        "origin": 11,
+        "provenance": "implied",
+        "reference": 143,
+        "source": 39,
+        "target": 32
+      },
+      {
+        "kind": "containment",
+        "navigation": 33,
+        "origin": 12,
+        "provenance": "authored",
+        "reference": 70,
+        "source": 0,
+        "target": 12
+      },
+      {
+        "kind": "flow",
+        "navigation": 34,
+        "origin": 12,
+        "provenance": "implied",
+        "reference": 171,
+        "source": 25,
+        "target": 21
+      },
+      {
+        "kind": "containment",
+        "navigation": 65,
+        "origin": 13,
+        "provenance": "authored",
+        "reference": 71,
+        "source": 0,
+        "target": 13
+      },
+      {
+        "kind": "flow",
+        "navigation": 66,
+        "origin": 13,
+        "provenance": "implied",
+        "reference": 104,
+        "source": 23,
+        "target": 26
+      },
+      {
+        "kind": "containment",
+        "navigation": 37,
+        "origin": 14,
+        "provenance": "authored",
+        "reference": 72,
+        "source": 0,
+        "target": 14
+      },
+      {
+        "kind": "flow",
+        "navigation": 38,
+        "origin": 14,
+        "provenance": "implied",
+        "reference": 102,
+        "source": 20,
+        "target": 31
+      },
+      {
+        "kind": "containment",
+        "navigation": 45,
+        "origin": 15,
+        "provenance": "authored",
+        "reference": 73,
+        "source": 0,
+        "target": 15
+      },
+      {
+        "kind": "flow",
+        "navigation": 46,
+        "origin": 15,
+        "provenance": "implied",
+        "reference": 154,
+        "source": 36,
+        "target": 34
+      },
+      {
+        "kind": "containment",
+        "navigation": 13,
+        "origin": 27,
+        "provenance": "authored",
+        "reference": 74,
+        "source": 0,
+        "target": 27
+      },
+      {
+        "kind": "containment",
+        "navigation": 21,
+        "origin": 28,
+        "provenance": "authored",
+        "reference": 118,
+        "source": 27,
+        "target": 28
+      },
+      {
+        "kind": "succession",
+        "navigation": 21,
+        "origin": 28,
+        "provenance": "authored",
+        "reference": 131,
+        "source": 33,
+        "target": 28
+      },
+      {
+        "kind": "containment",
+        "navigation": 18,
+        "origin": 29,
+        "provenance": "authored",
+        "reference": 119,
+        "source": 27,
+        "target": 29
+      },
+      {
+        "kind": "succession",
+        "navigation": 18,
+        "origin": 29,
+        "provenance": "authored",
+        "reference": 126,
+        "source": 34,
+        "target": 29
+      },
+      {
+        "kind": "containment",
+        "navigation": 16,
+        "origin": 30,
+        "provenance": "authored",
+        "reference": 120,
+        "source": 27,
+        "target": 30
+      },
+      {
+        "kind": "succession",
+        "navigation": 16,
+        "origin": 30,
+        "provenance": "authored",
+        "reference": 129,
+        "source": 31,
+        "target": 30
+      },
+      {
+        "kind": "containment",
+        "navigation": 15,
+        "origin": 31,
+        "provenance": "authored",
+        "reference": 121,
+        "source": 27,
+        "target": 31
+      },
+      {
+        "kind": "containment",
+        "navigation": 19,
+        "origin": 32,
+        "provenance": "authored",
+        "reference": 122,
+        "source": 27,
+        "target": 32
+      },
+      {
+        "kind": "succession",
+        "navigation": 19,
+        "origin": 32,
+        "provenance": "authored",
+        "reference": 135,
+        "source": 29,
+        "target": 32
       },
       {
         "kind": "containment",
         "navigation": 20,
-        "origin": 94,
-        "provenance": "implied",
-        "reference": 281,
-        "source": 87,
-        "target": 94
+        "origin": 33,
+        "provenance": "authored",
+        "reference": 123,
+        "source": 27,
+        "target": 33
+      },
+      {
+        "kind": "succession",
+        "navigation": 20,
+        "origin": 33,
+        "provenance": "authored",
+        "reference": 133,
+        "source": 32,
+        "target": 33
+      },
+      {
+        "kind": "containment",
+        "navigation": 17,
+        "origin": 34,
+        "provenance": "authored",
+        "reference": 124,
+        "source": 27,
+        "target": 34
+      },
+      {
+        "kind": "succession",
+        "navigation": 17,
+        "origin": 34,
+        "provenance": "authored",
+        "reference": 128,
+        "source": 30,
+        "target": 34
       },
       {
         "kind": "containment",
         "navigation": 22,
-        "origin": 93,
-        "provenance": "implied",
-        "reference": 282,
-        "source": 87,
-        "target": 93
+        "origin": 35,
+        "provenance": "authored",
+        "reference": 75,
+        "source": 0,
+        "target": 35
+      },
+      {
+        "kind": "containment",
+        "navigation": 25,
+        "origin": 36,
+        "provenance": "authored",
+        "reference": 151,
+        "source": 35,
+        "target": 36
+      },
+      {
+        "kind": "succession",
+        "navigation": 25,
+        "origin": 36,
+        "provenance": "authored",
+        "reference": 155,
+        "source": 37,
+        "target": 36
       },
       {
         "kind": "containment",
         "navigation": 24,
-        "origin": 91,
-        "provenance": "implied",
-        "reference": 283,
-        "source": 87,
-        "target": 91
-      },
-      {
-        "kind": "containment",
-        "navigation": 23,
-        "origin": 92,
-        "provenance": "implied",
-        "reference": 284,
-        "source": 87,
-        "target": 92
-      },
-      {
-        "kind": "containment",
-        "navigation": 1,
-        "origin": 90,
-        "provenance": "implied",
-        "reference": 285,
-        "source": 87,
-        "target": 90
-      },
-      {
-        "kind": "containment",
-        "navigation": 63,
-        "origin": 88,
+        "origin": 37,
         "provenance": "authored",
-        "reference": 286,
-        "source": 87,
-        "target": 88
-      },
-      {
-        "kind": "succession",
-        "navigation": 63,
-        "origin": 88,
-        "provenance": "authored",
-        "reference": 290,
-        "source": 89,
-        "target": 88
+        "reference": 152,
+        "source": 35,
+        "target": 37
       },
       {
         "kind": "containment",
-        "navigation": 62,
-        "origin": 89,
+        "navigation": 41,
+        "origin": 16,
         "provenance": "authored",
-        "reference": 287,
-        "source": 87,
-        "target": 89
-      },
-      {
-        "kind": "containment",
-        "navigation": 79,
-        "origin": 40,
-        "provenance": "authored",
-        "reference": 162,
+        "reference": 76,
         "source": 0,
-        "target": 40
+        "target": 16
       },
       {
         "kind": "flow",
-        "navigation": 80,
-        "origin": 40,
+        "navigation": 42,
+        "origin": 16,
         "provenance": "implied",
-        "reference": 238,
-        "source": 75,
-        "target": 89
+        "reference": 127,
+        "source": 30,
+        "target": 37
       },
       {
         "kind": "containment",
-        "navigation": 81,
+        "navigation": 61,
+        "origin": 17,
+        "provenance": "authored",
+        "reference": 77,
+        "source": 0,
+        "target": 17
+      },
+      {
+        "kind": "flow",
+        "navigation": 62,
+        "origin": 17,
+        "provenance": "implied",
+        "reference": 132,
+        "source": 28,
+        "target": 22
+      },
+      {
+        "kind": "containment",
+        "navigation": 26,
+        "origin": 38,
+        "provenance": "authored",
+        "reference": 78,
+        "source": 0,
+        "target": 38
+      },
+      {
+        "kind": "containment",
+        "navigation": 29,
+        "origin": 39,
+        "provenance": "authored",
+        "reference": 140,
+        "source": 38,
+        "target": 39
+      },
+      {
+        "kind": "succession",
+        "navigation": 29,
+        "origin": 39,
+        "provenance": "authored",
+        "reference": 144,
+        "source": 40,
+        "target": 39
+      },
+      {
+        "kind": "containment",
+        "navigation": 28,
+        "origin": 40,
+        "provenance": "authored",
+        "reference": 141,
+        "source": 38,
+        "target": 40
+      },
+      {
+        "kind": "containment",
+        "navigation": 30,
         "origin": 41,
         "provenance": "authored",
-        "reference": 199,
-        "source": 40,
+        "reference": 79,
+        "source": 0,
         "target": 41
       },
       {
         "kind": "containment",
-        "navigation": 81,
+        "navigation": 32,
         "origin": 42,
         "provenance": "authored",
-        "reference": 205,
+        "reference": 145,
         "source": 41,
         "target": 42
       },
       {
         "kind": "containment",
-        "navigation": 82,
-        "origin": 43,
+        "navigation": 57,
+        "origin": 18,
         "provenance": "authored",
-        "reference": 200,
-        "source": 40,
-        "target": 43
-      },
-      {
-        "kind": "containment",
-        "navigation": 82,
-        "origin": 44,
-        "provenance": "authored",
-        "reference": 206,
-        "source": 43,
-        "target": 44
-      },
-      {
-        "kind": "containment",
-        "navigation": 99,
-        "origin": 45,
-        "provenance": "authored",
-        "reference": 163,
+        "reference": 80,
         "source": 0,
-        "target": 45
+        "target": 18
       },
       {
         "kind": "flow",
-        "navigation": 100,
-        "origin": 45,
+        "navigation": 58,
+        "origin": 18,
         "provenance": "implied",
-        "reference": 243,
-        "source": 73,
-        "target": 58
-      },
-      {
-        "kind": "containment",
-        "navigation": 101,
-        "origin": 46,
-        "provenance": "authored",
-        "reference": 207,
-        "source": 45,
-        "target": 46
-      },
-      {
-        "kind": "containment",
-        "navigation": 101,
-        "origin": 47,
-        "provenance": "authored",
-        "reference": 213,
-        "source": 46,
-        "target": 47
-      },
-      {
-        "kind": "containment",
-        "navigation": 102,
-        "origin": 48,
-        "provenance": "authored",
-        "reference": 208,
-        "source": 45,
-        "target": 48
-      },
-      {
-        "kind": "containment",
-        "navigation": 102,
-        "origin": 49,
-        "provenance": "authored",
-        "reference": 214,
-        "source": 48,
-        "target": 49
-      },
-      {
-        "kind": "containment",
-        "navigation": 64,
-        "origin": 95,
-        "provenance": "authored",
-        "reference": 164,
-        "source": 0,
-        "target": 95
-      },
-      {
-        "kind": "containment",
-        "navigation": 25,
-        "origin": 103,
-        "provenance": "implied",
-        "reference": 255,
-        "source": 95,
-        "target": 103
-      },
-      {
-        "kind": "containment",
-        "navigation": 27,
-        "origin": 102,
-        "provenance": "implied",
-        "reference": 256,
-        "source": 95,
-        "target": 102
-      },
-      {
-        "kind": "containment",
-        "navigation": 1,
-        "origin": 98,
-        "provenance": "implied",
-        "reference": 257,
-        "source": 95,
-        "target": 98
-      },
-      {
-        "kind": "containment",
-        "navigation": 29,
-        "origin": 99,
-        "provenance": "implied",
-        "reference": 258,
-        "source": 95,
-        "target": 99
-      },
-      {
-        "kind": "containment",
-        "navigation": 28,
-        "origin": 100,
-        "provenance": "implied",
-        "reference": 259,
-        "source": 95,
-        "target": 100
-      },
-      {
-        "kind": "containment",
-        "navigation": 30,
-        "origin": 101,
-        "provenance": "implied",
-        "reference": 260,
-        "source": 95,
-        "target": 101
-      },
-      {
-        "kind": "containment",
-        "navigation": 67,
-        "origin": 96,
-        "provenance": "authored",
-        "reference": 261,
-        "source": 95,
-        "target": 96
-      },
-      {
-        "kind": "succession",
-        "navigation": 67,
-        "origin": 96,
-        "provenance": "authored",
-        "reference": 265,
-        "source": 97,
-        "target": 96
-      },
-      {
-        "kind": "containment",
-        "navigation": 66,
-        "origin": 97,
-        "provenance": "authored",
-        "reference": 262,
-        "source": 95,
-        "target": 97
-      },
-      {
-        "kind": "containment",
-        "navigation": 68,
-        "origin": 104,
-        "provenance": "authored",
-        "reference": 165,
-        "source": 0,
-        "target": 104
-      },
-      {
-        "kind": "containment",
-        "navigation": 31,
-        "origin": 108,
-        "provenance": "implied",
-        "reference": 266,
-        "source": 104,
-        "target": 108
-      },
-      {
-        "kind": "containment",
-        "navigation": 33,
-        "origin": 109,
-        "provenance": "implied",
-        "reference": 267,
-        "source": 104,
-        "target": 109
-      },
-      {
-        "kind": "containment",
-        "navigation": 35,
-        "origin": 110,
-        "provenance": "implied",
-        "reference": 268,
-        "source": 104,
-        "target": 110
-      },
-      {
-        "kind": "containment",
-        "navigation": 38,
-        "origin": 106,
-        "provenance": "implied",
-        "reference": 269,
-        "source": 104,
-        "target": 106
-      },
-      {
-        "kind": "containment",
-        "navigation": 37,
-        "origin": 107,
-        "provenance": "implied",
-        "reference": 270,
-        "source": 104,
-        "target": 107
-      },
-      {
-        "kind": "containment",
-        "navigation": 70,
-        "origin": 105,
-        "provenance": "authored",
-        "reference": 271,
-        "source": 104,
-        "target": 105
-      },
-      {
-        "kind": "containment",
-        "navigation": 95,
-        "origin": 50,
-        "provenance": "authored",
-        "reference": 166,
-        "source": 0,
-        "target": 50
-      },
-      {
-        "kind": "flow",
-        "navigation": 96,
-        "origin": 50,
-        "provenance": "implied",
-        "reference": 241,
-        "source": 78,
-        "target": 105
-      },
-      {
-        "kind": "containment",
-        "navigation": 97,
-        "origin": 51,
-        "provenance": "authored",
-        "reference": 291,
-        "source": 50,
-        "target": 51
-      },
-      {
-        "kind": "containment",
-        "navigation": 97,
-        "origin": 52,
-        "provenance": "authored",
-        "reference": 297,
-        "source": 51,
-        "target": 52
-      },
-      {
-        "kind": "containment",
-        "navigation": 98,
-        "origin": 53,
-        "provenance": "authored",
-        "reference": 292,
-        "source": 50,
-        "target": 53
-      },
-      {
-        "kind": "containment",
-        "navigation": 98,
-        "origin": 54,
-        "provenance": "authored",
-        "reference": 298,
-        "source": 53,
-        "target": 54
+        "reference": 130,
+        "source": 33,
+        "target": 42
       }
     ],
     "exposedRoots": [
@@ -18519,22 +16568,22 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     "metadata": {
       "messages": [
         10,
+        11,
+        12,
+        13,
+        14,
         15,
-        20,
-        25,
-        30,
-        35,
-        40,
-        45,
-        50
+        16,
+        17,
+        18
       ],
       "participants": [
-        66,
-        55,
-        72,
-        87,
-        95,
-        104
+        24,
+        19,
+        27,
+        35,
+        38,
+        41
       ]
     },
     "nodes": [
@@ -18543,12 +16592,12 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           {
             "kind": "parts",
             "members": [
-              55,
-              66,
-              72,
-              87,
-              95,
-              104
+              19,
+              24,
+              27,
+              35,
+              38,
+              41
             ],
             "provenance": "direct"
           },
@@ -18556,14 +16605,14 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
             "kind": "connections",
             "members": [
               10,
+              11,
+              12,
+              13,
+              14,
               15,
-              20,
-              25,
-              30,
-              35,
-              40,
-              45,
-              50
+              16,
+              17,
+              18
             ],
             "provenance": "direct"
           }
@@ -18577,8 +16626,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "definition",
         "owner": null,
         "presentationKey": "p:c77dd14a511da0b1a0c6e9c953d469e17cccf508c4a8345673484e8f73140295",
-        "reference": 7,
-        "source": 39,
+        "reference": 2,
+        "source": 1,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18596,8 +16645,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:858bb683b74f199fb356921e8239f5d5a064d0c251634595e168a6773570e5e9",
-        "reference": 91,
-        "source": 107,
+        "reference": 49,
+        "source": 69,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18615,8 +16664,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:6dcad781ebb82e153df420253b44a713e78d1f635b17301eddd68dddbf4d3206",
-        "reference": 92,
-        "source": 110,
+        "reference": 50,
+        "source": 72,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18634,8 +16683,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:181ed2279a7c8b0a50315f404aa958cf0ffafd93c083fa1a27d78d79e70aaec3",
-        "reference": 93,
-        "source": 113,
+        "reference": 51,
+        "source": 75,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18653,8 +16702,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:be43dcd5d45483b725706c22fe1badf8317abcaae55b314c94b9ae34bb4f1d41",
-        "reference": 94,
-        "source": 116,
+        "reference": 52,
+        "source": 78,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18672,8 +16721,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:f2964b530e026b77d8162ffe181ebdb11a47020d681c57656207a414f5513911",
-        "reference": 95,
-        "source": 119,
+        "reference": 53,
+        "source": 81,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18691,8 +16740,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:b8850701a9fbe375f32c9a4f92225d06735b26a118c13bfa407a1a4fd0b3bcd8",
-        "reference": 96,
-        "source": 122,
+        "reference": 54,
+        "source": 84,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18710,8 +16759,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:cf0458512cc06313ae81efa9373a8164cd8ca803138a8bde34a388a5bc3285f7",
-        "reference": 97,
-        "source": 125,
+        "reference": 55,
+        "source": 87,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18729,8 +16778,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "unsupported",
         "owner": 0,
         "presentationKey": "p:7f82f682e9203f43c4281c30c2d9a08e30e8e8e62878ee0d250c936c46606ab4",
-        "reference": 98,
-        "source": 128,
+        "reference": 56,
+        "source": 90,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18748,8 +16797,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "annotation",
         "owner": 0,
         "presentationKey": "p:b555b197cfc003c9c4099c3e51cae6ca085be39256fcc8d1fd42280e80b923e7",
-        "reference": 90,
-        "source": 40,
+        "reference": 48,
+        "source": 2,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18767,84 +16816,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:010c1f789e10035561647f0bbe15f73b912832c5733cbebbd493aa445d9b9643",
-        "reference": 42,
-        "source": 87,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 10,
-        "presentationKey": "p:6b7a2f6dd715e02c294f2f9b64f674418c73ec42cf55a8bc6c47fb9b56666943",
-        "reference": 123,
-        "source": 89,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 11,
-        "presentationKey": "p:44ebc451af6228a00f5355f26fe57381b21c65f0b697b681071e4674dd770ce6",
-        "reference": 125,
-        "source": 89,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 10,
-        "presentationKey": "p:0d9b5b35ad91cbeafef83aef5c32ca82bde7809e4d00c3f59328dda4708c8915",
-        "reference": 124,
-        "source": 90,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 13,
-        "presentationKey": "p:4d5672d1db990313bcb11c96536b5bc44e4cbe9a0fe5fa51d686d00e30e0ff1f",
-        "reference": 126,
-        "source": 90,
+        "reference": 31,
+        "source": 49,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18862,84 +16835,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:d57b822e034899eaa85500bdcd0cccf888923d8815cd1f220083679101912770",
-        "reference": 44,
-        "source": 91,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 15,
-        "presentationKey": "p:8bf6af1063f7f5fabf0ac588ef45ecd7459158a02e9f6cbd13f89c796d25eb7b",
-        "reference": 127,
-        "source": 93,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 16,
-        "presentationKey": "p:75b2503f597f4bc93d3af728cf84b342334de736b32a49f31deb2e479c2a1f70",
-        "reference": 129,
-        "source": 93,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 15,
-        "presentationKey": "p:6df2a1c5623eb46ab0175dc862260526708fec8995d2084e52a46b6cded93967",
-        "reference": 128,
-        "source": 94,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 18,
-        "presentationKey": "p:b6d738088aadd422e78ab7e71c74c64181bd87aa23e31a04974cf16f5bb2637e",
-        "reference": 130,
-        "source": 94,
+        "reference": 32,
+        "source": 53,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -18957,84 +16854,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:a1a05b8821ef12195c870c3f867cbd448013e6b5ae546911742417ef9f166dec",
-        "reference": 49,
-        "source": 71,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 20,
-        "presentationKey": "p:270e345cdd2428690f5f34ec9a2fb88cc6d3fe067e64444cd627f306cc165232",
-        "reference": 131,
-        "source": 73,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 21,
-        "presentationKey": "p:f271098fe7646a9db8e6799a15f1639325adc30cb87fb8709f28763ec5dc9f2b",
-        "reference": 133,
-        "source": 73,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 20,
-        "presentationKey": "p:b19bd9064559b8fb787d9c4c718bc1d677631bed98dba97553a2adb39bead356",
-        "reference": 132,
-        "source": 74,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 23,
-        "presentationKey": "p:3d82e848f828585986886a109fe39b058e7692d1ca82256d2d26725a9de27659",
-        "reference": 134,
-        "source": 74,
+        "reference": 36,
+        "source": 33,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19052,84 +16873,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:bd17db275f39aea35430b8dbed9954a5035ffa52375fd0ed1f30c8b4c3768373",
-        "reference": 18,
-        "source": 103,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 25,
-        "presentationKey": "p:b342957c99f8250c2674525ca9cdbd950ebf036961ad6b0e723bf92cd2655e2b",
-        "reference": 107,
-        "source": 105,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 26,
-        "presentationKey": "p:5eddef4ca6307736fbb0e7daef5ed99cc08b9d917d4473a3e267974006bcaf93",
-        "reference": 109,
-        "source": 105,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 25,
-        "presentationKey": "p:e67c3db6906c90ca527bd1856171e9144ad1956117e1faaa5801f33b13a7582c",
-        "reference": 108,
-        "source": 106,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 28,
-        "presentationKey": "p:7c7fcdb894ea63adcbb14ce4f0200db2741ea583c0d609406587e9fcdfeb1aa2",
-        "reference": 110,
-        "source": 106,
+        "reference": 11,
+        "source": 65,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19147,84 +16892,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:70ab6da5cccb680206329cc273fa594ff50aa37de40a2d1bd0fdbe0027f4ae1b",
-        "reference": 28,
-        "source": 75,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 30,
-        "presentationKey": "p:fd7f5a34fe066b484242001fb3d0d87ea30234a3e759a9e98cade81d8169a039",
-        "reference": 111,
-        "source": 77,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 31,
-        "presentationKey": "p:81ac5a870b6141fe73d11d251687de1bce62a58bcdc55dcb723072fbd0915cb2",
-        "reference": 113,
-        "source": 77,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 30,
-        "presentationKey": "p:b2c161dd987cab6b65151e8c69e536f5011c3bb5492c56d415ad4c427f20f617",
-        "reference": 112,
-        "source": 78,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 33,
-        "presentationKey": "p:8fb779b0db9b168f1712ee1471358ca2502fb9fc3cb702d08d821792ea21fbeb",
-        "reference": 114,
-        "source": 78,
+        "reference": 20,
+        "source": 37,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19242,84 +16911,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:02295429d19777b4b859d2dae4807c758568af3cdd0b038e9d75593606596faf",
-        "reference": 35,
-        "source": 83,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 35,
-        "presentationKey": "p:3b16f5abd4a2fd7fc7a4a1f9657a0bc185897548e026faa9e5801631b6983bda",
-        "reference": 115,
-        "source": 85,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 36,
-        "presentationKey": "p:4d9e6d52ad69ea1249d134ba9bf5a2fe80beead4a4ba9d1a5acc633e37ac4957",
-        "reference": 117,
-        "source": 85,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 35,
-        "presentationKey": "p:eb42f3cd5fda9f8f49aa57570a8a4a808b1b3ed0b70bf1d1ed85c1d462830fb3",
-        "reference": 116,
-        "source": 86,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 38,
-        "presentationKey": "p:058ea243be63b0413aefd5a1afa19124d0a0570482160cbe4fb00c42ec0865b0",
-        "reference": 118,
-        "source": 86,
+        "reference": 26,
+        "source": 45,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19337,84 +16930,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:bc5e6e93cb3a69883df69ec10078ce3d764887885ba625b67903f0b6cc5e6da5",
-        "reference": 14,
-        "source": 79,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 40,
-        "presentationKey": "p:0432a5fdbe9b1bf8af9b263106c34190e580ec5796655cbc5441f2b6eb58391d",
-        "reference": 99,
-        "source": 81,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 41,
-        "presentationKey": "p:54d2f517631eded06a4e3add728ab168a14be4ddac51739fade69d98f8eddfec",
-        "reference": 101,
-        "source": 81,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 40,
-        "presentationKey": "p:c79b709cf78443c2999bbb4189072077f3bcb371c25e5fd13fec1e79111074a0",
-        "reference": 100,
-        "source": 82,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 43,
-        "presentationKey": "p:d63a5a1d6332aa8273990e2ea6da625ff54ed71331927b67f93c47c3778fa2bb",
-        "reference": 102,
-        "source": 82,
+        "reference": 9,
+        "source": 41,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19432,84 +16949,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:e430df73addcbebf1dd09e91d304dd2eef417b529604301494e30f97e64758de",
-        "reference": 16,
-        "source": 99,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 45,
-        "presentationKey": "p:55cac2706d34ceb536b34b8cb5197535f608f330d8e6574d494eab985ab2e010",
-        "reference": 103,
-        "source": 101,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 46,
-        "presentationKey": "p:fb219e2b6c059124fe9b104504d9f9a639322dc9091a2c5990792e660e455e51",
-        "reference": 105,
-        "source": 101,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 45,
-        "presentationKey": "p:51283e6a8335c261d136263912adb90f32fff595a93fc5ef173f570e5a574dd3",
-        "reference": 104,
-        "source": 102,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 48,
-        "presentationKey": "p:fed2eb8ac3907efd88d76b63031bf73757a236c97fa0990c63a4f77c7ecff07b",
-        "reference": 106,
-        "source": 102,
+        "reference": 10,
+        "source": 61,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19527,84 +16968,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:3e1f904fd40a33ef33d8d620985e2c9c046ff41e116eb60601dc390df7f72df4",
-        "reference": 40,
-        "source": 95,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 50,
-        "presentationKey": "p:596ae0225a94c48045f46f93f605002d96a1e528c4c1c8523c61a4000d16baa5",
-        "reference": 119,
-        "source": 97,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 51,
-        "presentationKey": "p:3366629c1fbed18379315e48d8a6364ac58e098d8fd41a19543d85ad88634135",
-        "reference": 121,
-        "source": 97,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 50,
-        "presentationKey": "p:1968b3914ec4e3211bdb3aedfead6a3aa35f3c82eca898fa7ed82dddc0c10c3e",
-        "reference": 120,
-        "source": 98,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 53,
-        "presentationKey": "p:3843d16bb6fcd72bf9cc17b8493920dd439385198a83e1e4162c982e03db7478",
-        "reference": 122,
-        "source": 98,
+        "reference": 30,
+        "source": 57,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19614,30 +16979,12 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       {
         "compartments": [
           {
-            "kind": "attributes",
-            "members": [
-              64,
-              65
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              60,
-              61,
-              62,
-              63
-            ],
-            "provenance": "inherited"
-          },
-          {
             "kind": "occurrences",
             "members": [
-              56,
-              57,
-              58,
-              59
+              20,
+              21,
+              22,
+              23
             ],
             "provenance": "direct"
           }
@@ -19651,8 +16998,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:5da2d095a9dbbfec0b494a5fc4f158920d77a16fc8357420d7e7e0f25cae8f54",
-        "reference": 9,
-        "source": 45,
+        "reference": 4,
+        "source": 7,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19674,10 +17021,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "forwardSent",
         "notationRole": "usage",
-        "owner": 55,
+        "owner": 19,
         "presentationKey": "p:119b205f8f0a8b01194ae362f8af8225cdc75ded6b9b985d19a1f22f51c1fc5d",
-        "reference": 10,
-        "source": 48,
+        "reference": 5,
+        "source": 10,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19693,10 +17040,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "submitReceived",
         "notationRole": "usage",
-        "owner": 55,
+        "owner": 19,
         "presentationKey": "p:06e628cb822e34195bace9151c919c301f2572d743d0fadd949466da749e56cd",
-        "reference": 13,
-        "source": 47,
+        "reference": 8,
+        "source": 9,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19712,10 +17059,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "outcomeReceived",
         "notationRole": "usage",
-        "owner": 55,
+        "owner": 19,
         "presentationKey": "p:ab7a49d0467d4c56f69aabc9e6754991e5f093ee1c45ad6279324f5e1050a866",
-        "reference": 12,
-        "source": 49,
+        "reference": 7,
+        "source": 11,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19731,28 +17078,9 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "outcomeForwarded",
         "notationRole": "usage",
-        "owner": 55,
+        "owner": 19,
         "presentationKey": "p:f7dc22f06eebdb97e737237da0ee20133bd0c64bef577befdabdba7045f43dab",
-        "reference": 11,
-        "source": 50,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "catalogApiOut",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:208017abda1b82142602b949272ce72e21c43473e364f956900452cf46a907be",
-        "reference": 3,
+        "reference": 6,
         "source": 12,
         "stateSubaction": null,
         "successionGuard": null,
@@ -19761,128 +17089,12 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         }
       },
       {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "checkoutApiOut",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:d3cce81f6f83a0738d9fce167111ef858c9da264c25ec52a5d2d09b03592bbb4",
-        "reference": 4,
-        "source": 11,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "publicCatalogIn",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:7c622a0ce6f261fe38e9b573825109be777aabc9d3c6e37e5be8777d73339499",
-        "reference": 5,
-        "source": 10,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "publicCheckoutIn",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:47f9ffe0d064703dceaf9636184248c5639aaa037acad13a579b7857c23db72c",
-        "reference": 6,
-        "source": 9,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "serviceName",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:a7b9752467ded139e80323175a0ebc0837b5aa0b56bf6ba5dc0a16023c6c0bb8",
-        "reference": 89,
-        "source": 7,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "moduleName",
-        "notationRole": "usage",
-        "owner": 55,
-        "presentationKey": "p:54c39726176016b6809a169157f43d2c7ccafec196733634e522161cc9defb85",
-        "reference": 82,
-        "source": 1,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "resolved",
-          "types": [
-            {
-              "label": "String",
-              "reference": 88
-            }
-          ]
-        }
-      },
-      {
         "compartments": [
-          {
-            "kind": "attributes",
-            "members": [
-              71
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              69,
-              70
-            ],
-            "provenance": "inherited"
-          },
           {
             "kind": "occurrences",
             "members": [
-              67,
-              68
+              25,
+              26
             ],
             "provenance": "direct"
           }
@@ -19896,8 +17108,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:1510b2eeebb7dad7e15076c4c02e2add2fe6a924d7cdeec34c2c96c03c825936",
-        "reference": 46,
-        "source": 41,
+        "reference": 33,
+        "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19905,7 +17117,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           "types": [
             {
               "label": "Storefront",
-              "reference": 84
+              "reference": 47
             }
           ]
         }
@@ -19919,10 +17131,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "submitSent",
         "notationRole": "usage",
-        "owner": 66,
+        "owner": 24,
         "presentationKey": "p:763a0192d28d5effe7398ae0963d448c785dee5301fbef8c5eb60db6f386b2e7",
-        "reference": 48,
-        "source": 43,
+        "reference": 35,
+        "source": 5,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -19938,67 +17150,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "outcomeReceived",
         "notationRole": "usage",
-        "owner": 66,
+        "owner": 24,
         "presentationKey": "p:4827e1ffab5107802a05e73e25e617ba208436d75d6002d2224a18a337db4445",
-        "reference": 47,
-        "source": 44,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "catalogApiOut",
-        "notationRole": "usage",
-        "owner": 66,
-        "presentationKey": "p:1798de89640b2cc0c277dc4bccb9bafc8837454848094aa84dbcc3efe7eb66b3",
-        "reference": 86,
+        "reference": 34,
         "source": 6,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "checkoutApiOut",
-        "notationRole": "usage",
-        "owner": 66,
-        "presentationKey": "p:584caf2fb72772ed06e3300164d319fd6ec9785c47f83a5a72db67a4d833c5d7",
-        "reference": 87,
-        "source": 5,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "moduleName",
-        "notationRole": "usage",
-        "owner": 66,
-        "presentationKey": "p:8f67a1bb8cc7d86521f4b4bf4a07fcae3bb6880c9ee37802d2796074a69bc371",
-        "reference": 141,
-        "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20008,34 +17163,15 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       {
         "compartments": [
           {
-            "kind": "attributes",
-            "members": [
-              80,
-              86
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              81,
-              82,
-              83,
-              84,
-              85
-            ],
-            "provenance": "inherited"
-          },
-          {
             "kind": "occurrences",
             "members": [
-              73,
-              74,
-              75,
-              76,
-              77,
-              78,
-              79
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34
             ],
             "provenance": "direct"
           }
@@ -20049,8 +17185,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:698888f610373991b17bf34cebe4111381579276f1c9d0da7ebdf97300a71674",
-        "reference": 20,
-        "source": 51,
+        "reference": 12,
+        "source": 13,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20058,7 +17194,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           "types": [
             {
               "label": "CheckoutService",
-              "reference": 53
+              "reference": 39
             }
           ]
         }
@@ -20072,10 +17208,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "outcomeSent",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:3ac9dd944d4f8aa33b0a72d911d1d2cd592ac173fbe40cb890a95020389e4678",
-        "reference": 25,
-        "source": 59,
+        "reference": 17,
+        "source": 21,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20091,10 +17227,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "reserveSent",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:2931a7b2aaffba3337cdd538bd68bb302403c54c05f2bf21a9714771f7cfc509",
-        "reference": 27,
-        "source": 56,
+        "reference": 19,
+        "source": 18,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20110,10 +17246,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "authorizeSent",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:0e9a1ad31e263a076a44f4d22fb42ef033988af02b003acd10db24a83c6e18a0",
-        "reference": 22,
-        "source": 54,
+        "reference": 14,
+        "source": 16,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20129,10 +17265,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "forwardReceived",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:c4f4d96defe92d4c976a08163d485071a9de1c05211b565f9fc50580804071a9",
-        "reference": 23,
-        "source": 53,
+        "reference": 15,
+        "source": 15,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20148,10 +17284,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "reserveReturned",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:1942debb09754d315b0162f11f94f2e5d09f135e0cc0d062ab0bce6ab2205de3",
-        "reference": 26,
-        "source": 57,
+        "reference": 18,
+        "source": 19,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20167,10 +17303,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "orderCreatedSent",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:6e10403e27ac87d64a731f419501501996e9587cf8c4f805f04d376b6a2eb41b",
-        "reference": 24,
-        "source": 58,
+        "reference": 16,
+        "source": 20,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20186,149 +17322,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "authorizeReturned",
         "notationRole": "usage",
-        "owner": 72,
+        "owner": 27,
         "presentationKey": "p:55ab33cdd7ce6cc393c24509701809f0e76453e3cc8bf32990f1b81e85a8ac6f",
-        "reference": 21,
-        "source": 55,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "moduleName",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:54b284013889629e3cd943137846ab9872485294e0531a0c1b4bbb410ba8a3cf",
-        "reference": 82,
-        "source": 1,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "resolved",
-          "types": [
-            {
-              "label": "String",
-              "reference": 88
-            }
-          ]
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "ordersDbOut",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:74335a2a42fb656edbdef2bcbdbdb9d9cf13710a4c7f48a94047a5a205b10159",
-        "reference": 58,
-        "source": 16,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "orderEventsOut",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:dda8a0e024370f093c17edf58eef7fc1c1937b3d6767a5c13ab3fa0ccba8a929",
-        "reference": 57,
-        "source": 19,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "paymentsApiOut",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:0d4c4fc0809f9c15ecc6e95fbec1d44637032ad9eef8218a53ae965602618a8e",
-        "reference": 59,
+        "reference": 13,
         "source": 17,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "inventoryApiOut",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:5f194db4c150e703be07555077ca39cc87fa6e3be2422bf6b51ff10b374862d6",
-        "reference": 56,
-        "source": 18,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "apiIn",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:3c0b8410188ddc55845689073bd13433a88b57d49d4527412108c9f590c09aed",
-        "reference": 55,
-        "source": 15,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "serviceName",
-        "notationRole": "usage",
-        "owner": 72,
-        "presentationKey": "p:230ddff8424de9dfc0e69f12c4cb4720dc9e34ee78899c666af03dc0686c5e93",
-        "reference": 135,
-        "source": 13,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20338,27 +17335,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       {
         "compartments": [
           {
-            "kind": "attributes",
-            "members": [
-              90,
-              94
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              91,
-              92,
-              93
-            ],
-            "provenance": "inherited"
-          },
-          {
             "kind": "occurrences",
             "members": [
-              88,
-              89
+              36,
+              37
             ],
             "provenance": "direct"
           }
@@ -20372,8 +17352,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:30796917b19facf486c0bad013bf80d3ef6d2a2fce54d298a2c776c192b633c1",
-        "reference": 37,
-        "source": 60,
+        "reference": 27,
+        "source": 22,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20381,7 +17361,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           "types": [
             {
               "label": "PaymentsService",
-              "reference": 77
+              "reference": 45
             }
           ]
         }
@@ -20395,10 +17375,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "authorizeAnswered",
         "notationRole": "usage",
-        "owner": 87,
+        "owner": 35,
         "presentationKey": "p:b3d86ada05b630f3835b34b31a230a63080839e27f37154057c75d495c248652",
-        "reference": 38,
-        "source": 63,
+        "reference": 28,
+        "source": 25,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20414,111 +17394,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "authorizeReceived",
         "notationRole": "usage",
-        "owner": 87,
+        "owner": 35,
         "presentationKey": "p:a3ec3c98fa9f641990df3e17f6d622b887f766fe8e8e589fea6494b77ab088ce",
-        "reference": 39,
-        "source": 62,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "moduleName",
-        "notationRole": "usage",
-        "owner": 87,
-        "presentationKey": "p:4210ed8c50c4364ab3ff186219e47e2e64108f51167662cbe756f0487fb49bca",
-        "reference": 82,
-        "source": 1,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "resolved",
-          "types": [
-            {
-              "label": "String",
-              "reference": 88
-            }
-          ]
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "providerOut",
-        "notationRole": "usage",
-        "owner": 87,
-        "presentationKey": "p:1589aa9dc53f3764cbc94de7ae67f5e1d26ebe59484445fb8ef25ed333aed183",
-        "reference": 81,
+        "reference": 29,
         "source": 24,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "paymentsDbOut",
-        "notationRole": "usage",
-        "owner": 87,
-        "presentationKey": "p:1f346f7795a25a3a3d01eb7f5bb8768a68f0e8e84cb90c8d2270db70dc93c516",
-        "reference": 80,
-        "source": 23,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "apiIn",
-        "notationRole": "usage",
-        "owner": 87,
-        "presentationKey": "p:c9f24ed4f6e3b77e6e14b52e05638bc3bac471dcab91f094f05a718c2cd17bb4",
-        "reference": 79,
-        "source": 22,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "serviceName",
-        "notationRole": "usage",
-        "owner": 87,
-        "presentationKey": "p:c8d9785eae7d11d7f894a07a63f31b41eb1a98d003e335411039e1d63feea492",
-        "reference": 140,
-        "source": 20,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20528,28 +17407,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       {
         "compartments": [
           {
-            "kind": "attributes",
-            "members": [
-              98,
-              103
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              99,
-              100,
-              101,
-              102
-            ],
-            "provenance": "inherited"
-          },
-          {
             "kind": "occurrences",
             "members": [
-              96,
-              97
+              39,
+              40
             ],
             "provenance": "direct"
           }
@@ -20563,8 +17424,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:8a46a7bc2a3e2789cd910909da4cc0b957cbc1e051f030b8ac81cde2dc8e6e10",
-        "reference": 30,
-        "source": 64,
+        "reference": 21,
+        "source": 26,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20572,7 +17433,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           "types": [
             {
               "label": "InventoryService",
-              "reference": 61
+              "reference": 40
             }
           ]
         }
@@ -20586,10 +17447,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "reserveAnswered",
         "notationRole": "usage",
-        "owner": 95,
+        "owner": 38,
         "presentationKey": "p:f9c653d7a2c1e4df9e61f471c31547df30019a6f3cda2db6b200da6b876722d5",
-        "reference": 31,
-        "source": 67,
+        "reference": 22,
+        "source": 29,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20605,130 +17466,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "reserveReceived",
         "notationRole": "usage",
-        "owner": 95,
+        "owner": 38,
         "presentationKey": "p:a528b7ef779999d7928ae8b257bbc5e81b22f67510af4d89dd21abf0735e3a27",
-        "reference": 32,
-        "source": 66,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "moduleName",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:c7646315ef6c166b765d84002f04e3318e4241730ded7b37ffee23b62c14d180",
-        "reference": 82,
-        "source": 1,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "resolved",
-          "types": [
-            {
-              "label": "String",
-              "reference": 88
-            }
-          ]
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "orderEventsIn",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:358a4030ff0e668902cba0024c2db5e1ab2dbeedfc2d3ba75594cabb009527aa",
-        "reference": 65,
-        "source": 29,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "inventoryDbOut",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:aced513fe01166f815782ccf974a9b5683b0629e512c4508700e11653a7e6a47",
-        "reference": 64,
+        "reference": 23,
         "source": 28,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "reservationEventsOut",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:daa9764772e7741547c4a598c5ea6a165494ef269f961939c5a94531c837fae3",
-        "reference": 66,
-        "source": 30,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "apiIn",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:42e4b2705271d73db95ad49b67f4d7e4883eac586728166e141bb83fa507698b",
-        "reference": 63,
-        "source": 27,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "serviceName",
-        "notationRole": "usage",
-        "owner": 95,
-        "presentationKey": "p:2b4052086edaab824e10e382f6d63701e6ee887cfa214ed705188cdbb20444db",
-        "reference": 136,
-        "source": 25,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20738,26 +17479,9 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       {
         "compartments": [
           {
-            "kind": "attributes",
-            "members": [
-              108,
-              109,
-              110
-            ],
-            "provenance": "inherited"
-          },
-          {
-            "kind": "ports",
-            "members": [
-              106,
-              107
-            ],
-            "provenance": "inherited"
-          },
-          {
             "kind": "occurrences",
             "members": [
-              105
+              42
             ],
             "provenance": "direct"
           }
@@ -20771,8 +17495,8 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:b1a826946e0dd75d2b28ca67cb25975fb40a03d97ac1c657785c9d46e94a269f",
-        "reference": 33,
-        "source": 68,
+        "reference": 24,
+        "source": 30,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20780,7 +17504,7 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           "types": [
             {
               "label": "OrdersEventsTopic",
-              "reference": 71
+              "reference": 42
             }
           ]
         }
@@ -20794,105 +17518,10 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
         "multiplicity": null,
         "name": "orderCreatedReceived",
         "notationRole": "usage",
-        "owner": 104,
+        "owner": 41,
         "presentationKey": "p:32ff02b9f7e76bad261434cbb3a30c1edd354569e78e41d5266e2baf02ee3d33",
-        "reference": 34,
-        "source": 70,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "topicEgress",
-        "notationRole": "usage",
-        "owner": 104,
-        "presentationKey": "p:00cc836f25fd71e928ea8d7f33ebeb23d836ac199890e79deba591863d60d516",
-        "reference": 73,
-        "source": 38,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "PortUsage",
-        "multiplicity": null,
-        "name": "topicIngress",
-        "notationRole": "usage",
-        "owner": 104,
-        "presentationKey": "p:e20059a91d9df500d62b51c5ac8a71408c0ecf16369ada70ee4e8e9d6aa0b9cb",
-        "reference": 74,
-        "source": 37,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "channelName",
-        "notationRole": "usage",
-        "owner": 104,
-        "presentationKey": "p:bfd236f73835d3b9eed0abdb364d682b94f0fe658456a75007c19f28028ee9c3",
-        "reference": 137,
-        "source": 31,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "retention",
-        "notationRole": "usage",
-        "owner": 104,
-        "presentationKey": "p:3067de350cf399467f70545ca83755d5a27e88d7a8ccf42ea5330a098172c9c9",
-        "reference": 138,
-        "source": 33,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "AttributeUsage",
-        "multiplicity": null,
-        "name": "partitions",
-        "notationRole": "usage",
-        "owner": 104,
-        "presentationKey": "p:2ce78c36627825411e0b054c9bb6012bd2385f0bb00a561a944ffc1ba64c0a56",
-        "reference": 139,
-        "source": 35,
+        "reference": 25,
+        "source": 32,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -20903,86 +17532,86 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     "relationships": [
       {
         "kind": "succession",
-        "navigation": 108,
+        "navigation": 70,
         "provenance": "authored",
-        "reference": 167,
+        "reference": 81,
         "source": 1,
         "target": {
-          "node": 20,
+          "node": 12,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 109,
+        "navigation": 71,
         "provenance": "authored",
-        "reference": 168,
+        "reference": 82,
         "source": 1,
         "target": {
-          "node": 30,
+          "node": 14,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 111,
+        "navigation": 73,
         "provenance": "authored",
-        "reference": 169,
+        "reference": 83,
         "source": 2,
         "target": {
-          "node": 30,
+          "node": 14,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 112,
+        "navigation": 74,
         "provenance": "authored",
-        "reference": 170,
+        "reference": 84,
         "source": 2,
         "target": {
-          "node": 40,
+          "node": 16,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 114,
+        "navigation": 76,
         "provenance": "authored",
-        "reference": 171,
+        "reference": 85,
         "source": 3,
         "target": {
-          "node": 40,
+          "node": 16,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 115,
+        "navigation": 77,
         "provenance": "authored",
-        "reference": 172,
+        "reference": 86,
         "source": 3,
         "target": {
-          "node": 35,
+          "node": 15,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 117,
+        "navigation": 79,
         "provenance": "authored",
-        "reference": 173,
+        "reference": 87,
         "source": 4,
         "target": {
-          "node": 35,
+          "node": 15,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 118,
+        "navigation": 80,
         "provenance": "authored",
-        "reference": 174,
+        "reference": 88,
         "source": 4,
         "target": {
           "node": 10,
@@ -20991,9 +17620,9 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       },
       {
         "kind": "succession",
-        "navigation": 120,
+        "navigation": 82,
         "provenance": "authored",
-        "reference": 175,
+        "reference": 89,
         "source": 5,
         "target": {
           "node": 10,
@@ -21002,578 +17631,441 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
       },
       {
         "kind": "succession",
-        "navigation": 121,
+        "navigation": 83,
         "provenance": "authored",
-        "reference": 176,
+        "reference": 90,
         "source": 5,
         "target": {
-          "node": 15,
+          "node": 11,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 123,
+        "navigation": 85,
         "provenance": "authored",
-        "reference": 177,
+        "reference": 91,
         "source": 6,
         "target": {
-          "node": 15,
+          "node": 11,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 124,
+        "navigation": 86,
         "provenance": "authored",
-        "reference": 178,
+        "reference": 92,
         "source": 6,
         "target": {
-          "node": 50,
+          "node": 18,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 126,
+        "navigation": 88,
         "provenance": "authored",
-        "reference": 179,
+        "reference": 93,
         "source": 7,
         "target": {
-          "node": 50,
+          "node": 18,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 127,
+        "navigation": 89,
         "provenance": "authored",
-        "reference": 180,
+        "reference": 94,
         "source": 7,
         "target": {
-          "node": 45,
+          "node": 17,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 129,
+        "navigation": 91,
         "provenance": "authored",
-        "reference": 181,
+        "reference": 95,
         "source": 8,
         "target": {
-          "node": 45,
+          "node": 17,
           "status": "resolved"
         }
       },
       {
         "kind": "succession",
-        "navigation": 130,
+        "navigation": 92,
         "provenance": "authored",
-        "reference": 182,
+        "reference": 96,
         "source": 8,
         "target": {
-          "node": 25,
+          "node": 13,
           "status": "resolved"
         }
       },
       {
         "kind": "typing",
-        "navigation": 46,
+        "navigation": 8,
         "provenance": "authored",
-        "reference": 193,
-        "source": 55,
+        "reference": 101,
+        "source": 19,
         "target": {
           "reference": 1,
           "status": "resolved"
         }
       },
       {
-        "kind": "redefinition",
-        "navigation": 8,
-        "provenance": "authored",
-        "reference": 142,
-        "source": 64,
-        "target": {
-          "reference": 60,
-          "status": "resolved"
-        }
-      },
-      {
         "kind": "typing",
-        "navigation": 2,
-        "provenance": "authored",
-        "reference": 337,
-        "source": 65,
-        "target": {
-          "reference": 88,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 42,
-        "provenance": "authored",
-        "reference": 320,
-        "source": 66,
-        "target": {
-          "reference": 84,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
         "navigation": 4,
         "provenance": "authored",
-        "reference": 341,
-        "source": 71,
+        "reference": 170,
+        "source": 24,
         "target": {
-          "candidates": [
-            65,
-            80,
-            90,
-            98
-          ],
-          "status": "ambiguous"
+          "reference": 47,
+          "status": "resolved"
         }
       },
       {
         "kind": "flowPayloadType",
-        "navigation": 88,
+        "navigation": 50,
         "provenance": "authored",
-        "reference": 301,
+        "reference": 160,
         "source": 10,
         "target": {
-          "reference": 83,
+          "reference": 46,
           "status": "resolved"
         }
       },
       {
         "kind": "flowSource",
-        "navigation": 89,
+        "navigation": 51,
         "provenance": "authored",
-        "reference": 302,
+        "reference": 161,
         "source": 10,
         "target": {
-          "node": 74,
+          "node": 29,
           "status": "resolved"
         }
       },
       {
         "kind": "flowTarget",
-        "navigation": 90,
-        "provenance": "authored",
-        "reference": 303,
-        "source": 10,
-        "target": {
-          "node": 97,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 92,
-        "provenance": "authored",
-        "reference": 309,
-        "source": 15,
-        "target": {
-          "reference": 83,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 93,
-        "provenance": "authored",
-        "reference": 310,
-        "source": 15,
-        "target": {
-          "node": 96,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 94,
-        "provenance": "authored",
-        "reference": 311,
-        "source": 15,
-        "target": {
-          "node": 77,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 72,
-        "provenance": "authored",
-        "reference": 325,
-        "source": 20,
-        "target": {
-          "reference": 52,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 73,
-        "provenance": "authored",
-        "reference": 326,
-        "source": 20,
-        "target": {
-          "node": 67,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 74,
-        "provenance": "authored",
-        "reference": 327,
-        "source": 20,
-        "target": {
-          "node": 57,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 104,
-        "provenance": "authored",
-        "reference": 217,
-        "source": 25,
-        "target": {
-          "reference": 51,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 105,
-        "provenance": "authored",
-        "reference": 218,
-        "source": 25,
-        "target": {
-          "node": 59,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 106,
-        "provenance": "authored",
-        "reference": 219,
-        "source": 25,
-        "target": {
-          "node": 68,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 76,
-        "provenance": "authored",
-        "reference": 249,
-        "source": 30,
-        "target": {
-          "reference": 52,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 77,
-        "provenance": "authored",
-        "reference": 250,
-        "source": 30,
-        "target": {
-          "node": 56,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 78,
-        "provenance": "authored",
-        "reference": 251,
-        "source": 30,
-        "target": {
-          "node": 76,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 84,
-        "provenance": "authored",
-        "reference": 275,
-        "source": 35,
-        "target": {
-          "reference": 76,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 85,
-        "provenance": "authored",
-        "reference": 276,
-        "source": 35,
-        "target": {
-          "node": 88,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 86,
-        "provenance": "authored",
-        "reference": 277,
-        "source": 35,
-        "target": {
-          "node": 79,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
         "navigation": 52,
         "provenance": "authored",
-        "reference": 236,
-        "source": 72,
+        "reference": 162,
+        "source": 10,
         "target": {
-          "reference": 53,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
-        "navigation": 14,
-        "provenance": "authored",
-        "reference": 331,
-        "source": 86,
-        "target": {
-          "reference": 60,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 2,
-        "provenance": "authored",
-        "reference": 338,
-        "source": 80,
-        "target": {
-          "reference": 88,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 61,
-        "provenance": "authored",
-        "reference": 288,
-        "source": 87,
-        "target": {
-          "reference": 77,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
-        "navigation": 21,
-        "provenance": "authored",
-        "reference": 336,
-        "source": 94,
-        "target": {
-          "reference": 60,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 2,
-        "provenance": "authored",
-        "reference": 339,
-        "source": 90,
-        "target": {
-          "reference": 88,
+          "node": 40,
           "status": "resolved"
         }
       },
       {
         "kind": "flowPayloadType",
-        "navigation": 80,
+        "navigation": 54,
         "provenance": "authored",
-        "reference": 201,
-        "source": 40,
+        "reference": 164,
+        "source": 11,
         "target": {
-          "reference": 75,
+          "reference": 46,
           "status": "resolved"
         }
       },
       {
         "kind": "flowSource",
-        "navigation": 81,
+        "navigation": 55,
         "provenance": "authored",
-        "reference": 202,
-        "source": 40,
+        "reference": 165,
+        "source": 11,
         "target": {
-          "node": 75,
+          "node": 39,
           "status": "resolved"
         }
       },
       {
         "kind": "flowTarget",
-        "navigation": 82,
+        "navigation": 56,
         "provenance": "authored",
-        "reference": 203,
-        "source": 40,
+        "reference": 166,
+        "source": 11,
         "target": {
-          "node": 89,
+          "node": 32,
           "status": "resolved"
         }
       },
       {
         "kind": "flowPayloadType",
-        "navigation": 100,
-        "provenance": "authored",
-        "reference": 209,
-        "source": 45,
-        "target": {
-          "reference": 51,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowSource",
-        "navigation": 101,
-        "provenance": "authored",
-        "reference": 210,
-        "source": 45,
-        "target": {
-          "node": 73,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowTarget",
-        "navigation": 102,
-        "provenance": "authored",
-        "reference": 211,
-        "source": 45,
-        "target": {
-          "node": 58,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 65,
-        "provenance": "authored",
-        "reference": 263,
-        "source": 95,
-        "target": {
-          "reference": 61,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
-        "navigation": 26,
-        "provenance": "authored",
-        "reference": 332,
-        "source": 103,
-        "target": {
-          "reference": 60,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 2,
-        "provenance": "authored",
-        "reference": 340,
-        "source": 98,
-        "target": {
-          "reference": 88,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "typing",
-        "navigation": 69,
-        "provenance": "authored",
-        "reference": 272,
-        "source": 104,
-        "target": {
-          "reference": 71,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
-        "navigation": 32,
-        "provenance": "authored",
-        "reference": 333,
-        "source": 108,
-        "target": {
-          "reference": 67,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
         "navigation": 34,
         "provenance": "authored",
-        "reference": 334,
-        "source": 109,
+        "reference": 173,
+        "source": 12,
         "target": {
-          "reference": 69,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "redefinition",
-        "navigation": 36,
-        "provenance": "authored",
-        "reference": 335,
-        "source": 110,
-        "target": {
-          "reference": 68,
-          "status": "resolved"
-        }
-      },
-      {
-        "kind": "flowPayloadType",
-        "navigation": 96,
-        "provenance": "authored",
-        "reference": 293,
-        "source": 50,
-        "target": {
-          "reference": 70,
+          "reference": 38,
           "status": "resolved"
         }
       },
       {
         "kind": "flowSource",
-        "navigation": 97,
+        "navigation": 35,
         "provenance": "authored",
-        "reference": 294,
-        "source": 50,
+        "reference": 174,
+        "source": 12,
         "target": {
-          "node": 78,
+          "node": 25,
           "status": "resolved"
         }
       },
       {
         "kind": "flowTarget",
-        "navigation": 98,
+        "navigation": 36,
         "provenance": "authored",
-        "reference": 295,
-        "source": 50,
+        "reference": 175,
+        "source": 12,
         "target": {
-          "node": 105,
+          "node": 21,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 66,
+        "provenance": "authored",
+        "reference": 115,
+        "source": 13,
+        "target": {
+          "reference": 37,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 67,
+        "provenance": "authored",
+        "reference": 116,
+        "source": 13,
+        "target": {
+          "node": 23,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 68,
+        "provenance": "authored",
+        "reference": 117,
+        "source": 13,
+        "target": {
+          "node": 26,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 38,
+        "provenance": "authored",
+        "reference": 136,
+        "source": 14,
+        "target": {
+          "reference": 38,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 39,
+        "provenance": "authored",
+        "reference": 137,
+        "source": 14,
+        "target": {
+          "node": 20,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 40,
+        "provenance": "authored",
+        "reference": 138,
+        "source": 14,
+        "target": {
+          "node": 31,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 46,
+        "provenance": "authored",
+        "reference": 147,
+        "source": 15,
+        "target": {
+          "reference": 44,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 47,
+        "provenance": "authored",
+        "reference": 148,
+        "source": 15,
+        "target": {
+          "node": 36,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 48,
+        "provenance": "authored",
+        "reference": 149,
+        "source": 15,
+        "target": {
+          "node": 34,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "typing",
+        "navigation": 14,
+        "provenance": "authored",
+        "reference": 125,
+        "source": 27,
+        "target": {
+          "reference": 39,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "typing",
+        "navigation": 23,
+        "provenance": "authored",
+        "reference": 153,
+        "source": 35,
+        "target": {
+          "reference": 45,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 42,
+        "provenance": "authored",
+        "reference": 107,
+        "source": 16,
+        "target": {
+          "reference": 43,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 43,
+        "provenance": "authored",
+        "reference": 108,
+        "source": 16,
+        "target": {
+          "node": 30,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 44,
+        "provenance": "authored",
+        "reference": 109,
+        "source": 16,
+        "target": {
+          "node": 37,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 62,
+        "provenance": "authored",
+        "reference": 111,
+        "source": 17,
+        "target": {
+          "reference": 37,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 63,
+        "provenance": "authored",
+        "reference": 112,
+        "source": 17,
+        "target": {
+          "node": 28,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 64,
+        "provenance": "authored",
+        "reference": 113,
+        "source": 17,
+        "target": {
+          "node": 22,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "typing",
+        "navigation": 27,
+        "provenance": "authored",
+        "reference": 142,
+        "source": 38,
+        "target": {
+          "reference": 40,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "typing",
+        "navigation": 31,
+        "provenance": "authored",
+        "reference": 146,
+        "source": 41,
+        "target": {
+          "reference": 42,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowPayloadType",
+        "navigation": 58,
+        "provenance": "authored",
+        "reference": 156,
+        "source": 18,
+        "target": {
+          "reference": 41,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowSource",
+        "navigation": 59,
+        "provenance": "authored",
+        "reference": 157,
+        "source": 18,
+        "target": {
+          "node": 33,
+          "status": "resolved"
+        }
+      },
+      {
+        "kind": "flowTarget",
+        "navigation": 60,
+        "provenance": "authored",
+        "reference": 158,
+        "source": 18,
+        "target": {
+          "node": 42,
           "status": "resolved"
         }
       }
@@ -21581,17 +18073,17 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        66,
-        55,
-        72,
-        87,
-        95,
-        104
+        24,
+        19,
+        27,
+        35,
+        38,
+        41
       ],
       "messages": [
         {
           "label": "reserveStock",
-          "navigation": 87,
+          "navigation": 49,
           "node": 10,
           "order": {
             "status": "resolved",
@@ -21599,155 +18091,155 @@ Repository sources are loaded byte-for-byte from the paths declared in META.
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 95,
+            "lifeline": 38,
             "status": "resolved"
           }
         },
         {
           "label": "stockReserved",
-          "navigation": 91,
-          "node": 15,
+          "navigation": 53,
+          "node": 11,
           "order": {
             "status": "resolved",
             "value": 6
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 95,
+            "lifeline": 38,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           }
         },
         {
           "label": "submitCheckout",
-          "navigation": 71,
-          "node": 20,
+          "navigation": 33,
+          "node": 12,
           "order": {
             "status": "resolved",
             "value": 1
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 66,
+            "lifeline": 24,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 55,
+            "lifeline": 19,
             "status": "resolved"
           }
         },
         {
           "label": "checkoutOutcome",
-          "navigation": 103,
-          "node": 25,
+          "navigation": 65,
+          "node": 13,
           "order": {
             "status": "resolved",
             "value": 9
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 55,
+            "lifeline": 19,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 66,
+            "lifeline": 24,
             "status": "resolved"
           }
         },
         {
           "label": "forwardCheckout",
-          "navigation": 75,
-          "node": 30,
+          "navigation": 37,
+          "node": 14,
           "order": {
             "status": "resolved",
             "value": 2
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 55,
+            "lifeline": 19,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           }
         },
         {
           "label": "paymentApproved",
-          "navigation": 83,
-          "node": 35,
+          "navigation": 45,
+          "node": 15,
           "order": {
             "status": "resolved",
             "value": 4
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 87,
+            "lifeline": 35,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           }
         },
         {
           "label": "authorizePayment",
-          "navigation": 79,
-          "node": 40,
+          "navigation": 41,
+          "node": 16,
           "order": {
             "status": "resolved",
             "value": 3
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 87,
+            "lifeline": 35,
             "status": "resolved"
           }
         },
         {
           "label": "checkoutAccepted",
-          "navigation": 99,
-          "node": 45,
+          "navigation": 61,
+          "node": 17,
           "order": {
             "status": "resolved",
             "value": 8
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 55,
+            "lifeline": 19,
             "status": "resolved"
           }
         },
         {
           "label": "publishOrderCreated",
-          "navigation": 95,
-          "node": 50,
+          "navigation": 57,
+          "node": 18,
           "order": {
             "status": "resolved",
             "value": 7
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 72,
+            "lifeline": 27,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 104,
+            "lifeline": 41,
             "status": "resolved"
           }
         }

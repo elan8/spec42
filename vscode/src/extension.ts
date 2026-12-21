@@ -121,7 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   registerLibraryCommands(context, libraryWebviewProvider, handles);
   registerDiagramViewer(context, handles);
-  registerElan8Tools(context);
+  registerElan8Tools(context, handles.serverCommand);
 
   registerRestartServerCommand(context, handles, {
     onBeforeRestart: resetSemanticIndexTracking,

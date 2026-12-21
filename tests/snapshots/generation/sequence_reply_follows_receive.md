@@ -654,17 +654,7 @@ package Repro {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "Repro::Interaction::Reply::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "Repro::Interaction::Req"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
-      "qualifiedName": "Repro::Interaction::Req::"
     },
     {
       "document": 0,
@@ -676,62 +666,6 @@ package Repro {
       "metaclass": "SuccessionAsUsage",
       "ownerQualifiedName": "Repro::Interaction::B",
       "source": 5,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Repro::Interaction::Reply",
-      "source": 10,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Repro::Interaction::Reply",
-      "source": 11,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Repro::Interaction::Reply::",
-      "source": 10,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Repro::Interaction::Reply::",
-      "source": 11,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Repro::Interaction::Req",
-      "source": 13,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "Repro::Interaction::Req",
-      "source": 14,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Repro::Interaction::Req::",
-      "source": 13,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "Repro::Interaction::Req::",
-      "source": 14,
       "sourceDomain": "workspace"
     },
     {
@@ -760,7 +694,7 @@ package Repro {
     },
     {
       "kind": "relationship",
-      "ordinal": 13,
+      "ordinal": 9,
       "relationshipKind": "containment",
       "source": 0
     },
@@ -802,7 +736,7 @@ package Repro {
     },
     {
       "kind": "relationship",
-      "ordinal": 14,
+      "ordinal": 10,
       "relationshipKind": "flow",
       "source": 4
     },
@@ -814,79 +748,31 @@ package Repro {
     },
     {
       "kind": "relationship",
-      "ordinal": 15,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 17,
-      "relationshipKind": "containment",
-      "source": 7
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 34,
+      "ordinal": 26,
       "relationshipKind": "flowSource",
       "source": 7
     },
     {
       "kind": "relationship",
-      "ordinal": 35,
+      "ordinal": 27,
       "relationshipKind": "flowTarget",
       "source": 7
     },
     {
       "kind": "relationship",
-      "ordinal": 16,
-      "relationshipKind": "containment",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 18,
-      "relationshipKind": "containment",
-      "source": 8
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 9,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 11,
-      "relationshipKind": "containment",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
       "ordinal": 18,
       "relationshipKind": "flowSource",
-      "source": 9
+      "source": 8
     },
     {
       "kind": "relationship",
       "ordinal": 19,
       "relationshipKind": "flowTarget",
-      "source": 9
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 10,
-      "relationshipKind": "containment",
-      "source": 10
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 12,
-      "relationshipKind": "containment",
-      "source": 10
+      "source": 8
     }
   ],
   "selectedView": {
-    "reference": 11,
+    "reference": 9,
     "kind": "sequence-view",
     "name": "selected",
     "source": 15
@@ -900,72 +786,72 @@ package Repro {
       {
         "kind": "containment",
         "navigation": 1,
-        "origin": 11,
+        "origin": 3,
         "provenance": "authored",
-        "reference": 21,
+        "reference": 11,
         "source": 0,
-        "target": 11
+        "target": 3
       },
       {
         "kind": "containment",
         "navigation": 2,
-        "origin": 12,
+        "origin": 4,
         "provenance": "authored",
-        "reference": 22,
+        "reference": 12,
         "source": 0,
-        "target": 12
+        "target": 4
       },
       {
         "kind": "containment",
         "navigation": 5,
-        "origin": 15,
+        "origin": 7,
         "provenance": "authored",
-        "reference": 27,
-        "source": 12,
-        "target": 15
+        "reference": 17,
+        "source": 4,
+        "target": 7
       },
       {
         "kind": "succession",
         "navigation": 6,
-        "origin": 15,
+        "origin": 7,
         "provenance": "implied",
-        "reference": 33,
-        "source": 14,
-        "target": 13
+        "reference": 23,
+        "source": 6,
+        "target": 5
       },
       {
         "kind": "containment",
         "navigation": 4,
-        "origin": 13,
+        "origin": 5,
         "provenance": "authored",
-        "reference": 28,
-        "source": 12,
-        "target": 13
+        "reference": 18,
+        "source": 4,
+        "target": 5
       },
       {
         "kind": "containment",
         "navigation": 3,
-        "origin": 14,
+        "origin": 6,
         "provenance": "authored",
-        "reference": 29,
-        "source": 12,
-        "target": 14
+        "reference": 19,
+        "source": 4,
+        "target": 6
       },
       {
         "kind": "containment",
         "navigation": 8,
-        "origin": 16,
+        "origin": 8,
         "provenance": "authored",
-        "reference": 23,
+        "reference": 13,
         "source": 0,
-        "target": 16
+        "target": 8
       },
       {
         "kind": "containment",
         "navigation": 12,
         "origin": 1,
         "provenance": "authored",
-        "reference": 24,
+        "reference": 14,
         "source": 0,
         "target": 1
       },
@@ -974,99 +860,27 @@ package Repro {
         "navigation": 13,
         "origin": 1,
         "provenance": "implied",
-        "reference": 26,
-        "source": 11,
-        "target": 14
-      },
-      {
-        "kind": "containment",
-        "navigation": 13,
-        "origin": 2,
-        "provenance": "authored",
-        "reference": 40,
-        "source": 1,
-        "target": 2
-      },
-      {
-        "kind": "containment",
-        "navigation": 13,
-        "origin": 3,
-        "provenance": "authored",
-        "reference": 44,
-        "source": 2,
-        "target": 3
-      },
-      {
-        "kind": "containment",
-        "navigation": 14,
-        "origin": 4,
-        "provenance": "authored",
-        "reference": 41,
-        "source": 1,
-        "target": 4
-      },
-      {
-        "kind": "containment",
-        "navigation": 14,
-        "origin": 5,
-        "provenance": "authored",
-        "reference": 45,
-        "source": 4,
-        "target": 5
+        "reference": 16,
+        "source": 3,
+        "target": 6
       },
       {
         "kind": "containment",
         "navigation": 9,
-        "origin": 6,
+        "origin": 2,
         "provenance": "authored",
-        "reference": 25,
+        "reference": 15,
         "source": 0,
-        "target": 6
+        "target": 2
       },
       {
         "kind": "flow",
         "navigation": 10,
-        "origin": 6,
+        "origin": 2,
         "provenance": "implied",
-        "reference": 32,
-        "source": 13,
-        "target": 16
-      },
-      {
-        "kind": "containment",
-        "navigation": 10,
-        "origin": 7,
-        "provenance": "authored",
-        "reference": 34,
-        "source": 6,
-        "target": 7
-      },
-      {
-        "kind": "containment",
-        "navigation": 10,
-        "origin": 8,
-        "provenance": "authored",
-        "reference": 38,
-        "source": 7,
+        "reference": 22,
+        "source": 5,
         "target": 8
-      },
-      {
-        "kind": "containment",
-        "navigation": 11,
-        "origin": 9,
-        "provenance": "authored",
-        "reference": 35,
-        "source": 6,
-        "target": 9
-      },
-      {
-        "kind": "containment",
-        "navigation": 11,
-        "origin": 10,
-        "provenance": "authored",
-        "reference": 39,
-        "source": 9,
-        "target": 10
       }
     ],
     "exposedRoots": [
@@ -1076,12 +890,12 @@ package Repro {
     "metadata": {
       "messages": [
         1,
-        6
+        2
       ],
       "participants": [
-        11,
-        12,
-        16
+        3,
+        4,
+        8
       ]
     },
     "nodes": [
@@ -1090,9 +904,9 @@ package Repro {
           {
             "kind": "parts",
             "members": [
-              11,
-              12,
-              16
+              3,
+              4,
+              8
             ],
             "provenance": "direct"
           },
@@ -1100,7 +914,7 @@ package Repro {
             "kind": "connections",
             "members": [
               1,
-              6
+              2
             ],
             "provenance": "direct"
           }
@@ -1133,84 +947,8 @@ package Repro {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:b1b20264b072c8748fd0430b2e24c3ffccdd72411480bbf0925897d27a904338",
-        "reference": 9,
+        "reference": 8,
         "source": 12,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:54421393da0f52096dfe79a36411ef93f250fe7017f5de0d1923525da9c5531f",
-        "reference": 17,
-        "source": 13,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:42442142a2a09b9c99838bb54f9afe64bd5653c024b8ec75bbfec1e2ba3fd052",
-        "reference": 19,
-        "source": 13,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:bc3ebf1f1fce6a2ff3e7c921645bd77a23a471460474da08d4e1c4d22a5e8bf9",
-        "reference": 18,
-        "source": 14,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 4,
-        "presentationKey": "p:0c9ccf1354ef99c93eaee31583ffd39eee196ff4ef30fed8efddd4b1eeb786f6",
-        "reference": 20,
-        "source": 14,
         "stateSubaction": null,
         "successionGuard": null,
         "typing": {
@@ -1241,82 +979,6 @@ package Repro {
         "conjugated": false,
         "direction": null,
         "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 6,
-        "presentationKey": "p:a5dde9571418c530d4ddbb04f07961fbc674af08f539fe75532faf0f271dec30",
-        "reference": 13,
-        "source": 10,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 7,
-        "presentationKey": "p:2d11654ffbb6c669873f31555412ecb64d835b6e14af3e582be148ff9a199aba",
-        "reference": 15,
-        "source": 10,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 6,
-        "presentationKey": "p:6445265aa8d7d89c2368cdbb30609ea9a201fa176d0dcb819205cbe0a4bcf50b",
-        "reference": 14,
-        "source": 11,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 9,
-        "presentationKey": "p:172a7540b2a6ac10b5c8e8a2caeaf4a8f9509f7c0abe7a9343e68fb49cac1b0d",
-        "reference": 16,
-        "source": 11,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
         "metaclass": "PartUsage",
         "multiplicity": null,
         "name": "A",
@@ -1336,8 +998,8 @@ package Repro {
           {
             "kind": "occurrences",
             "members": [
-              13,
-              14
+              5,
+              6
             ],
             "provenance": "direct"
           }
@@ -1368,7 +1030,7 @@ package Repro {
         "multiplicity": null,
         "name": "replied",
         "notationRole": "usage",
-        "owner": 12,
+        "owner": 4,
         "presentationKey": "p:218eae3b79f735495521bbc08d5bc64bbb06b33c2f6719440a0792d7d9922e37",
         "reference": 4,
         "source": 4,
@@ -1387,7 +1049,7 @@ package Repro {
         "multiplicity": null,
         "name": "requested",
         "notationRole": "usage",
-        "owner": 12,
+        "owner": 4,
         "presentationKey": "p:9b6f362c11139c4cfa6de9c13eed0b3bdc81d143cedb4244453d600a075aa3a0",
         "reference": 5,
         "source": 3,
@@ -1406,9 +1068,9 @@ package Repro {
         "multiplicity": null,
         "name": null,
         "notationRole": "unsupported",
-        "owner": 12,
+        "owner": 4,
         "presentationKey": "p:0a83b698f573e08b00608e3b867d55f22707720e24fcef09330061dd013ae132",
-        "reference": 12,
+        "reference": 10,
         "source": 5,
         "stateSubaction": null,
         "successionGuard": null,
@@ -1441,10 +1103,10 @@ package Repro {
         "kind": "succession",
         "navigation": 6,
         "provenance": "authored",
-        "reference": 30,
-        "source": 15,
+        "reference": 20,
+        "source": 7,
         "target": {
-          "node": 14,
+          "node": 6,
           "status": "resolved"
         }
       },
@@ -1452,10 +1114,10 @@ package Repro {
         "kind": "succession",
         "navigation": 7,
         "provenance": "authored",
-        "reference": 31,
-        "source": 15,
+        "reference": 21,
+        "source": 7,
         "target": {
-          "node": 13,
+          "node": 5,
           "status": "resolved"
         }
       },
@@ -1463,10 +1125,10 @@ package Repro {
         "kind": "flowSource",
         "navigation": 13,
         "provenance": "authored",
-        "reference": 42,
+        "reference": 26,
         "source": 1,
         "target": {
-          "node": 11,
+          "node": 3,
           "status": "resolved"
         }
       },
@@ -1474,10 +1136,10 @@ package Repro {
         "kind": "flowTarget",
         "navigation": 14,
         "provenance": "authored",
-        "reference": 43,
+        "reference": 27,
         "source": 1,
         "target": {
-          "node": 14,
+          "node": 6,
           "status": "resolved"
         }
       },
@@ -1485,10 +1147,10 @@ package Repro {
         "kind": "flowSource",
         "navigation": 10,
         "provenance": "authored",
-        "reference": 36,
-        "source": 6,
+        "reference": 24,
+        "source": 2,
         "target": {
-          "node": 13,
+          "node": 5,
           "status": "resolved"
         }
       },
@@ -1496,10 +1158,10 @@ package Repro {
         "kind": "flowTarget",
         "navigation": 11,
         "provenance": "authored",
-        "reference": 37,
-        "source": 6,
+        "reference": 25,
+        "source": 2,
         "target": {
-          "node": 16,
+          "node": 8,
           "status": "resolved"
         }
       }
@@ -1507,9 +1169,9 @@ package Repro {
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        11,
-        12,
-        16
+        3,
+        4,
+        8
       ],
       "messages": [
         {
@@ -1522,29 +1184,29 @@ package Repro {
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 11,
+            "lifeline": 3,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 12,
+            "lifeline": 4,
             "status": "resolved"
           }
         },
         {
           "label": "Reply",
           "navigation": 9,
-          "node": 6,
+          "node": 2,
           "order": {
             "status": "resolved",
             "value": 2
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 12,
+            "lifeline": 4,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 16,
+            "lifeline": 8,
             "status": "resolved"
           }
         }
