@@ -22,6 +22,7 @@ export const doc42Package = process.arch !== "x64" ? undefined : {
 export interface Doc42Installation {
   path: string;
   version: string;
+  editorProtocol?: true;
 }
 
 export interface Doc42Document {
@@ -146,13 +147,26 @@ export async function findDoc42(storage: string, workspaceRoots: string[], signa
     .map(directory => join(directory, executableName))
     .filter(executable => !workspaceRoots.some(root => containsPath(root, executable)));
   let incompatible: Doc42Installation | undefined;
+  let legacy: Doc42Installation | undefined;
   for (const executable of new Set([managed, ...external])) {
     signal.throwIfAborted();
     const version = await readVersion(executable, signal);
-    if (version === DOC42_VERSION) return { compatible: { path: executable, version }, incompatible };
-    if (version && !incompatible) incompatible = { path: executable, version };
+    if (version === DOC42_VERSION) {
+      legacy ??= { path: executable, version };
+    } else if (version) {
+      try {
+        const protocol = parseDoc42Json<{ contract_version?: number; cli_contract_version?: number }>(
+          await runDoc42(executable, ["watch", "--editor-protocol"], { signal, timeout: 5000 }));
+        if (protocol.contract_version === 1 && protocol.cli_contract_version === 1) {
+          return { compatible: { path: executable, version, editorProtocol: true as const }, incompatible };
+        }
+      } catch {
+        signal.throwIfAborted();
+      }
+    }
+    if (version && version !== DOC42_VERSION && !incompatible) incompatible = { path: executable, version };
   }
-  return { compatible: undefined, incompatible };
+  return { compatible: legacy, incompatible };
 }
 
 export function releaseChecksum(checksums: string, archive: string): string {

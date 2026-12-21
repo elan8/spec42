@@ -22,14 +22,15 @@ export class Doc42Preview implements vscode.Disposable {
     private readonly onClose: () => void, private readonly onDisplayed: () => void) {}
 
   get column(): vscode.ViewColumn | undefined { return this.panel?.viewColumn; }
+  get isOpen(): boolean { return Boolean(this.panel); }
 
   open(result: Doc42Result, column = this.column ?? vscode.ViewColumn.Beside): void {
-    if (this.panel && this.result?.file === result.file) {
+    if (this.panel && result.file && this.result?.file === result.file) {
       this.panel.reveal();
       return;
     }
     this.dispose();
-    const file = vscode.Uri.file(result.file);
+    const file = result.file ? vscode.Uri.file(result.file) : undefined;
     const assets = vscode.Uri.joinPath(this.extensionUri, "media", "pdfjs");
     const panel = vscode.window.createWebviewPanel("spec42.doc42Preview", result.title, {
       viewColumn: column, preserveFocus: true,
@@ -49,15 +50,16 @@ export class Doc42Preview implements vscode.Disposable {
       try {
         const result = this.result;
         if (!result) return;
-        const file = vscode.Uri.file(result.file);
+        const file = result.file ? vscode.Uri.file(result.file) : undefined;
         if (message === "save") {
+          if (!file) return;
           const contents = await vscode.workspace.fs.readFile(file);
           const destination = await vscode.window.showSaveDialog({
             defaultUri: vscode.Uri.file(join(result.project, basename(result.file))),
             filters: { PDF: ["pdf"] },
           });
           if (destination) await vscode.workspace.fs.writeFile(destination, contents);
-        } else if (message === "open" && !await vscode.env.openExternal(file)) {
+        } else if (message === "open" && file && !await vscode.env.openExternal(file)) {
           throw new Error("No external PDF viewer could be opened. Use Save As to copy the file.");
         } else if (message === "live" && result.name) {
           this.onLive(result, !this.live);
@@ -94,7 +96,7 @@ export class Doc42Preview implements vscode.Disposable {
 
     const nonce = randomBytes(16).toString("hex");
     const assetUri = panel.webview.asWebviewUri(assets);
-    const pdfUri = panel.webview.asWebviewUri(file);
+    const pdfUri = file ? panel.webview.asWebviewUri(file) : "";
     const source = panel.webview.cspSource;
     panel.webview.html = `<!doctype html>
 <html lang="en">
@@ -134,10 +136,10 @@ export class Doc42Preview implements vscode.Disposable {
       <span id="zoom-level" aria-label="Zoom level">—</span>
       <button id="zoom-in" aria-label="Zoom in" disabled>+</button>
     </div>
-    <span id="status" role="status">Loading PDF…</span>
+    <span id="status" role="status">${result.file ? "Loading PDF…" : "Waiting for first PDF…"}</span>
     <button id="switch-document" title="Choose another Doc42 document in this project" aria-label="Switch Doc42 document">Document…</button>
-    ${result.name ? '<div class="live-controls"><button id="live" aria-pressed="false" title="Automatically regenerate when project inputs are saved">Live Preview</button><span id="live-status" role="status"></span></div>' : ''}
-    <div class="export-controls"><button id="save">Save As…</button><button id="open">Open Externally</button></div>
+    ${result.name ? '<div class="live-controls"><button id="live" aria-pressed="false" title="Automatically regenerate when project inputs change">Live Preview</button><span id="live-status" role="status"></span></div>' : ''}
+    <div class="export-controls"><button id="save" ${result.file ? "" : "disabled"}>Save As…</button><button id="open" ${result.file ? "" : "disabled"}>Open Externally</button></div>
   </header>
   <main id="viewport" aria-label="PDF pages" tabindex="0"><div id="pages"></div></main>
   <script type="module" nonce="${nonce}" src="${assetUri}/preview.mjs"></script>

@@ -883,7 +883,7 @@
     "compile": "npm run typecheck && tsc -p ./ && npm run build:extension && npm run build:diagram-webview && npm run build:pdf-preview",
     "test:lm-cli-unit": "tsc -p ./ && node --test out/test/suite/spec42Cli.test.js",
     "test:diagram-unit": "tsc -p ./ && node --test out/test/suite/diagramViewerCore.test.js",
-    "test:doc42-unit": "tsc -p ./ && node --test out/test/suite/doc42Cli.test.js out/test/suite/elan8Token.test.js",
+    "test:doc42-unit": "tsc -p ./ && node --test out/test/suite/doc42Cli.test.js out/test/suite/doc42EditorProcess.test.js out/test/suite/elan8Token.test.js",
     "typecheck": "tsc -p ./ --noEmit",
     "watch": "tsc -watch -p ./",
     "test": "vscode-test",
