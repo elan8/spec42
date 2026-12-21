@@ -478,7 +478,7 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
         .resolved_expressions
         .contextual
         .iter()
-        .filter_map(|(key, value)| {
+        .map(|(key, value)| {
             let ContextualExpressionResult::Resolved(row) = &value.result else {
                 return None;
             };
@@ -499,11 +499,11 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
                 });
                 if context_free && row.root == base.root && std::sync::Arc::ptr_eq(&row.nodes, &base.nodes) {
                     if let Some(typing) = &rows[authored.index()] {
-                        return Some((*key, typing.clone()));
+                        return Some(typing.clone());
                     }
                 }
             }
-            Some((*key, registry.row(row, ReferenceContext::Effective(key.0))))
+            Some(registry.row(row, ReferenceContext::Effective(key.0)))
         })
         .collect::<Vec<_>>();
     drop(registry);
@@ -512,11 +512,16 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
             row.result_typing = typing;
         }
     }
-    for (key, typing) in contextual {
-        if let Some(value) = model.resolved_expressions.contextual.get_mut(&key) {
-            if let ContextualExpressionResult::Resolved(row) = &mut value.result {
-                row.result_typing = typing;
-            }
+    for (value, typing) in model
+        .resolved_expressions
+        .contextual
+        .values_mut()
+        .zip(contextual)
+    {
+        if let (ContextualExpressionResult::Resolved(row), Some(typing)) =
+            (&mut value.result, typing)
+        {
+            row.result_typing = typing;
         }
     }
 }

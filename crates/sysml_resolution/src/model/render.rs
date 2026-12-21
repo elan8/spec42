@@ -2685,6 +2685,7 @@ mod tests {
             sysml_contract::StandardLibraryAvailability::Unavailable,
             None,
             &[],
+            crate::pipeline::schedule::BuildSchedule::Sequential,
             crate::pipeline::BuildControls::default(),
         )
         .unwrap();

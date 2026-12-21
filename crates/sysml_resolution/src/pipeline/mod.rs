@@ -214,6 +214,7 @@ impl SemanticModelBuildCoordinator {
             standard_library_availability,
             library.map(|library| &library.settled),
             reported,
+            schedule,
             controls,
         )?;
         let resolution = resolution_started.elapsed();
