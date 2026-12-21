@@ -354,19 +354,19 @@ pub(crate) fn settle<D>(
                 unbound_inputs.into_boxed_slice(),
             ));
         }
-    }
-    for (key, ambiguity, state, resolved_unit, unbound_inputs) in updates {
-        let row = model
-            .resolved_expressions
-            .contextual
-            .get_mut(&key)
-            .ok_or(ResolutionError::InvalidStorage)?;
-        if let Some(candidates) = ambiguity {
-            row.result = ContextualExpressionResult::Ambiguous(candidates);
+        for (key, ambiguity, state, resolved_unit, unbound_inputs) in updates.drain(..) {
+            let row = model
+                .resolved_expressions
+                .contextual
+                .get_mut(&key)
+                .ok_or(ResolutionError::InvalidStorage)?;
+            if let Some(candidates) = ambiguity {
+                row.result = ContextualExpressionResult::Ambiguous(candidates);
+            }
+            row.evaluation = state;
+            row.resolved_unit = resolved_unit;
+            row.unbound_inputs = unbound_inputs;
         }
-        row.evaluation = state;
-        row.resolved_unit = resolved_unit;
-        row.unbound_inputs = unbound_inputs;
     }
     Ok(())
 }

@@ -399,11 +399,6 @@ package SequenceUnresolved {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "SequenceUnresolved::Interaction::delivery::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "SequenceUnresolved::Interaction::receiver"
     },
     {
@@ -427,34 +422,6 @@ package SequenceUnresolved {
       "qualifiedName": "SequenceUnresolved::selected"
     },
     {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "SequenceUnresolved::Interaction::delivery",
-      "source": 6,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "SequenceUnresolved::Interaction::delivery",
-      "source": 7,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "SequenceUnresolved::Interaction::delivery::",
-      "source": 6,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "SequenceUnresolved::Interaction::delivery::",
-      "source": 7,
-      "sourceDomain": "workspace"
-    },
-    {
       "kind": "relationship",
       "ordinal": 0,
       "relationshipKind": "containment",
@@ -468,21 +435,9 @@ package SequenceUnresolved {
     },
     {
       "kind": "relationship",
-      "ordinal": 7,
-      "relationshipKind": "containment",
-      "source": 0
-    },
-    {
-      "kind": "relationship",
       "ordinal": 3,
       "relationshipKind": "containment",
-      "source": 1
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 5,
-      "relationshipKind": "containment",
-      "source": 1
+      "source": 0
     },
     {
       "kind": "relationship",
@@ -504,25 +459,13 @@ package SequenceUnresolved {
     },
     {
       "kind": "relationship",
-      "ordinal": 6,
-      "relationshipKind": "containment",
-      "source": 2
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 8,
-      "relationshipKind": "containment",
-      "source": 3
-    },
-    {
-      "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "containment",
-      "source": 5
+      "source": 4
     }
   ],
   "selectedView": {
-    "reference": 7,
+    "reference": 6,
     "kind": "sequence-view",
     "name": "selected",
     "source": 8
@@ -541,83 +484,47 @@ package SequenceUnresolved {
       {
         "kind": "containment",
         "navigation": 1,
-        "origin": 6,
+        "origin": 2,
         "provenance": "authored",
-        "reference": 12,
+        "reference": 7,
         "source": 0,
-        "target": 6
+        "target": 2
       },
       {
         "kind": "containment",
         "navigation": 2,
-        "origin": 7,
+        "origin": 3,
         "provenance": "authored",
-        "reference": 22,
-        "source": 6,
-        "target": 7
+        "reference": 13,
+        "source": 2,
+        "target": 3
       },
       {
         "kind": "containment",
         "navigation": 5,
         "origin": 1,
         "provenance": "authored",
-        "reference": 13,
+        "reference": 8,
         "source": 0,
         "target": 1
       },
       {
         "kind": "containment",
-        "navigation": 6,
-        "origin": 2,
-        "provenance": "authored",
-        "reference": 15,
-        "source": 1,
-        "target": 2
-      },
-      {
-        "kind": "containment",
-        "navigation": 6,
-        "origin": 3,
-        "provenance": "authored",
-        "reference": 19,
-        "source": 2,
-        "target": 3
-      },
-      {
-        "kind": "containment",
-        "navigation": 7,
+        "navigation": 3,
         "origin": 4,
         "provenance": "authored",
-        "reference": 16,
-        "source": 1,
+        "reference": 9,
+        "source": 0,
         "target": 4
       },
       {
         "kind": "containment",
-        "navigation": 7,
+        "navigation": 4,
         "origin": 5,
         "provenance": "authored",
-        "reference": 20,
+        "reference": 12,
         "source": 4,
         "target": 5
-      },
-      {
-        "kind": "containment",
-        "navigation": 3,
-        "origin": 8,
-        "provenance": "authored",
-        "reference": 14,
-        "source": 0,
-        "target": 8
-      },
-      {
-        "kind": "containment",
-        "navigation": 4,
-        "origin": 9,
-        "provenance": "authored",
-        "reference": 21,
-        "source": 8,
-        "target": 9
       }
     ],
     "exposedRoots": [
@@ -629,8 +536,8 @@ package SequenceUnresolved {
         1
       ],
       "participants": [
-        6,
-        8
+        2,
+        4
       ]
     },
     "nodes": [
@@ -639,8 +546,8 @@ package SequenceUnresolved {
           {
             "kind": "parts",
             "members": [
-              6,
-              8
+              2,
+              4
             ],
             "provenance": "direct"
           },
@@ -689,87 +596,11 @@ package SequenceUnresolved {
         }
       },
       {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:1dc56c0bd071425be240ab27ead056ad74ca83d943b1b6a06bd522405f4fc542",
-        "reference": 8,
-        "source": 6,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:d68c39573daef4bb53e4e112c59a6a031d072eaf2eefe7953f35d1be7b73bd1a",
-        "reference": 10,
-        "source": 6,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:36a672d622c1d55783e808fb16e3435d13422769b5e0c155b97ac1848ae21dd0",
-        "reference": 9,
-        "source": 7,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 4,
-        "presentationKey": "p:d6cef02fcaf13e2a2a6f73441deb95b17bbd0d47479506fde9133d345d03e649",
-        "reference": 11,
-        "source": 7,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
         "compartments": [
           {
             "kind": "occurrences",
             "members": [
-              7
+              3
             ],
             "provenance": "direct"
           }
@@ -783,7 +614,7 @@ package SequenceUnresolved {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:5f70b387604db5907dc43259592bf6947fdc483fde5829517f21e3c98fcd9260",
-        "reference": 5,
+        "reference": 4,
         "source": 1,
         "stateSubaction": null,
         "successionGuard": null,
@@ -800,9 +631,9 @@ package SequenceUnresolved {
         "multiplicity": null,
         "name": "sent",
         "notationRole": "usage",
-        "owner": 6,
+        "owner": 2,
         "presentationKey": "p:188c867e5d3b10015be5d73cf786589c465537ca533d4f16ce2f303ce626778f",
-        "reference": 6,
+        "reference": 5,
         "source": 2,
         "stateSubaction": null,
         "successionGuard": null,
@@ -815,7 +646,7 @@ package SequenceUnresolved {
           {
             "kind": "occurrences",
             "members": [
-              9
+              5
             ],
             "provenance": "direct"
           }
@@ -829,7 +660,7 @@ package SequenceUnresolved {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:2fb373abe1acc62741c50bae4466ac1d27e9a7ca1c4c237cf30f32fa638ac5c1",
-        "reference": 3,
+        "reference": 2,
         "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
@@ -846,9 +677,9 @@ package SequenceUnresolved {
         "multiplicity": null,
         "name": "received",
         "notationRole": "usage",
-        "owner": 8,
+        "owner": 4,
         "presentationKey": "p:d0cb6ff19fe8dcc79bae650678737a45eb6027ad35532c7ffbfe785a1a3186d2",
-        "reference": 4,
+        "reference": 3,
         "source": 4,
         "stateSubaction": null,
         "successionGuard": null,
@@ -862,10 +693,10 @@ package SequenceUnresolved {
         "kind": "flowSource",
         "navigation": 6,
         "provenance": "authored",
-        "reference": 17,
+        "reference": 10,
         "source": 1,
         "target": {
-          "node": 7,
+          "node": 3,
           "status": "resolved"
         }
       },
@@ -873,7 +704,7 @@ package SequenceUnresolved {
         "kind": "flowTarget",
         "navigation": 7,
         "provenance": "authored",
-        "reference": 18,
+        "reference": 11,
         "source": 1,
         "target": {
           "status": "unresolved"
@@ -883,8 +714,8 @@ package SequenceUnresolved {
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        6,
-        8
+        2,
+        4
       ],
       "messages": [
         {
@@ -897,7 +728,7 @@ package SequenceUnresolved {
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 6,
+            "lifeline": 2,
             "status": "resolved"
           },
           "target": {

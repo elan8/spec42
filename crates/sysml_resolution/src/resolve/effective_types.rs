@@ -39,25 +39,18 @@ pub(crate) fn derive_effective_types_from_edges(
     edges: impl IntoIterator<Item = (DeclarationId, DeclarationId, ReferenceKind)>,
     chain_targets: &[(DeclarationId, DeclarationId)],
 ) -> Result<EffectiveTypes, ResolutionError> {
-    let mut direct = vec![std::collections::BTreeSet::new(); count];
-    let mut generals = vec![std::collections::BTreeSet::new(); count];
+    let mut direct: Vec<Vec<DeclarationId>> = vec![Vec::new(); count];
+    let mut generals: Vec<Vec<DeclarationId>> = vec![Vec::new(); count];
     for (source, target, kind) in edges {
-        let Some(direct_row) = direct.get_mut(source.index()) else {
+        if source.index() >= count {
             return Err(ResolutionError::InvalidStorage);
-        };
-        let Some(general_row) = generals.get_mut(source.index()) else {
-            return Err(ResolutionError::InvalidStorage);
-        };
+        }
         match kind {
-            ReferenceKind::FeatureTyping => {
-                direct_row.insert(target);
-            }
+            ReferenceKind::FeatureTyping => direct[source.index()].push(target),
             ReferenceKind::Subsetting
             | ReferenceKind::Redefinition
             | ReferenceKind::References
-            | ReferenceKind::Crosses => {
-                general_row.insert(target);
-            }
+            | ReferenceKind::Crosses => generals[source.index()].push(target),
             _ => {}
         }
     }
@@ -68,67 +61,78 @@ pub(crate) fn derive_effective_types_from_edges(
         generals
             .get_mut(chain.index())
             .ok_or(ResolutionError::InvalidStorage)?
-            .insert(*target);
+            .push(*target);
     }
-
-    let mut rows = direct
-        .iter()
-        .map(|targets| {
-            targets
-                .iter()
-                .map(|target| (*target, EffectiveTypeSource::Direct))
-                .collect::<std::collections::BTreeSet<_>>()
-        })
-        .collect::<Vec<_>>();
-    let mut dependants = vec![Vec::new(); count];
-    for (source, source_generals) in generals.iter().enumerate() {
-        let source = DeclarationId::from_index(source).map_err(|_| ResolutionError::Capacity)?;
-        for general in source_generals {
-            let Some(row) = dependants.get_mut(general.index()) else {
-                return Err(ResolutionError::InvalidStorage);
-            };
-            row.push(source);
-        }
-    }
-    for row in &mut dependants {
+    for row in direct.iter_mut().chain(generals.iter_mut()) {
         row.sort_unstable();
         row.dedup();
     }
+    if generals
+        .iter()
+        .flatten()
+        .any(|general| general.index() >= count)
+    {
+        return Err(ResolutionError::InvalidStorage);
+    }
 
-    // Propagate only newly discovered facts along the reverse Subsetting/Redefinition graph.
-    // Each finite `(declaration, type, provenance)` fact enters the queue once, so cycles converge
-    // without cloning every declaration's complete row on every depth pass.
-    let mut queue = std::collections::VecDeque::new();
-    for (source, row) in rows.iter().enumerate() {
-        let source = DeclarationId::from_index(source).map_err(|_| ResolutionError::Capacity)?;
-        queue.extend(row.iter().map(|fact| (source, *fact)));
-    }
-    while let Some((general, (target, origin))) = queue.pop_front() {
-        let inherited = (
-            target,
-            EffectiveTypeSource::Inherited(match origin {
-                EffectiveTypeSource::Direct => general,
-                EffectiveTypeSource::Inherited(from) => from,
-            }),
-        );
-        let Some(general_dependants) = dependants.get(general.index()) else {
-            return Err(ResolutionError::InvalidStorage);
-        };
-        for source in general_dependants {
-            let Some(row) = rows.get_mut(source.index()) else {
-                return Err(ResolutionError::InvalidStorage);
-            };
-            if row.insert(inherited) {
-                queue.push_back((*source, inherited));
+    // A feature's row is its direct types plus `(type, Inherited(general))` for every general
+    // reachable through one or more Subsetting/Redefinition hops that types directly. Components
+    // are completed generals-first, so every row outside the current component is final when it
+    // is read. All members of a component share what it reaches; a cyclic component also reaches
+    // each of its own members.
+    let mut shared = Vec::new();
+    let mut rows: Vec<EffectiveTypeRow> = vec![Box::default(); count];
+    crate::resolve::components::visit_components_targets_first(
+        &generals,
+        |component, component_of| {
+            let cyclic = component.len() > 1
+                || generals[component[0]]
+                    .iter()
+                    .any(|general| general.index() == component[0]);
+            shared.clear();
+            for member in component.iter().copied() {
+                for general in &generals[member] {
+                    if component_of[general.index()] == component_of[member] {
+                        continue;
+                    }
+                    shared.extend(rows[general.index()].iter().map(|(target, origin)| {
+                        (
+                            *target,
+                            EffectiveTypeSource::Inherited(match origin {
+                                EffectiveTypeSource::Direct => *general,
+                                EffectiveTypeSource::Inherited(from) => *from,
+                            }),
+                        )
+                    }));
+                }
+                if cyclic {
+                    let id =
+                        DeclarationId::from_index(member).map_err(|_| ResolutionError::Capacity)?;
+                    shared.extend(
+                        direct[member]
+                            .iter()
+                            .map(|target| (*target, EffectiveTypeSource::Inherited(id))),
+                    );
+                }
             }
-        }
-    }
+            shared.sort_unstable();
+            shared.dedup();
+            for member in component.iter().copied() {
+                let mut row = Vec::with_capacity(direct[member].len() + shared.len());
+                row.extend(
+                    direct[member]
+                        .iter()
+                        .map(|target| (*target, EffectiveTypeSource::Direct)),
+                );
+                row.extend(shared.iter().copied());
+                row.sort_unstable();
+                rows[member] = row.into_boxed_slice();
+            }
+            Ok(())
+        },
+    )?;
     Ok(EffectiveTypes {
-        rows: rows
-            .into_iter()
-            .map(|row| row.into_iter().collect::<Vec<_>>().into_boxed_slice())
-            .collect::<Vec<_>>()
-            .into_boxed_slice(),
+        rows: rows.into_boxed_slice(),
     })
 }
 

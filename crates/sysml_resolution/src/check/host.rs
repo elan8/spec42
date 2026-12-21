@@ -37,6 +37,7 @@ use crate::model::AuthoredReferenceId;
 use crate::model::DeclarationId;
 use crate::model::DeclarationKind;
 use crate::model::DocumentIdx;
+use crate::model::NameId;
 use crate::model::ReferenceKind;
 use crate::resolve::results::ResolutionError;
 use crate::resolve::results::ResolutionStatus;
@@ -416,6 +417,7 @@ impl<D> SemanticModel<D> {
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<(), ResolutionError> {
         let model = queries.model();
+        let mut named: Vec<(NameId, usize, DeclarationId)> = Vec::new();
         for owner in declared.iter().copied() {
             let owner_kind = model
                 .kind_of(owner)
@@ -434,8 +436,8 @@ impl<D> SemanticModel<D> {
             }
             let owned = model.child_declarations(owner);
             let inherited = queries.members(owner);
-            let mut by_identifier: BTreeMap<&str, Vec<DeclarationId>> = BTreeMap::new();
-            for child in owned.iter().chain(inherited.iter()) {
+            named.clear();
+            for (position, child) in owned.iter().chain(inherited.iter()).enumerate() {
                 let declaration = model
                     .storage
                     .declaration(*child)
@@ -458,14 +460,30 @@ impl<D> SemanticModel<D> {
                         | crate::resolve::results::EffectiveNameOutcome::Unresolved
                         | crate::resolve::results::EffectiveNameOutcome::NonConverged => None,
                     })
-                    .filter_map(|name| model.storage.symbol(name))
                 {
-                    let entry = by_identifier.entry(name).or_default();
-                    if !entry.contains(child) {
-                        entry.push(*child);
-                    }
+                    named.push((name, position, *child));
                 }
             }
+            named.sort_unstable();
+            let mut by_identifier = Vec::new();
+            for run in named.chunk_by(|left, right| left.0 == right.0) {
+                if run.len() < 2 {
+                    continue;
+                }
+                let mut members = Vec::new();
+                for (_, _, child) in run {
+                    if !members.contains(child) {
+                        members.push(*child);
+                    }
+                }
+                if members.len() < 2 {
+                    continue;
+                }
+                if let Some(name) = model.storage.symbol(run[0].0) {
+                    by_identifier.push((name, members));
+                }
+            }
+            by_identifier.sort_unstable_by(|left, right| left.0.cmp(right.0));
             let document = model
                 .storage
                 .declaration(owner)
@@ -475,9 +493,6 @@ impl<D> SemanticModel<D> {
             let mut reported = BTreeSet::new();
             let mut value_pairs = BTreeSet::new();
             for (name, mut members) in by_identifier {
-                if members.len() < 2 {
-                    continue;
-                }
                 // Inherited memberships precede owned ones so an owned collision is reported
                 // on the later owned member, regardless of either source's declaration order.
                 members.sort_by_key(|member| {

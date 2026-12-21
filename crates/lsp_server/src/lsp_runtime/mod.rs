@@ -11,6 +11,7 @@ mod lifecycle;
 mod model_editing;
 mod navigation;
 mod presentation;
+mod project_library_watch;
 mod project_registry;
 mod references_resolver;
 mod symbols;
@@ -70,11 +71,21 @@ struct Backend {
     /// `initialize` precedes every other request.
     runtime_config: Arc<std::sync::OnceLock<RuntimeConfig>>,
     generator_service: Arc<GeneratorService>,
+    project_library_watch: tokio::sync::Mutex<project_library_watch::ProjectLibraryWatch>,
 }
 
 #[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        self.project_library_watch.lock().await.supported = params
+            .capabilities
+            .workspace
+            .as_ref()
+            .and_then(|workspace| workspace.did_change_watched_files.as_ref())
+            .is_some_and(|watch| {
+                watch.dynamic_registration == Some(true)
+                    && watch.relative_pattern_support == Some(true)
+            });
         documents::initialize(
             &self.projects,
             &self.config,
@@ -86,6 +97,7 @@ impl LanguageServer for Backend {
     }
 
     async fn initialized(&self, _: InitializedParams) {
+        self.refresh_project_library_watch().await;
         documents::initialized(
             &self.client,
             &self.projects,
@@ -96,7 +108,7 @@ impl LanguageServer for Backend {
     }
 
     async fn shutdown(&self) -> Result<()> {
-        for handle in self.projects.handles() {
+        for handle in self.projects.all_handles() {
             handle.close_session().await.map_err(|error| {
                 let mut failure = tower_lsp::jsonrpc::Error::internal_error();
                 failure.message = error.to_string().into();
@@ -109,6 +121,15 @@ impl LanguageServer for Backend {
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         let uri = params.text_document.uri.clone();
         let handles = self.projects.mutation_handles_for_uri(&uri, true).await;
+        if let Some(handle) = self.unadmitted_authoring_handle(&uri) {
+            let _ = handle
+                .store_document_text_fast(
+                    crate::common::util::normalize_file_uri(&uri),
+                    params.text_document.text.clone(),
+                    Some(params.text_document.version),
+                )
+                .await;
+        }
         if handles.is_empty() {
             if let Some(error) = self.projects.admission_error_for_uri(&uri) {
                 self.client.log_message(MessageType::ERROR, error).await;
@@ -129,6 +150,15 @@ impl LanguageServer for Backend {
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
+        if let Some(handle) = self.unadmitted_authoring_handle(&params.text_document.uri) {
+            let _ = handle
+                .apply_document_content_edit(
+                    crate::common::util::normalize_file_uri(&params.text_document.uri),
+                    params.text_document.version,
+                    params.content_changes.clone(),
+                )
+                .await;
+        }
         let handles = self
             .projects
             .mutation_handles_for_uri(&params.text_document.uri, true)
@@ -146,6 +176,14 @@ impl LanguageServer for Backend {
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
+        if let Some(handle) = self.unadmitted_authoring_handle(&params.text_document.uri) {
+            let _ = handle
+                .set_document_open(
+                    crate::common::util::normalize_file_uri(&params.text_document.uri),
+                    false,
+                )
+                .await;
+        }
         let handles = self
             .projects
             .mutation_handles_for_uri(&params.text_document.uri, false)
@@ -165,7 +203,25 @@ impl LanguageServer for Backend {
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
         let mut ordinary_changes = Vec::new();
         let mut project_inputs_changed = false;
+        let declared_libraries = if params
+            .changes
+            .iter()
+            .any(|change| change.typ != FileChangeType::CHANGED)
+        {
+            self.projects.declared_library_paths()
+        } else {
+            Default::default()
+        };
         for change in params.changes {
+            if change.typ != FileChangeType::CHANGED
+                && ProjectRegistry::declared_library_topology_changed(
+                    &declared_libraries,
+                    &change.uri,
+                )
+            {
+                project_inputs_changed = true;
+                continue;
+            }
             if change
                 .uri
                 .to_file_path()
@@ -180,10 +236,24 @@ impl LanguageServer for Backend {
                 })
                 .unwrap_or(false)
             {
-                project_inputs_changed = true;
+                project_inputs_changed |= self.projects.is_project_watch_uri(&change.uri);
                 continue;
             }
-            ordinary_changes.push(change);
+            // Directory-parent watches also produce events for unrelated entries. Only source
+            // files enter semantic file-change routing; project inputs were handled above.
+            if change
+                .uri
+                .to_file_path()
+                .ok()
+                .is_some_and(|path| sysml_query::source::is_sysml_like(&path))
+                && (self.projects.is_project_watch_uri(&change.uri)
+                    || !self
+                        .projects
+                        .handles_admitting_library_uri(&change.uri)
+                        .is_empty())
+            {
+                ordinary_changes.push(change);
+            }
         }
         if project_inputs_changed {
             let previous_workspace_uris = self
@@ -201,6 +271,7 @@ impl LanguageServer for Backend {
                 })
                 .collect::<Vec<_>>();
             self.projects.rediscover().await;
+            self.refresh_project_library_watch().await;
             for uri in previous_workspace_uris {
                 if self.projects.existing_handle_for_uri(&uri).is_none() {
                     self.client.publish_diagnostics(uri, Vec::new(), None).await;
@@ -711,6 +782,21 @@ impl LanguageServer for Backend {
 }
 
 impl Backend {
+    async fn refresh_project_library_watch(&self) {
+        self.project_library_watch
+            .lock()
+            .await
+            .update(&self.client, &self.projects)
+            .await;
+    }
+
+    // Failed admission disables semantic queries and analysis, but the authoring owner must keep
+    // accepting editor revisions so recovery cannot replace unsaved text with an on-disk version.
+    fn unadmitted_authoring_handle(&self, uri: &Url) -> Option<WorkspaceHandle> {
+        self.projects.admission_error_for_uri(uri)?;
+        self.projects.existing_handle_for_uri(uri)
+    }
+
     /// Groups file-change events by the project they resolve to and applies each project's group
     /// as one batch, so one file operation on many URIs becomes one semantic publication per
     /// project rather than one per event. Shared by `did_change_watched_files` and
@@ -1111,6 +1197,7 @@ pub async fn run(config: Arc<Spec42Config>, server_name: &str) {
         server_name: server_name.clone(),
         runtime_config: Arc::clone(&runtime_config),
         generator_service: Arc::clone(&generator_service),
+        project_library_watch: Default::default(),
     })
     // TODO(follow-up): Model projections and diagrams return as generator plugins consuming
     // typed immutable-model queries. Do not restore the legacy graph DTO custom methods.
@@ -1224,6 +1311,7 @@ mod analysis_policy_tests {
             server_name: "spec42-test".to_string(),
             runtime_config: Arc::clone(&runtime_config),
             generator_service: Arc::new(GeneratorService::new()),
+            project_library_watch: Default::default(),
         })
         .finish();
         let backend = service.inner();

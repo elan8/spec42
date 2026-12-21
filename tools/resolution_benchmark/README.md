@@ -8,7 +8,7 @@ comparison, semantic fallback, or machine-specific timing assertion.
 
 The primary acceptance workloads are:
 
-- `standard-library`: one workspace consumer plus all checked-in SysML library sources;
+- `standard-library`: one workspace consumer plus all checked-in SysML and KerML standard-library sources;
 - `many-files`: thousands of uniquely namespaced documents derived from a checked-in diagnostic snapshot,
   yielding a representative tens-of-thousands-node model through the same build path.
 

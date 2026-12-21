@@ -74,8 +74,71 @@ pub(crate) struct ResolvedExpressionIndex {
     /// ([`crate::lower::storage::SemanticModelStorage::result_expression_of`]): the owner's
     /// expression body is that element's row.
     bodies: Box<[Option<DeclarationId>]>,
-    pub(crate) contextual:
-        std::collections::BTreeMap<(DeclarationId, DeclarationId), ContextualExpressionRow>,
+    pub(crate) contextual: ContextualExpressionRows,
+}
+
+type ContextualEntry = ((DeclarationId, DeclarationId), ContextualExpressionRow);
+
+/// Contextual expression rows keyed by `(context, element)`, stored as one exactly sized,
+/// key-sorted chunk per context.
+#[derive(Debug)]
+pub(crate) struct ContextualExpressionRows {
+    chunks: Box<[Box<[ContextualEntry]>]>,
+}
+
+impl ContextualExpressionRows {
+    fn chunk(&self, context: DeclarationId) -> Option<usize> {
+        self.chunks
+            .binary_search_by_key(&context, |chunk| chunk[0].0 .0)
+            .ok()
+    }
+
+    pub(crate) fn get(
+        &self,
+        key: &(DeclarationId, DeclarationId),
+    ) -> Option<&ContextualExpressionRow> {
+        let chunk = &self.chunks[self.chunk(key.0)?];
+        let index = chunk.binary_search_by_key(key, |(key, _)| *key).ok()?;
+        Some(&chunk[index].1)
+    }
+
+    pub(crate) fn get_mut(
+        &mut self,
+        key: &(DeclarationId, DeclarationId),
+    ) -> Option<&mut ContextualExpressionRow> {
+        let chunk = self.chunk(key.0)?;
+        let chunk = &mut self.chunks[chunk];
+        let index = chunk.binary_search_by_key(key, |(key, _)| *key).ok()?;
+        Some(&mut chunk[index].1)
+    }
+
+    pub(crate) fn iter(
+        &self,
+    ) -> impl Iterator<Item = (&(DeclarationId, DeclarationId), &ContextualExpressionRow)> {
+        self.chunks
+            .iter()
+            .flat_map(|chunk| chunk.iter())
+            .map(|(key, row)| (key, row))
+    }
+
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &(DeclarationId, DeclarationId)> {
+        self.iter().map(|(key, _)| key)
+    }
+
+    pub(crate) fn range(
+        &self,
+        range: std::ops::RangeInclusive<(DeclarationId, DeclarationId)>,
+    ) -> impl Iterator<Item = (&(DeclarationId, DeclarationId), &ContextualExpressionRow)> {
+        let (start, end) = range.into_inner();
+        let first = self.chunks.partition_point(|chunk| chunk[0].0 .0 < start.0);
+        self.chunks[first..]
+            .iter()
+            .take_while(move |chunk| chunk[0].0 .0 <= end.0)
+            .flat_map(|chunk| chunk.iter())
+            .skip_while(move |(key, _)| *key < start)
+            .take_while(move |(key, _)| *key <= end)
+            .map(|(key, row)| (key, row))
+    }
 }
 
 /// The settled facts this index reads, borrowed from the phase products that own them.
@@ -219,7 +282,8 @@ impl ResolvedExpressionIndex {
                 }
             }
         }
-        let mut contextual = std::collections::BTreeMap::new();
+        let mut chunks = Vec::new();
+        let mut contextual = Vec::new();
         for context_index in 0..count {
             let context =
                 DeclarationId::from_index(context_index).map_err(|_| ResolutionError::Capacity)?;
@@ -237,7 +301,7 @@ impl ResolvedExpressionIndex {
                     continue;
                 }
                 if effective.len() != 1 {
-                    contextual.insert(
+                    contextual.push((
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
@@ -249,7 +313,7 @@ impl ResolvedExpressionIndex {
                                 effective.to_vec().into_boxed_slice(),
                             ),
                         },
-                    );
+                    ));
                     continue;
                 }
                 let effective = effective[0];
@@ -283,7 +347,7 @@ impl ResolvedExpressionIndex {
                     continue;
                 }
                 if origins.len() != 1 {
-                    contextual.insert(
+                    contextual.push((
                         (context, element),
                         ContextualExpressionRow {
                             evaluation: crate::EvaluationState::NotRun,
@@ -295,7 +359,7 @@ impl ResolvedExpressionIndex {
                                 origins.into_boxed_slice(),
                             ),
                         },
-                    );
+                    ));
                     continue;
                 }
                 let origin = origins[0];
@@ -424,7 +488,7 @@ impl ResolvedExpressionIndex {
                 }
                 ambiguous.sort_unstable();
                 ambiguous.dedup();
-                contextual.insert(
+                contextual.push((
                     (context, element),
                     ContextualExpressionRow {
                         evaluation: crate::EvaluationState::NotRun,
@@ -440,13 +504,18 @@ impl ResolvedExpressionIndex {
                             ContextualExpressionResult::Ambiguous(ambiguous.into_boxed_slice())
                         },
                     },
-                );
+                ));
+            }
+            if !contextual.is_empty() {
+                chunks.push(contextual.drain(..).collect::<Box<[_]>>());
             }
         }
         Ok(Self {
             rows: rows.into_boxed_slice(),
             bodies,
-            contextual,
+            contextual: ContextualExpressionRows {
+                chunks: chunks.into_boxed_slice(),
+            },
         })
     }
 
@@ -1211,5 +1280,85 @@ impl<D> SemanticModel<D> {
             },
         };
         Some(ExpressionNode { kind, location })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(keys: &[&[(u32, u32)]]) -> ContextualExpressionRows {
+        ContextualExpressionRows {
+            chunks: keys
+                .iter()
+                .map(|chunk| {
+                    chunk
+                        .iter()
+                        .map(|&(context, element)| {
+                            (
+                                (DeclarationId(context), DeclarationId(element)),
+                                ContextualExpressionRow {
+                                    authored: DeclarationId(element),
+                                    effective: DeclarationId(element),
+                                    result: ContextualExpressionResult::Unresolved,
+                                    evaluation: crate::EvaluationState::NotRun,
+                                    resolved_unit: None,
+                                    unbound_inputs: Box::default(),
+                                },
+                            )
+                        })
+                        .collect()
+                })
+                .collect(),
+        }
+    }
+
+    fn context_range(rows: &ContextualExpressionRows, context: u32) -> Vec<(u32, u32)> {
+        rows.range(
+            (DeclarationId(context), DeclarationId(0))
+                ..=(DeclarationId(context), DeclarationId(u32::MAX)),
+        )
+        .map(|((context, element), _)| (context.0, element.0))
+        .collect()
+    }
+
+    #[test]
+    fn contextual_rows_lookup_by_context_and_element() {
+        let mut rows = rows(&[&[(1, 4), (1, 9)], &[(3, 2)], &[(7, 1), (7, 5), (7, 8)]]);
+        assert_eq!(context_range(&rows, 1), [(1, 4), (1, 9)]);
+        assert_eq!(context_range(&rows, 7), [(7, 1), (7, 5), (7, 8)]);
+        assert!(context_range(&rows, 0).is_empty());
+        assert!(context_range(&rows, 2).is_empty());
+        assert!(context_range(&rows, 8).is_empty());
+        assert_eq!(
+            rows.range((DeclarationId(1), DeclarationId(5))..=(DeclarationId(7), DeclarationId(5)))
+                .map(|((context, element), _)| (context.0, element.0))
+                .collect::<Vec<_>>(),
+            [(1, 9), (3, 2), (7, 1), (7, 5)]
+        );
+        assert_eq!(
+            rows.keys()
+                .map(|(context, element)| (context.0, element.0))
+                .collect::<Vec<_>>(),
+            [(1, 4), (1, 9), (3, 2), (7, 1), (7, 5), (7, 8)]
+        );
+        assert_eq!(
+            rows.get(&(DeclarationId(7), DeclarationId(5)))
+                .map(|row| row.authored),
+            Some(DeclarationId(5))
+        );
+        assert!(rows.get(&(DeclarationId(7), DeclarationId(4))).is_none());
+        assert!(rows.get(&(DeclarationId(2), DeclarationId(4))).is_none());
+        rows.get_mut(&(DeclarationId(3), DeclarationId(2)))
+            .expect("row exists")
+            .resolved_unit = Some(DeclarationId(11));
+        assert_eq!(
+            rows.get(&(DeclarationId(3), DeclarationId(2)))
+                .and_then(|row| row.resolved_unit),
+            Some(DeclarationId(11))
+        );
+        assert!(rows
+            .get_mut(&(DeclarationId(9), DeclarationId(2)))
+            .is_none());
     }
 }
