@@ -28,7 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are no longer dropped.
 - **Fewer false diagnostics.** Every kind of action is accepted as the target of `perform` and
   of a succession, an unnamed state that redefines an inherited state is accepted, and products
-  and quotients of quantities evaluate, with the units combined (`[m] * [m]` is `[m^2]`).
+  and quotients of quantities evaluate, with the units combined (`[m] * [m]` is `[m^2]`). A
+  quantity written with a compound unit, such as `18 * 1 [J / K]` or `9.81 [m / s ^ 2]`, keeps
+  its unit through arithmetic, so a value written as an expression over such quantities has a
+  number. A prefixed unit such as `[kilo * ohm]` is still not evaluated.
 - **Diagrams.** The implicit conjugated port definition of a port definition is no longer drawn
   beside it in a General View. A Sequence View projects only its lifelines, their events and
   its messages instead of everything their types contain, so its product no longer grows with
