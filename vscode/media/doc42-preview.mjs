@@ -214,6 +214,8 @@ async function openPreview(url, revision) {
     offset: clamp(saved?.offset ?? 0.5, 0, 1),
   });
   vscode.postMessage({ type: "displayed", url });
+  document.getElementById("save").disabled = false;
+  document.getElementById("open").disabled = false;
 }
 
 function load(url) {
@@ -239,5 +241,5 @@ window.addEventListener("pagehide", () => {
   generation++;
   closePreview?.();
 }, { once: true });
-load(document.body.dataset.pdf);
+if (document.body.dataset.pdf) load(document.body.dataset.pdf);
 vscode.postMessage("ready");
