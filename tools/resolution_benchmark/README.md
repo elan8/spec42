@@ -1,9 +1,10 @@
 # Canonical resolution performance gate
 
 This report-only command measures the one opaque whole-model
-`sysml_query::resolved_slice::PublishedModel` build. Every workload selects SOURCE sections from the checked-in
-snapshot corpus. It performs no network access, scoped-resolver comparison, semantic fallback, or
-machine-specific timing assertion.
+`sysml_query::resolved_slice::PublishedModel` build. Workloads select SOURCE sections from the
+checked-in snapshot corpus or from synthetic fixtures under
+`tests/benchmarks/canonical_resolution/fixtures/`. It performs no network access, scoped-resolver
+comparison, semantic fallback, or machine-specific timing assertion.
 
 The primary acceptance workloads are:
 
@@ -11,7 +12,10 @@ The primary acceptance workloads are:
 - `many-files`: thousands of uniquely namespaced documents derived from a checked-in diagnostic snapshot,
   yielding a representative tens-of-thousands-node model through the same build path.
 
-Small, medium, and large workloads remain useful phase-scaling probes.
+Small, medium, and large workloads remain useful phase-scaling probes. Three additional optional
+targeted probes (`metadata-annotations`, `deep-specialization`, `contextual-expressions`) stress
+annotation indexing, deep specialization closures, and contextual expression evaluation across 2,048
+repeated synthetic documents; they have no reviewed target (`assess_reviewed_target` returns `None`).
 
 Both primary workloads must complete the full release-mode publication, including canonical
 resolution, in under one second on the review machine.

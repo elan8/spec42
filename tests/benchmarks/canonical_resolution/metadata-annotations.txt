@@ -1,0 +1,2 @@
+# Synthetic workload (benchmark fixture, no external content): one fixture document repeated as uniquely namespaced workspace documents.
+workspace-repeat:2048 tests/benchmarks/canonical_resolution/fixtures/metadata-annotations.md

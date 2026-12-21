@@ -56,6 +56,9 @@ enum ModelSize {
     Large,
     StandardLibrary,
     ManyFiles,
+    MetadataAnnotations,
+    DeepSpecialization,
+    ContextualExpressions,
 }
 
 impl ModelSize {
@@ -66,6 +69,9 @@ impl ModelSize {
             Self::Large => "large",
             Self::StandardLibrary => "standard-library",
             Self::ManyFiles => "many-files",
+            Self::MetadataAnnotations => "metadata-annotations",
+            Self::DeepSpecialization => "deep-specialization",
+            Self::ContextualExpressions => "contextual-expressions",
         }
     }
 }
@@ -1134,6 +1140,55 @@ mod tests {
                 .status,
             "not-assessed-debug-build"
         );
+    }
+
+    #[test]
+    fn synthetic_workloads_match_cli_names_load_2048_docs_and_check_clean() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let failing = summarize([REVIEWED_PRIMARY_TARGET_NS].into_iter());
+        for &variant in ModelSize::value_variants() {
+            let cli_name = variant
+                .to_possible_value()
+                .expect("ModelSize variant has CLI name");
+            assert_eq!(cli_name.get_name(), variant.name());
+            let manifest = repo_root.join(format!(
+                "tests/benchmarks/canonical_resolution/{}.txt",
+                variant.name()
+            ));
+            let loaded = load_workload(&repo_root, &manifest, variant.name()).unwrap();
+            assert!(!loaded.documents.is_empty());
+        }
+
+        let services = Services::default();
+        for variant in [
+            ModelSize::MetadataAnnotations,
+            ModelSize::DeepSpecialization,
+            ModelSize::ContextualExpressions,
+        ] {
+            assert!(assess_reviewed_target(variant, &failing, true).is_none());
+            let manifest = repo_root.join(format!(
+                "tests/benchmarks/canonical_resolution/{}.txt",
+                variant.name()
+            ));
+            let loaded = load_workload(&repo_root, &manifest, variant.name()).unwrap();
+            assert_eq!(loaded.documents.len(), 2048);
+            let distinct_paths: std::collections::BTreeSet<&str> = loaded
+                .documents
+                .iter()
+                .map(|document| document.path.as_str())
+                .collect();
+            assert_eq!(distinct_paths.len(), 2048);
+
+            let single = vec![loaded.documents[0].clone()];
+            let built = build_model(&services, &single).unwrap();
+            assert_eq!(completeness_name(&built.model), "complete");
+            let diagnostics = built.model.diagnostics().published();
+            assert!(
+                diagnostics.is_empty(),
+                "{} fixture emitted diagnostics: {diagnostics:?}",
+                variant.name()
+            );
+        }
     }
 
     #[test]
