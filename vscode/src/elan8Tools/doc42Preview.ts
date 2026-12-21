@@ -1,12 +1,14 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
+import { Doc42SourceMapping } from "./doc42Cli";
 
 export interface Doc42Result {
   file: string;
   title: string;
   project: string;
   name?: string;
+  sources?: Doc42SourceMapping[];
 }
 
 export class Doc42Preview implements vscode.Disposable {
@@ -15,6 +17,7 @@ export class Doc42Preview implements vscode.Disposable {
   private pending?: { result: Doc42Result; url: string; status: string };
   private live = false;
   private liveStatus = "";
+  private sourceEditor?: vscode.TextEditor;
 
   constructor(private readonly extensionUri: vscode.Uri, private readonly outputRoot: string,
     private readonly onLive: (result: Doc42Result, enabled: boolean) => void,
@@ -41,6 +44,10 @@ export class Doc42Preview implements vscode.Disposable {
     });
     this.panel = panel;
     this.result = result;
+    this.sourceEditor = vscode.window.activeTextEditor;
+    const activeEditor = vscode.window.onDidChangeActiveTextEditor(editor => {
+      if (editor) this.sourceEditor = editor;
+    });
     const visibility = panel.onDidChangeViewState(event => {
       if (!event.webviewPanel.visible) return;
       this.sendStatus();
@@ -65,6 +72,10 @@ export class Doc42Preview implements vscode.Disposable {
           this.onLive(result, !this.live);
         } else if (message === "switch-document") {
           await this.onSwitch(result, this.live);
+        } else if (message === "find-in-pdf") {
+          await this.findInPdf();
+        } else if (typeof message === "object" && message !== null && "type" in message && message.type === "source-page" && "page" in message && typeof message.page === "number") {
+          await this.goToSource(message.page);
         } else if (message === "ready") {
           this.sendStatus();
           if (this.pending) this.sendPdf();
@@ -86,11 +97,14 @@ export class Doc42Preview implements vscode.Disposable {
     panel.onDidDispose(() => {
       messages.dispose();
       visibility.dispose();
+      activeEditor.dispose();
+      this.sourceEditor = undefined;
       this.panel = undefined;
       this.result = undefined;
       this.pending = undefined;
       this.live = false;
       this.liveStatus = "";
+      void vscode.commands.executeCommand("setContext", "spec42.doc42.navigation", false);
       this.onClose();
     });
 
@@ -138,6 +152,8 @@ export class Doc42Preview implements vscode.Disposable {
     </div>
     <span id="status" role="status">${result.file ? "Loading PDF…" : "Waiting for first PDF…"}</span>
     <button id="switch-document" title="Choose another Doc42 document in this project" aria-label="Switch Doc42 document">Document…</button>
+    <button id="go-to-source" disabled title="Open the source of an item on this PDF page">Source…</button>
+    <button id="find-in-pdf" disabled title="Find PDF occurrences of the current editor selection">Find in PDF…</button>
     ${result.name ? '<div class="live-controls"><button id="live" aria-pressed="false" title="Automatically regenerate when project inputs change">Live Preview</button><span id="live-status" role="status"></span></div>' : ''}
     <div class="export-controls"><button id="save" ${result.file ? "" : "disabled"}>Save As…</button><button id="open" ${result.file ? "" : "disabled"}>Open Externally</button></div>
   </header>
@@ -166,7 +182,70 @@ export class Doc42Preview implements vscode.Disposable {
   }
 
   private sendStatus(): void {
-    void this.panel?.webview.postMessage({ type: "live-status", enabled: this.live, status: this.liveStatus });
+    const navigation = Boolean(this.navigationResult());
+    void vscode.commands.executeCommand("setContext", "spec42.doc42.navigation", navigation);
+    void this.panel?.webview.postMessage({ type: "live-status", enabled: this.live, status: this.liveStatus, navigation });
+  }
+
+  private navigationResult(): Doc42Result | undefined {
+    return this.live && this.liveStatus.startsWith("Current") && this.result?.sources?.length ? this.result : undefined;
+  }
+
+  private sourceUri(result: Doc42Result, mapping: Doc42SourceMapping): vscode.Uri | undefined {
+    const path = mapping.provenance.source?.path;
+    if (!path || (!isAbsolute(path) && /^[a-z][a-z\d+.-]*:/i.test(path))) return undefined;
+    return vscode.Uri.file(resolve(result.project, path));
+  }
+
+  private async goToSource(page: number): Promise<void> {
+    const result = this.navigationResult();
+    if (!result) return;
+    const choices = result.sources!.filter(source => source.page === page && this.sourceUri(result, source)).map(source => ({
+      label: source.provenance.element.qualified_name,
+      description: `${source.provenance.source.path}:${source.provenance.source.line}`,
+      source,
+    }));
+    if (!choices.length) {
+      void vscode.window.showInformationMessage("Doc42: This page has no mapped source location.");
+      return;
+    }
+    const selection = await vscode.window.showQuickPick(choices, { title: `Doc42 source on page ${page}` });
+    if (!selection || result !== this.navigationResult()) return;
+    const uri = this.sourceUri(result, selection.source)!;
+    const source = selection.source.provenance.source;
+    const document = await vscode.workspace.openTextDocument(uri);
+    if (result !== this.navigationResult()) return;
+    const position = document.validatePosition(new vscode.Position(source.line - 1, source.column - 1));
+    await vscode.window.showTextDocument(document, { viewColumn: this.sourceEditor?.viewColumn ?? vscode.ViewColumn.One, selection: new vscode.Range(position, position) });
+  }
+
+  async findInPdf(): Promise<void> {
+    const result = this.navigationResult();
+    const editor = this.sourceEditor;
+    if (!result || !editor) return;
+    const selection = editor.selection;
+    const entries = result.sources!.filter(mapping => {
+      const uri = this.sourceUri(result, mapping);
+      if (!uri) return false;
+      const key = (uri: vscode.Uri) => process.platform === "win32" ? uri.toString().toLowerCase() : uri.toString();
+      if (key(uri) !== key(editor.document.uri)) return false;
+      const source = mapping.provenance.source;
+      const start = new vscode.Position(source.line - 1, source.column - 1);
+      const end = new vscode.Position((source.end_line ?? source.line) - 1, (source.end_column ?? source.column) - 1);
+      return new vscode.Range(start, end).intersection(selection) !== undefined;
+    });
+    if (!entries.length) {
+      void vscode.window.showInformationMessage("Doc42: No PDF occurrences for this source selection.");
+      return;
+    }
+    const selected = entries.length === 1 ? { mapping: entries[0] } : await vscode.window.showQuickPick(entries.map(mapping => ({
+      label: `Page ${mapping.page} · ${mapping.provenance.element.qualified_name}`,
+      description: `${mapping.provenance.source.path}:${mapping.provenance.source.line}`,
+      mapping,
+    })), { title: "Doc42 PDF occurrences" });
+    if (selected && result === this.navigationResult()) {
+      void this.panel?.webview.postMessage({ type: "navigate", page: selected.mapping.page, y: selected.mapping.y });
+    }
   }
 
   update(result: Doc42Result, status: string): void {

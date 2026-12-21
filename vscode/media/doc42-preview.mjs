@@ -8,6 +8,9 @@ const zoomLevel = document.getElementById("zoom-level");
 const status = document.getElementById("status");
 const scrollView = document.getElementById("viewport");
 const pageStack = document.getElementById("pages");
+const goToSource = document.getElementById("go-to-source");
+const findInPdf = document.getElementById("find-in-pdf");
+findInPdf.onclick = () => vscode.postMessage("find-in-pdf");
 const minZoom = 0.15;
 const maxZoom = 4;
 const renderMargin = 200;
@@ -20,6 +23,7 @@ if (live) live.onclick = () => vscode.postMessage("live");
 let generation = 0;
 let closePreview;
 let loadingUrl;
+let navigate;
 
 async function openPreview(url, revision) {
   // VS Code webviews load workers from blob URLs. PDF.js ships a standalone worker module.
@@ -93,6 +97,13 @@ async function openPreview(url, revision) {
     const offset = clamp((center - element.offsetTop) / Math.max(element.offsetHeight, 1), 0, 1);
     return { index, offset };
   }
+
+  goToSource.onclick = () => vscode.postMessage({ type: "source-page", page: position().index + 1 });
+  navigate = (page, y) => {
+    const index = page - 1;
+    if (!Number.isInteger(index) || !pages[index] || !Number.isFinite(y)) return;
+    layout({ index, offset: clamp(y / pages[index].height, 0, 1) }, true);
+  };
 
   function release(index, render) {
     rendered.delete(index);
@@ -201,6 +212,7 @@ async function openPreview(url, revision) {
   const resize = new ResizeObserver(() => layout(deferredAnchor ?? position()));
   resize.observe(scrollView);
   closePreview = () => {
+    navigate = undefined;
     clearTimeout(saveTimer);
     if (nextFrame !== undefined) cancelAnimationFrame(nextFrame);
     savePosition();
@@ -231,10 +243,13 @@ function load(url) {
 
 window.addEventListener("message", ({ data }) => {
   if (data.type === "pdf") load(data.url);
+  else if (data.type === "navigate") navigate?.(data.page, data.y);
   else if (data.type === "live-status" && live && liveStatus) {
     live.setAttribute("aria-pressed", String(data.enabled));
     liveStatus.textContent = data.status.startsWith("Stale") ? "Stale · update failed" : data.status;
     liveStatus.title = data.status;
+    goToSource.disabled = !data.navigation;
+    findInPdf.disabled = !data.navigation;
   }
 });
 window.addEventListener("pagehide", () => {

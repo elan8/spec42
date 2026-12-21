@@ -23,6 +23,7 @@ const command = {
   generate: "spec42.doc42.generate",
   generateAll: "spec42.doc42.generateAll",
   live: "spec42.doc42.livePreview",
+  findInPdf: "spec42.doc42.findInPdf",
   check: "spec42.doc42.check",
   addDocumentGuide: "spec42.doc42.addDocumentGuide",
   open: "spec42.doc42.openLastPdf",
@@ -134,6 +135,7 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
       view.refresh();
     }),
     vscode.commands.registerCommand(command.open, (root?: string) => doc42.openLast(root)),
+    vscode.commands.registerCommand(command.findInPdf, () => doc42.findInPdf()),
   );
 }
 
@@ -163,6 +165,8 @@ class Doc42Controller implements vscode.Disposable {
         for (const directory of this.liveOutputs.splice(0)) void rm(directory, { recursive: true, force: true }).catch(() => {});
       }, () => this.cleanLiveOutputs());
   }
+
+  findInPdf(): Promise<void> { return this.preview.findInPdf(); }
 
   async actions(signal: AbortSignal): Promise<vscode.TreeItem[]> {
     const guide = toolAction("Installation guide", command.guide, "link-external");
@@ -546,7 +550,7 @@ class Doc42Controller implements vscode.Disposable {
         throw error;
       }
       this.liveOutputs.push(run);
-      this.preview.update({ file, title: doc42DocumentLabel(document), project: project.root, name },
+      this.preview.update({ file, title: doc42DocumentLabel(document), project: project.root, name, sources: document.sources },
         warnings ? `Current · ${warnings} warning(s)` : "Current · live edits");
       this.cleanLiveOutputs();
       if (failed) { failed = false; this.liveValidity.fire(); }
@@ -840,7 +844,7 @@ class Doc42Controller implements vscode.Disposable {
       const built = await readBuiltPdfs(output, project.root, run, names);
       signal.throwIfAborted();
       const results = built.documents.map(document => ({
-        file: document.file, title: doc42DocumentLabel(document), project: project.root, name: document.qualified_name,
+        file: document.file, title: doc42DocumentLabel(document), project: project.root, name: document.qualified_name, sources: document.sources,
       }));
       return { run, results, warnings: built.warnings };
     } catch (error) {
