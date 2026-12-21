@@ -12,6 +12,7 @@ engine. This page describes each command. Run `spec42 --help` for the command li
 | [`check`](#check) | Validate a model file or workspace and write a report. |
 | [`explain-diagnostic`](#explain-diagnostic) | Explain a diagnostic code and list matching instances. |
 | [`doctor`](#doctor) | Show the configuration, standard library and Sysand status Spec42 resolved. |
+| [`project-library-paths`](#project-library-paths) | Report the declared library directories of a project as JSON. |
 | [`init`](#init) | Create a validated starter workspace. |
 | [`diagram`](#diagram) | List a model's diagram views, or render one as SVG or JSON. |
 | [`model-export`](#model-export) | Export the validation summary and the resolved structure as JSON. |
@@ -46,6 +47,17 @@ engine. This page describes each command. Run `spec42 --help` for the command li
 The `SPEC42_CONFIG_DIR`, `SPEC42_DATA_DIR` and `SPEC42_STDLIB_PATH` environment variables relocate
 the user configuration directory, the data directory and the standard library. See
 [Troubleshooting](TROUBLESHOOTING.md) for how Spec42 resolves the standard library.
+
+## project-library-paths
+
+```text
+spec42 project-library-paths <PROJECT-DIR>
+```
+
+Reports the directories declared by `library_paths` in the project's `spec42.toml` as a JSON
+array of absolute paths. Missing directories are included so that editor integrations can watch
+for their creation. An absent configuration returns an empty array, and malformed configuration
+returns an error. The command does not load or validate the model.
 
 ## check
 

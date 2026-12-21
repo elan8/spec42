@@ -59,6 +59,47 @@ struct SourceConfig {
     library_paths: Vec<PathBuf>,
 }
 
+impl SourceConfig {
+    fn read(path: &Path) -> Result<Self, SourceError> {
+        match std::fs::read_to_string(path) {
+            Ok(text) => toml::from_str(&text).map_err(|error| {
+                SourceError::Provider(format!(
+                    "Invalid source configuration {}: {error}",
+                    path.display()
+                ))
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(SourceError::Provider(format!(
+                "Could not read {}: {error}",
+                path.display()
+            ))),
+        }
+    }
+
+    fn library_paths(
+        &self,
+        root: &Path,
+        require_existing: bool,
+    ) -> Result<Vec<PathBuf>, SourceError> {
+        let mut paths = Vec::new();
+        for raw in &self.library_paths {
+            let joined = root.join(raw);
+            if require_existing && !joined.is_dir() {
+                return Err(SourceError::Provider(format!(
+                    "Library path {} in {} is not a directory",
+                    joined.display(),
+                    root.join(PROJECT_CONFIG_FILE).display()
+                )));
+            }
+            let path = normalized_path(&joined);
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+        Ok(paths)
+    }
+}
+
 /// Project source selection and extra library roots from `spec42.toml`.
 ///
 /// Paths are relative to the project configuration directory. `include` and `exclude` select
@@ -77,39 +118,12 @@ impl ProjectSourceScope {
     pub fn load(root: &Path) -> Result<Self, SourceError> {
         let root = normalized_path(root);
         let path = root.join(PROJECT_CONFIG_FILE);
-        let config: SourceConfig = match std::fs::read_to_string(&path) {
-            Ok(text) => toml::from_str(&text).map_err(|error| {
-                SourceError::Provider(format!(
-                    "Invalid source configuration {}: {error}",
-                    path.display()
-                ))
-            })?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => SourceConfig::default(),
-            Err(error) => {
-                return Err(SourceError::Provider(format!(
-                    "Could not read {}: {error}",
-                    path.display()
-                )))
-            }
-        };
+        let config = SourceConfig::read(&path)?;
         if let Some(include) = &config.include {
             reject_escaping_globs(include, &path)?;
         }
         reject_escaping_globs(&config.exclude, &path)?;
-        let library_paths = config
-            .library_paths
-            .iter()
-            .map(|raw| resolve_library_path(&root, raw, &path))
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut library_paths_deduped = Vec::new();
-        for library in library_paths {
-            if !library_paths_deduped
-                .iter()
-                .any(|existing: &PathBuf| existing == &library)
-            {
-                library_paths_deduped.push(library);
-            }
-        }
+        let library_paths = config.library_paths(&root, true)?;
         let compile = |patterns: &[String]| -> Result<GlobSet, SourceError> {
             let mut builder = GlobSetBuilder::new();
             for pattern in patterns {
@@ -136,7 +150,7 @@ impl ProjectSourceScope {
                     .sysand_dir
                     .unwrap_or_else(|| PathBuf::from(".sysand")),
             ),
-            library_paths: library_paths_deduped,
+            library_paths,
             root,
         })
     }
@@ -144,6 +158,15 @@ impl ProjectSourceScope {
     /// Directories named by `library_paths`, canonicalized. Empty when the file omits the key.
     pub fn library_paths(&self) -> &[PathBuf] {
         &self.library_paths
+    }
+
+    /// Roots declared by project configuration, including directories that do not exist yet.
+    /// Filesystem observers use this to watch for creation or deletion. Admission still requires
+    /// a successfully loaded scope with existing library directories.
+    pub fn declared_library_paths(root: &Path) -> Result<Vec<PathBuf>, SourceError> {
+        let root = normalized_path(root);
+        let config = SourceConfig::read(&root.join(PROJECT_CONFIG_FILE))?;
+        config.library_paths(&root, false)
     }
 
     pub fn includes(&self, path: &Path) -> bool {
@@ -194,22 +217,6 @@ fn pattern_stays_in_project(pattern: &str) -> bool {
         return false;
     }
     normalized.split('/').all(|component| component != "..")
-}
-
-fn resolve_library_path(root: &Path, raw: &Path, config: &Path) -> Result<PathBuf, SourceError> {
-    let joined = if raw.is_absolute() {
-        raw.to_path_buf()
-    } else {
-        root.join(raw)
-    };
-    if !joined.is_dir() {
-        return Err(SourceError::Provider(format!(
-            "Library path {} in {} is not a directory",
-            joined.display(),
-            config.display()
-        )));
-    }
-    Ok(normalized_path(&joined))
 }
 
 #[cfg(test)]

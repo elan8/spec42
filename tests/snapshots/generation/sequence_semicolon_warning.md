@@ -420,11 +420,6 @@ package WarningView {
     {
       "document": 0,
       "kind": "qualified-name",
-      "qualifiedName": "WarningView::Scenario::M::"
-    },
-    {
-      "document": 0,
-      "kind": "qualified-name",
       "qualifiedName": "WarningView::Scenario::a"
     },
     {
@@ -438,34 +433,6 @@ package WarningView {
       "qualifiedName": "WarningView::selected"
     },
     {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WarningView::Scenario::M",
-      "source": 6,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "FlowEnd",
-      "ownerQualifiedName": "WarningView::Scenario::M",
-      "source": 7,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WarningView::Scenario::M::",
-      "source": 6,
-      "sourceDomain": "workspace"
-    },
-    {
-      "kind": "source-anchor",
-      "metaclass": "Feature",
-      "ownerQualifiedName": "WarningView::Scenario::M::",
-      "source": 7,
-      "sourceDomain": "workspace"
-    },
-    {
       "kind": "relationship",
       "ordinal": 0,
       "relationshipKind": "containment",
@@ -473,27 +440,15 @@ package WarningView {
     },
     {
       "kind": "relationship",
-      "ordinal": 6,
-      "relationshipKind": "containment",
-      "source": 1
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 7,
-      "relationshipKind": "containment",
-      "source": 1
-    },
-    {
-      "kind": "relationship",
       "ordinal": 2,
       "relationshipKind": "containment",
-      "source": 2
+      "source": 1
     },
     {
       "kind": "relationship",
-      "ordinal": 4,
+      "ordinal": 3,
       "relationshipKind": "containment",
-      "source": 2
+      "source": 1
     },
     {
       "kind": "relationship",
@@ -509,37 +464,25 @@ package WarningView {
     },
     {
       "kind": "relationship",
-      "ordinal": 3,
-      "relationshipKind": "containment",
-      "source": 3
-    },
-    {
-      "kind": "relationship",
-      "ordinal": 5,
-      "relationshipKind": "containment",
-      "source": 3
-    },
-    {
-      "kind": "relationship",
       "ordinal": 1,
       "relationshipKind": "flow",
-      "source": 4
+      "source": 3
     },
     {
       "kind": "relationship",
-      "ordinal": 17,
+      "ordinal": 9,
       "relationshipKind": "typing",
-      "source": 4
+      "source": 3
     },
     {
       "kind": "relationship",
-      "ordinal": 21,
+      "ordinal": 13,
       "relationshipKind": "typing",
-      "source": 5
+      "source": 4
     }
   ],
   "selectedView": {
-    "reference": 6,
+    "reference": 5,
     "kind": "sequence-view",
     "name": "selected",
     "source": 8
@@ -555,7 +498,7 @@ package WarningView {
         "navigation": 5,
         "origin": 1,
         "provenance": "authored",
-        "reference": 11,
+        "reference": 6,
         "source": 0,
         "target": 1
       },
@@ -564,63 +507,27 @@ package WarningView {
         "navigation": 6,
         "origin": 1,
         "provenance": "implied",
-        "reference": 20,
-        "source": 6,
-        "target": 7
-      },
-      {
-        "kind": "containment",
-        "navigation": 6,
-        "origin": 2,
-        "provenance": "authored",
-        "reference": 14,
-        "source": 1,
-        "target": 2
-      },
-      {
-        "kind": "containment",
-        "navigation": 6,
-        "origin": 3,
-        "provenance": "authored",
-        "reference": 18,
+        "reference": 11,
         "source": 2,
         "target": 3
       },
       {
         "kind": "containment",
-        "navigation": 7,
-        "origin": 4,
-        "provenance": "authored",
-        "reference": 15,
-        "source": 1,
-        "target": 4
-      },
-      {
-        "kind": "containment",
-        "navigation": 7,
-        "origin": 5,
-        "provenance": "authored",
-        "reference": 19,
-        "source": 4,
-        "target": 5
-      },
-      {
-        "kind": "containment",
         "navigation": 1,
-        "origin": 6,
+        "origin": 2,
         "provenance": "authored",
-        "reference": 12,
+        "reference": 7,
         "source": 0,
-        "target": 6
+        "target": 2
       },
       {
         "kind": "containment",
         "navigation": 3,
-        "origin": 7,
+        "origin": 3,
         "provenance": "authored",
-        "reference": 13,
+        "reference": 8,
         "source": 0,
-        "target": 7
+        "target": 3
       }
     ],
     "exposedRoots": [
@@ -632,8 +539,8 @@ package WarningView {
         1
       ],
       "participants": [
-        6,
-        7
+        2,
+        3
       ]
     },
     "nodes": [
@@ -642,8 +549,8 @@ package WarningView {
           {
             "kind": "parts",
             "members": [
-              6,
-              7
+              2,
+              3
             ],
             "provenance": "direct"
           },
@@ -696,89 +603,13 @@ package WarningView {
         "conjugated": false,
         "direction": null,
         "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:541bc067c8f1fd411f335e968cf2c79f2a9c19815865a46fcf9a812105b7ea94",
-        "reference": 7,
-        "source": 6,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 2,
-        "presentationKey": "p:0a4f9f305e73b24e4e91a9e1b70780e1e89661dfc9d32fba5634d249e092bbca",
-        "reference": 9,
-        "source": 6,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "FlowEnd",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 1,
-        "presentationKey": "p:6c2fc77e1e55f95f1dc3e38fefa7e69cb2fb7dcaf1956c4c927493b2bc375c1a",
-        "reference": 8,
-        "source": 7,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
-        "metaclass": "Feature",
-        "multiplicity": null,
-        "name": null,
-        "notationRole": "unsupported",
-        "owner": 4,
-        "presentationKey": "p:e84fc04b98bf87af8ddaf08c2c6596e3a9ac4a0f2bf20f347c6f2ea6895dccd3",
-        "reference": 10,
-        "source": 7,
-        "stateSubaction": null,
-        "successionGuard": null,
-        "typing": {
-          "status": "absent"
-        }
-      },
-      {
-        "compartments": [],
-        "conjugated": false,
-        "direction": null,
-        "featureDirection": null,
         "metaclass": "PartUsage",
         "multiplicity": null,
         "name": "a",
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:87460a8ef8008e7253cb60646f8bb113e52a9e003ec917456e77eb4ea6770b0d",
-        "reference": 4,
+        "reference": 3,
         "source": 1,
         "stateSubaction": null,
         "successionGuard": null,
@@ -803,7 +634,7 @@ package WarningView {
         "notationRole": "usage",
         "owner": 0,
         "presentationKey": "p:6b65e8467d92050082a05eafeca834bf1a2a302671eb61435e7d86cee400cc9f",
-        "reference": 5,
+        "reference": 4,
         "source": 3,
         "stateSubaction": null,
         "successionGuard": null,
@@ -823,10 +654,10 @@ package WarningView {
         "kind": "flowSource",
         "navigation": 6,
         "provenance": "authored",
-        "reference": 16,
+        "reference": 9,
         "source": 1,
         "target": {
-          "node": 6,
+          "node": 2,
           "status": "resolved"
         }
       },
@@ -834,10 +665,10 @@ package WarningView {
         "kind": "flowTarget",
         "navigation": 7,
         "provenance": "authored",
-        "reference": 17,
+        "reference": 10,
         "source": 1,
         "target": {
-          "node": 7,
+          "node": 3,
           "status": "resolved"
         }
       },
@@ -845,8 +676,8 @@ package WarningView {
         "kind": "typing",
         "navigation": 2,
         "provenance": "authored",
-        "reference": 21,
-        "source": 6,
+        "reference": 12,
+        "source": 2,
         "target": {
           "reference": 0,
           "status": "resolved"
@@ -856,8 +687,8 @@ package WarningView {
         "kind": "typing",
         "navigation": 4,
         "provenance": "authored",
-        "reference": 22,
-        "source": 7,
+        "reference": 13,
+        "source": 3,
         "target": {
           "reference": 0,
           "status": "resolved"
@@ -867,8 +698,8 @@ package WarningView {
     "scene": {
       "kind": "sequence",
       "lifelines": [
-        6,
-        7
+        2,
+        3
       ],
       "messages": [
         {
@@ -881,11 +712,11 @@ package WarningView {
           },
           "provenance": "authored",
           "source": {
-            "lifeline": 6,
+            "lifeline": 2,
             "status": "resolved"
           },
           "target": {
-            "lifeline": 7,
+            "lifeline": 3,
             "status": "resolved"
           }
         }

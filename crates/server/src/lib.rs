@@ -111,6 +111,21 @@ pub async fn run_cli(cli: Cli) -> Result<ExitCode, String> {
         Some(Command::Generate(args)) => generation::run_generate(&cli, args),
         Some(Command::Diagram(args)) => diagram::run_diagram(&cli, args),
         Some(Command::Doctor(args)) => run_doctor(&cli, args),
+        Some(Command::ProjectLibraryPaths { root }) => {
+            if !root.is_dir() {
+                return Err(format!(
+                    "Project directory does not exist: {}",
+                    root.display()
+                ));
+            }
+            let paths = sysml_query::source::ProjectSourceScope::declared_library_paths(root)
+                .map_err(|error| error.to_string())?;
+            println!(
+                "{}",
+                serde_json::to_string(&paths).map_err(|error| error.to_string())?
+            );
+            Ok(ExitCode::SUCCESS)
+        }
         Some(Command::ExplainDiagnostic(args)) => run_explain_diagnostic(&cli, args),
         Some(Command::ModelExport(args)) => run_model_export(&cli, args),
         Some(Command::Bundle(args)) => run_bundle(args),

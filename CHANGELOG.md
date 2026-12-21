@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.0]
+
+- **Upgrade notes.** Diagram products stay at schema 15 and the generator ABI is unchanged, so
+  generator plugins need no rebuild. Model export is still schema 2, but `projection.connectors`
+  now also lists each `bind` statement with the kind `binding`: a consumer that treats every
+  connector as a wire must skip those. The bundled standard library is the OMG SysML v2
+  **2026-05** release.
+- **A release of bug fixes and robustness.** The parser is 0.63.1 and the OMG release is
+  2026-05. Both give the same diagnostics on the OMG example corpus as before, and the
+  remaining corpus findings are recorded with their reasons.
+- **Create View in VS Code.** The server now advertises the Create View code action kind, so the
+  editor no longer filters the action out before it reaches the server. **Create View...** was
+  silent on parts and part definitions in 0.65.0 for this reason.
+- **Rename and find references** follow a feature through a dotted chain (`a.b.c`) and through
+  the prefixes of a qualified name (`Pkg::Type::member`), and pass-through hops no longer appear
+  as relationships of the element they pass through.
+- **Model export** lists `bind` statements as `binding` connectors, and requirements, concerns
+  and `satisfy` members declared in the body of an occurrence definition or an item definition
+  are no longer dropped.
+- **Fewer false diagnostics.** Every kind of action is accepted as the target of `perform` and
+  of a succession, an unnamed state that redefines an inherited state is accepted, and products
+  and quotients of quantities evaluate, with the units combined (`[m] * [m]` is `[m^2]`). A
+  quantity written with a compound unit, such as `18 * 1 [J / K]` or `9.81 [m / s ^ 2]`, keeps
+  its unit through arithmetic, so a value written as an expression over such quantities has a
+  number. A prefixed unit such as `[kilo * ohm]` is still not evaluated.
+- **Diagrams.** The implicit conjugated port definition of a port definition is no longer drawn
+  beside it in a General View. A Sequence View projects only its lifelines, their events and
+  its messages instead of everything their types contain, so its product no longer grows with
+  how deeply those types nest: a scenario whose lifelines are typed four levels deep went from
+  11,741 to 85 nodes and from 727 ms to 8 ms to project.
+- **Performance.** Looking up a feature's cross feature and checking a document's conformance
+  rules read the entries they need instead of scanning the whole model, so diagnostics on a
+  workspace of thousands of documents are much faster. Symbol tables are shared between
+  requests, and interned names are found through a hash index.
+- **Libraries declared in `spec42.toml`.** The editor now watches the library folders a project
+  declares, so a library that changes, or that appears after the project is open, refreshes the
+  model without reopening the folder. The new command `spec42 project-library-paths DIR` reports
+  those folders as JSON, including ones that do not exist yet, so an integration can watch them.
+- **Doc42 preview.** Doc42 can refresh its PDF beside the SysML editor as project files and
+  declared libraries change, and the preview toolbar switches between documents. The guide no
+  longer describes how to use Doc42: that now lives only in the Doc42 documentation.
+- Syntax highlighting keeps working while the workspace rebuilds instead of refusing requests.
+- Update wasmtime to 51.0.2 for RUSTSEC-2026-0691, 0692 and 0693, and update the serde and
+  walkdir dependencies.
+
 ## [0.65.1]
 
 - Embed domain libraries 0.12.1, including the thermal package and the typed verification sampling column.

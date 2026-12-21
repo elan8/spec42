@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { Doc42LiveBuild } from "../../elan8Tools/doc42LiveBuild";
 import {
   doc42DocumentLabel, parseDoc42Json, readBuiltPdfs, releaseChecksum, resolveDoc42LibraryPaths, runDoc42,
 } from "../../elan8Tools/doc42Cli";
@@ -47,6 +48,58 @@ test("cancels an active CLI process", async () => {
   const result = runDoc42(process.execPath, ["-e", "setTimeout(() => {}, 10_000)"], { signal: controller.signal });
   controller.abort();
   await assert.rejects(result, { name: "AbortError" });
+});
+
+test("live builds coalesce saves, discard superseded results and recover after errors", async () => {
+  const pending: { resolve(value: string): void; reject(error: Error): void; signal: AbortSignal }[] = [];
+  const published: string[] = [];
+  const discarded: string[] = [];
+  const failures: unknown[] = [];
+  const live = new Doc42LiveBuild<string>({
+    build: signal => new Promise((resolve, reject) => pending.push({ resolve, reject, signal })),
+    publish: result => published.push(result),
+    discard: result => discarded.push(result),
+    failed: error => failures.push(error),
+    updating: () => {},
+  }, 0);
+  const tick = () => new Promise<void>(resolve => setTimeout(resolve, 10));
+  try {
+    live.request();
+    live.request();
+    await tick();
+    assert.equal(pending.length, 1);
+    live.request();
+    live.request();
+    await tick();
+    assert.equal(pending.length, 1);
+    pending[0].resolve("old");
+    await tick();
+    assert.deepEqual(discarded, ["old"]);
+    assert.equal(pending.length, 2);
+    pending[1].resolve("current");
+    await tick();
+    assert.deepEqual(published, ["current"]);
+    live.request();
+    await tick();
+    pending[2].reject(new Error("invalid model"));
+    await tick();
+    assert.equal(failures.length, 1);
+    assert.deepEqual(published, ["current"]);
+    live.request();
+    await tick();
+    pending[3].resolve("recovered");
+    await tick();
+    assert.deepEqual(published, ["current", "recovered"]);
+    live.request();
+    await tick();
+    live.dispose();
+    assert.equal(pending[4].signal.aborted, true);
+    pending[4].resolve("closed");
+    await tick();
+    assert.deepEqual(discarded, ["old", "closed"]);
+  } finally {
+    live.dispose();
+  }
 });
 
 test("accepts a batch only when it produced distinct PDFs for every selected document", async () => {
