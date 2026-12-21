@@ -91,7 +91,18 @@ After opening a SysML workspace, the **Spec42** sidebar includes these sections.
 4. Review the PDF in the editor tab. It opens at **Fit Page**. Scroll to read successive pages
    and use the zoom controls to change the size. After a batch build, choose which PDF to preview.
    Use **Save As…** to keep a copy or **Open Externally** to open it in your system PDF viewer.
-   **Open last build…** lets you reopen any PDF from the project's most recent successful build.
+   **Open last build…** lets you reopen any PDF from the project's most recent explicit generation.
+
+5. To update the PDF as you work, choose **Live Preview…** in Doc42 and select a document,
+   or enable **Live Preview** in the PDF toolbar after generating it. Save changes to the
+   model or document inputs to regenerate the PDF beside the editor. Changes to reference
+   libraries declared in `spec42.toml` or the Doc42 library settings also trigger regeneration,
+   including changes made outside VS Code. The preview keeps
+   your zoom and reading position and shows the previous PDF if generation fails. Turn
+   off Live Preview or close the PDF tab to stop background builds. Use **Save As…** to
+   export the current preview.
+   Choose **Document…** in the PDF toolbar to switch to another document in the project
+   while keeping the selected live or manual mode.
 
 Under **ModelApps → Elan8 API token**, choose **Check token…** to check the
 workstation’s token online, or **Enter token…** to verify and save a token for Elan8
