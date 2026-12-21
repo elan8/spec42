@@ -227,7 +227,7 @@ impl NameIndex {
     pub(crate) fn build(
         mut entries: Vec<(NameKey, DeclarationId)>,
     ) -> Result<Self, ResolutionError> {
-        entries.sort_unstable_by_key(name_entry_sort_key);
+        entries.sort_by_key(name_entry_sort_key);
         entries.dedup();
 
         let mut keys = Vec::new();
