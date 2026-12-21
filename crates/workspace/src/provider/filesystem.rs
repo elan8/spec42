@@ -4,13 +4,13 @@
 //! Walking and reading are the source authority's; this type only decides *which* roots are in
 //! play and what provenance each one carries.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use sysml_query::library::{LibraryClosureOptions, LibraryRoot};
 use sysml_query::source::{
     FilesystemProvider, ProjectSourceScope, SourceAuthority, SourceError, SourceKind,
-    SourceLoadReport, SourceProvider,
+    SourceLoadReport, SourceProvider, Url,
 };
 use sysml_query::Services;
 
@@ -22,6 +22,7 @@ pub struct FileSystemDocumentProvider {
     standard_library_paths: Vec<PathBuf>,
     full_library_scan: bool,
     library_seed_packages: Vec<String>,
+    workspace_overlays: BTreeMap<Url, String>,
     services: Services,
 }
 
@@ -43,6 +44,7 @@ impl FileSystemDocumentProvider {
             standard_library_paths: Vec::new(),
             full_library_scan: false,
             library_seed_packages: Vec::new(),
+            workspace_overlays: BTreeMap::new(),
             services,
         }
     }
@@ -91,6 +93,14 @@ impl FileSystemDocumentProvider {
         self.standard_library_paths = paths;
         self
     }
+
+    /// Replace the contents of admitted workspace files using their canonical file URIs.
+    /// Overlays follow the normal project selection rules and are applied before resolving
+    /// the library import closure. Configured library roots remain filesystem-owned.
+    pub fn with_workspace_overlays(mut self, overlays: BTreeMap<Url, String>) -> Self {
+        self.workspace_overlays = overlays;
+        self
+    }
 }
 
 impl SourceProvider for FileSystemDocumentProvider {
@@ -119,6 +129,18 @@ impl SourceProvider for FileSystemDocumentProvider {
                     .within_project_boundary(true)
                     .load(authority)?;
             merge(&mut report, workspace);
+        }
+
+        for document in &mut report.documents {
+            if let Some(text) = self.workspace_overlays.get(document.uri()) {
+                let in_library = document.uri().to_file_path().ok().is_some_and(|path| {
+                    let path = canonicalize_or_self(&path);
+                    library_paths.iter().any(|root| path.starts_with(root))
+                });
+                if document.kind() == SourceKind::Workspace && !in_library {
+                    *document = authority.revise(document, text);
+                }
+            }
         }
 
         if self.full_library_scan {
@@ -309,5 +331,59 @@ mod tests {
             .documents
             .iter()
             .any(|document| document.kind() == SourceKind::Library));
+    }
+
+    #[test]
+    fn workspace_overlays_precede_import_closure_and_respect_admission() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path().join("project");
+        let library = temp.path().join("library");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(&library).unwrap();
+        let app = root.join("App.sysml");
+        let disk = "package App { private import First::*; }";
+        let edited = "package App { private import Second::*; }";
+        std::fs::write(&app, disk).unwrap();
+        let excluded = root.join("Excluded.sysml");
+        std::fs::write(&excluded, "package Excluded;").unwrap();
+        std::fs::write(root.join("spec42.toml"), "exclude = ['Excluded.sysml']").unwrap();
+        std::fs::write(library.join("First.sysml"), "package First;").unwrap();
+        std::fs::write(library.join("Second.sysml"), "package Second;").unwrap();
+        let services = Services::new();
+        let uri = sysml_query::source::path_to_file_url(&app).unwrap();
+        let provider = FileSystemDocumentProvider::from_paths(
+            &root,
+            Some(&root),
+            std::slice::from_ref(&library),
+            services.clone(),
+        )
+        .with_workspace_overlays(BTreeMap::from([
+            (uri.clone(), edited.to_owned()),
+            (
+                sysml_query::source::path_to_file_url(&excluded).unwrap(),
+                "package Unexpected;".into(),
+            ),
+        ]));
+        let report = services.source.load(&provider).unwrap();
+        let actual = report
+            .documents
+            .iter()
+            .find(|doc| doc.uri() == &uri)
+            .unwrap();
+        assert_eq!(actual.content(), edited);
+        assert_eq!(actual.kind(), SourceKind::Workspace);
+        assert!(report
+            .documents
+            .iter()
+            .any(|doc| doc.uri().path().ends_with("/Second.sysml")));
+        assert!(!report
+            .documents
+            .iter()
+            .any(|doc| doc.uri().path().ends_with("/First.sysml")));
+        assert!(!report
+            .documents
+            .iter()
+            .any(|doc| doc.uri().path().ends_with("/Excluded.sysml")));
+        assert_eq!(std::fs::read_to_string(app).unwrap(), disk);
     }
 }
