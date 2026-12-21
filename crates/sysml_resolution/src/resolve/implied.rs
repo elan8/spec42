@@ -2662,6 +2662,8 @@ pub(crate) fn synthesize_semantic_metadata_specializations(
         .filter(|candidate| base_type_redefinitions.contains(&candidate.declaration))
         .collect::<Vec<_>>();
     let specializations = SettledSpecializationGraph::new(storage, resolution)?;
+    let mut annotation_references = None;
+    let mut operand_references = None;
     let mut projections = Vec::new();
     let mut implied = Vec::new();
     let mut status = SemanticMetadataProjectionStatus::Complete;
@@ -2670,16 +2672,12 @@ pub(crate) fn synthesize_semantic_metadata_specializations(
         // reference and can project semantic metadata. A `metadata m : T;` usage record has no
         // such reference (its type is an ordinary `FeatureTyping`); it is not a semantic-metadata
         // candidate, so skip it rather than reporting the whole projection as unresolved.
-        let Some(annotation_reference) =
-            storage
-                .references
-                .iter()
-                .enumerate()
-                .find_map(|(index, reference)| {
-                    (reference.source == record.annotation
-                        && reference.kind == ReferenceKind::MetadataAnnotation)
-                        .then_some(index)
-                })
+        let Some(annotation_reference) = annotation_references
+            .get_or_insert_with(|| {
+                reference_indices_by_source(storage, ReferenceKind::MetadataAnnotation)
+            })
+            .get(&record.annotation)
+            .and_then(|indices| indices.first().copied())
         else {
             continue;
         };
@@ -2721,23 +2719,20 @@ pub(crate) fn synthesize_semantic_metadata_specializations(
             status = SemanticMetadataProjectionStatus::Unresolved;
             continue;
         };
-        let syntax_element =
-            storage
-                .references
-                .iter()
-                .enumerate()
-                .find_map(|(index, reference)| {
-                    (reference.source == value.value
-                        && reference.kind == ReferenceKind::ExpressionOperand)
-                        .then(|| {
-                            let id = AuthoredReferenceId::from_index(index).ok()?;
-                            match resolution.outcome(id) {
-                                Some(ResolutionStatus::Resolved(target)) => Some(target),
-                                _ => None,
-                            }
-                        })
-                        .flatten()
-                });
+        let syntax_element = operand_references
+            .get_or_insert_with(|| {
+                reference_indices_by_source(storage, ReferenceKind::ExpressionOperand)
+            })
+            .get(&value.value)
+            .into_iter()
+            .flatten()
+            .find_map(|&index| {
+                let id = AuthoredReferenceId::from_index(index).ok()?;
+                match resolution.outcome(id) {
+                    Some(ResolutionStatus::Resolved(target)) => Some(target),
+                    _ => None,
+                }
+            });
         let Some(syntax_element) = syntax_element else {
             status = SemanticMetadataProjectionStatus::Unresolved;
             continue;
