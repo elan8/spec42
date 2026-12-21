@@ -83,6 +83,7 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
   };
   context.subscriptions.push(doc42, view, tree,
     watcher, watcher.onDidCreate(refreshSoon), watcher.onDidChange(refreshSoon), watcher.onDidDelete(refreshSoon),
+    doc42.onDidChangeLiveValidity(refreshSoon),
     { dispose: () => clearTimeout(timer) },
     vscode.workspace.onDidGrantWorkspaceTrust(() => view.refresh()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => view.refresh()),
@@ -147,6 +148,8 @@ class Doc42Controller implements vscode.Disposable {
   private busy = false;
   private liveSession?: vscode.Disposable;
   private liveOutputs: string[] = [];
+  private readonly liveValidity = new vscode.EventEmitter<void>();
+  readonly onDidChangeLiveValidity = this.liveValidity.event;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly serverCommand: string) {
     this.storage = join(context.globalStorageUri.fsPath, "tools", "doc42");
@@ -418,6 +421,7 @@ class Doc42Controller implements vscode.Disposable {
     const folder = this.folders.find(folder => folder.uri.fsPath === result.project);
     if (!name || !folder || !this.trusted || !this.supported) return;
     this.preview.setLive(true);
+    let failed = false;
     const build = new Doc42LiveBuild<BuiltPdfs>({
       build: async signal => {
         const project = this.project(folder);
@@ -431,10 +435,20 @@ class Doc42Controller implements vscode.Disposable {
         this.liveOutputs.push(built.run);
         this.preview.update(built.results[0], built.warnings ? `Current · ${built.warnings} warning(s)` : "Current");
         this.cleanLiveOutputs();
+        if (failed) {
+          failed = false;
+          this.liveValidity.fire();
+        }
       },
       discard: built => { void rm(built.run, { recursive: true, force: true }).catch(() => {}); },
       updating: () => this.preview.setLiveStatus("Updating…"),
-      failed: error => this.preview.setLiveStatus(`Stale · ${error instanceof Error ? error.message : String(error)}`),
+      failed: error => {
+        this.preview.setLiveStatus(`Stale · ${error instanceof Error ? error.message : String(error)}`);
+        if (!failed) {
+          failed = true;
+          this.liveValidity.fire();
+        }
+      },
     });
     const watcher = new Doc42InputWatcher(folder.uri.fsPath, this.outputRoot, () => build.request());
     const configuration = vscode.workspace.onDidChangeConfiguration(event => {
@@ -476,6 +490,7 @@ class Doc42Controller implements vscode.Disposable {
     this.lifetime.abort();
     this.stopLive();
     this.preview.dispose();
+    this.liveValidity.dispose();
   }
 
   private get supported(): boolean {
