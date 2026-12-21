@@ -124,9 +124,11 @@ pub(crate) struct UnitBindings {
     by_site: std::collections::BTreeMap<(DocumentIdx, usize, usize), UnitBinding>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum UnitBinding {
     Resolved(DeclarationId),
+    /// A compound unit such as `J / K`, whose every unit resolved.
+    Compound(Box<[expression::CompoundFactor]>),
     Invalid,
     Unsupported,
 }
@@ -135,13 +137,16 @@ impl UnitBindings {
     pub(crate) fn new(units: &[expression::SettledUnit]) -> Self {
         let mut bindings = Self::default();
         for unit in units {
-            let binding = match unit.outcome {
-                expression::UnitOutcome::Resolved { unit, .. } => UnitBinding::Resolved(unit),
+            let binding = match &unit.outcome {
+                expression::UnitOutcome::Resolved { unit, .. } => UnitBinding::Resolved(*unit),
                 expression::UnitOutcome::UnknownSymbol
                 | expression::UnitOutcome::Unresolved
                 | expression::UnitOutcome::Ambiguous(_) => UnitBinding::Invalid,
-                expression::UnitOutcome::UnsupportedExpression
-                | expression::UnitOutcome::CatalogUnavailable => UnitBinding::Unsupported,
+                expression::UnitOutcome::UnsupportedExpression => match &unit.compound {
+                    Some(factors) => UnitBinding::Compound(factors.clone()),
+                    None => UnitBinding::Unsupported,
+                },
+                expression::UnitOutcome::CatalogUnavailable => UnitBinding::Unsupported,
             };
             bindings
                 .by_site
@@ -170,6 +175,17 @@ impl UnitBindings {
             match self.by_site.get(&(document, offset, len)) {
                 Some(UnitBinding::Resolved(id)) => {
                     unit.binding = QuantityUnitBinding::Resolved(*id)
+                }
+                Some(UnitBinding::Compound(factors)) => {
+                    unit.binding = QuantityUnitBinding::Unsupported;
+                    unit.product = factors
+                        .iter()
+                        .map(|factor| crate::model::UnitFactor {
+                            unit: factor.unit,
+                            exponent: factor.exponent,
+                            text: factor.text.clone(),
+                        })
+                        .collect();
                 }
                 Some(UnitBinding::Invalid) => *value = EvaluatedValue::UnresolvedOperand,
                 Some(UnitBinding::Unsupported) | None => {
