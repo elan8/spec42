@@ -28,7 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are no longer dropped.
 - **Fewer false diagnostics.** Every kind of action is accepted as the target of `perform` and
   of a succession, an unnamed state that redefines an inherited state is accepted, and products
-  and quotients of quantities evaluate, with the units combined (`[m] * [m]` is `[m^2]`).
+  and quotients of quantities evaluate, with the units combined (`[m] * [m]` is `[m^2]`). A
+  quantity written with a compound unit, such as `18 * 1 [J / K]` or `9.81 [m / s ^ 2]`, keeps
+  its unit through arithmetic, so a value written as an expression over such quantities has a
+  number. A prefixed unit such as `[kilo * ohm]` is still not evaluated.
 - **Diagrams.** The implicit conjugated port definition of a port definition is no longer drawn
   beside it in a General View. A Sequence View projects only its lifelines, their events and
   its messages instead of everything their types contain, so its product no longer grows with
@@ -38,6 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rules read the entries they need instead of scanning the whole model, so diagnostics on a
   workspace of thousands of documents are much faster. Symbol tables are shared between
   requests, and interned names are found through a hash index.
+- **Libraries declared in `spec42.toml`.** The editor now watches the library folders a project
+  declares, so a library that changes, or that appears after the project is open, refreshes the
+  model without reopening the folder. The new command `spec42 project-library-paths DIR` reports
+  those folders as JSON, including ones that do not exist yet, so an integration can watch them.
+- **Doc42 preview.** Doc42 can refresh its PDF beside the SysML editor as project files and
+  declared libraries change, and the preview toolbar switches between documents. The guide no
+  longer describes how to use Doc42: that now lives only in the Doc42 documentation.
 - Syntax highlighting keeps working while the workspace rebuilds instead of refusing requests.
 - Update wasmtime to 51.0.2 for RUSTSEC-2026-0691, 0692 and 0693, and update the serde and
   walkdir dependencies.
