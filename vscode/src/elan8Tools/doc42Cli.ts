@@ -31,6 +31,17 @@ export interface Doc42Document {
   subtitle?: string | null;
   number?: string | null;
   revision?: string | null;
+  sources?: Doc42SourceMapping[];
+}
+
+export interface Doc42SourceMapping {
+  provenance: {
+    element: { qualified_name: string; short_name?: string };
+    source: { path: string; line: number; column: number; end_line?: number; end_column?: number };
+  };
+  page: number;
+  x: number;
+  y: number;
 }
 
 export function doc42DocumentLabel(document: Doc42Document): string {
