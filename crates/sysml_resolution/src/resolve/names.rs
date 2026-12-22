@@ -61,65 +61,78 @@ pub(crate) struct NameIndex {
     pub(crate) candidates: Box<[DeclarationId]>,
 }
 
-/// Effective member enumeration for every lexical scope, including the root scope.
+/// Effective member enumeration for any lexical scope, including the root scope.
 ///
-/// This is the persistent, frequently-enumerated scope-map family: owned, imported and inherited
-/// candidates are merged once at publication. Lookup by a particular name continues to use the
-/// canonical origin-specific indexes so shadowing and ambiguity retain their semantic meaning.
-#[derive(Debug)]
-pub(crate) struct EffectiveScopeIndex {
-    pub(crate) ranges: Box<[(u32, u32)]>,
-    pub(crate) members: Box<[DeclarationId]>,
+/// Owned, imported and inherited candidates are merged per scope when enumerated, from the
+/// published origin-specific indexes, rather than materialised for every scope at publication.
+/// Lookup by a particular name continues to use the canonical origin-specific indexes so
+/// shadowing and ambiguity retain their semantic meaning.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EffectiveScopes<'a> {
+    direct: &'a NameIndex,
+    imported: &'a NameIndex,
+    inherited: &'a InheritedNameIndex,
 }
 
-impl EffectiveScopeIndex {
-    pub(crate) fn build(
-        declarations: usize,
-        direct: &NameIndex,
-        imported: &NameIndex,
-        inherited: &InheritedNameIndex,
-    ) -> Result<Self, ResolutionError> {
-        let mut ranges = Vec::with_capacity(declarations.saturating_add(1));
-        let mut members = Vec::new();
-        for slot in 0..=declarations {
-            let owner = if slot == 0 {
-                None
-            } else {
-                Some(DeclarationId::from_index(slot - 1).map_err(|_| ResolutionError::Capacity)?)
-            };
-            let mut scope_members = Vec::new();
-            for index in [direct, imported] {
-                for (_, candidates) in index.entries_for_owner(owner) {
-                    scope_members.extend_from_slice(candidates);
-                }
-            }
-            for (_, candidates) in inherited.entries_for_owner(owner) {
-                scope_members.extend_from_slice(candidates);
-            }
-            scope_members.sort_unstable();
-            scope_members.dedup();
-            let start = u32::try_from(members.len()).map_err(|_| ResolutionError::Capacity)?;
-            members.extend(scope_members);
-            let end = u32::try_from(members.len()).map_err(|_| ResolutionError::Capacity)?;
-            ranges.push((start, end));
+impl<'a> EffectiveScopes<'a> {
+    pub(crate) fn new(
+        direct: &'a NameIndex,
+        imported: &'a NameIndex,
+        inherited: &'a InheritedNameIndex,
+    ) -> Self {
+        Self {
+            direct,
+            imported,
+            inherited,
         }
-        Ok(Self {
-            ranges: ranges.into_boxed_slice(),
-            members: members.into_boxed_slice(),
-        })
     }
 
-    pub(crate) fn members(&self, owner: Option<DeclarationId>) -> &[DeclarationId] {
-        let slot = owner.map_or(0usize, |owner| owner.index().saturating_add(1));
-        let Some(&(start, end)) = self.ranges.get(slot) else {
-            return &[];
-        };
-        let members = self
-            .members
-            .get(start as usize..end as usize)
-            .unwrap_or_default();
-        record_visited_index_entries(members.len());
-        members
+    /// Whether any effective member of `owner` satisfies `predicate`, without materialising them.
+    pub(crate) fn any_member(
+        &self,
+        owner: Option<DeclarationId>,
+        mut predicate: impl FnMut(DeclarationId) -> bool,
+    ) -> bool {
+        for index in [self.direct, self.imported] {
+            for (_, candidates) in index.entries_for_owner(owner) {
+                if candidates.iter().any(|&member| predicate(member)) {
+                    return true;
+                }
+            }
+        }
+        self.inherited
+            .entries_for_owner(owner)
+            .any(|(_, candidates)| candidates.iter().any(|&member| predicate(member)))
+    }
+
+    /// Replaces `members` with the sorted, deduplicated effective members of `owner`.
+    pub(crate) fn members_into(
+        &self,
+        owner: Option<DeclarationId>,
+        members: &mut Vec<DeclarationId>,
+    ) {
+        members.clear();
+        self.append_members(owner, members);
+        members.sort_unstable();
+        members.dedup();
+    }
+
+    /// Appends the effective members of `owner`, unsorted and possibly repeated.
+    pub(crate) fn append_members(
+        &self,
+        owner: Option<DeclarationId>,
+        members: &mut Vec<DeclarationId>,
+    ) {
+        let before = members.len();
+        for index in [self.direct, self.imported] {
+            for (_, candidates) in index.entries_for_owner(owner) {
+                members.extend_from_slice(candidates);
+            }
+        }
+        for (_, candidates) in self.inherited.entries_for_owner(owner) {
+            members.extend_from_slice(candidates);
+        }
+        record_visited_index_entries(members.len() - before);
     }
 }
 

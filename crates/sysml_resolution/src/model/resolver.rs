@@ -100,7 +100,6 @@ use crate::resolve::implied::GENERATED_TYPE_DERIVED_FACT_RULES;
 use crate::resolve::library_seed::SettledLibrary;
 #[cfg(test)]
 use crate::resolve::names::name_entry_sort_key;
-use crate::resolve::names::EffectiveScopeIndex;
 use crate::resolve::names::MembershipIndex;
 use crate::resolve::names::NameIndex;
 #[cfg(test)]
@@ -178,7 +177,6 @@ pub(crate) struct SemanticModel<D> {
     pub(crate) documents: DocumentIndex,
     pub(crate) memberships: MembershipIndex,
     pub(crate) reverse_references: ReverseReferenceIndex,
-    pub(crate) effective_scopes: EffectiveScopeIndex,
     pub(crate) facts: inspection::ElementFactIndex,
     /// Canonical paired binding-connector endpoints, assembled once after resolution.
     pub(crate) bindings: binding::BindingConnectorIndex,

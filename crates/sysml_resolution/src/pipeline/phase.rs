@@ -58,7 +58,7 @@ use crate::resolve::implied::synthesize_transition_feature_specializations;
 use crate::resolve::implied::synthesize_transition_payload_subsettings;
 use crate::resolve::implied::synthesize_transition_succession_sources;
 use crate::resolve::library_seed::SettledLibrary;
-use crate::resolve::names::EffectiveScopeIndex;
+use crate::resolve::names::EffectiveScopes;
 use crate::resolve::names::MembershipIndex;
 use crate::resolve::names::NameIndex;
 use crate::resolve::resolve_dense;
@@ -890,25 +890,22 @@ impl Evaluated {
                 )
             },
             || {
-                let effective_scopes = EffectiveScopeIndex::build(
-                    self.storage.declarations.len(),
-                    &self.direct_names,
-                    &self.effective_imports,
-                    &self.resolution.inherited_names,
-                )?;
-                let resolved_expressions = ResolvedExpressionIndex::build(
+                ResolvedExpressionIndex::build(
                     &ResolvedExpressionInputs {
                         storage: &self.storage,
                         sources: &self.sources,
                         resolution: &self.resolution,
                         types: &types,
-                        scopes: &effective_scopes,
+                        scopes: EffectiveScopes::new(
+                            &self.direct_names,
+                            &self.effective_imports,
+                            &self.resolution.inherited_names,
+                        ),
                         direct_names: &self.direct_names,
                         effective_imports: &self.effective_imports,
                     },
                     schedule,
-                );
-                Ok::<_, ResolutionError>((effective_scopes, resolved_expressions))
+                )
             },
         );
         let (qualified_names, documents, reverse_references, facts, bindings, expressions) =
@@ -917,7 +914,7 @@ impl Evaluated {
         let qualified_names = qualified_names?;
         let documents = documents?;
         let reverse_references = reverse_references?;
-        let (effective_scopes, resolved_expressions) = scoped?;
+        let resolved_expressions = scoped;
         let facts = facts?;
         let bindings = bindings?;
         let expressions = expressions?;
@@ -932,7 +929,6 @@ impl Evaluated {
             documents,
             memberships: self.memberships,
             reverse_references,
-            effective_scopes,
             facts,
             bindings,
             types,
@@ -991,7 +987,6 @@ impl Indexed {
                 documents: self.documents,
                 memberships: self.memberships,
                 reverse_references: self.reverse_references,
-                effective_scopes: self.effective_scopes,
                 facts: self.facts,
                 bindings: self.bindings,
                 types: self.types,
