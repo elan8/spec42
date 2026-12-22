@@ -443,9 +443,13 @@ pub(crate) fn build_inherited_name_index_for_scopes(
     // (for example the many anonymous MultiplicityRanges and bound Expressions that all
     // specialize the same library types) therefore share one entry set, materialized once under
     // the lowest-indexed such child as its representative.
+    //
+    // Children are visited in ascending order and each child's names are sorted on their own, so
+    // `visible` is in index order without holding or sorting every ancestor's candidates at once.
     let mut representative = vec![None; ancestor_closures.len()];
     let mut representatives: HashMap<&[DeclarationId], DeclarationId> = HashMap::new();
-    let mut entries = Vec::new();
+    let mut visible = Vec::new();
+    let mut inherited = Vec::new();
     for (index, ancestors) in ancestor_closures.iter().enumerate() {
         if ancestors.is_empty() {
             continue;
@@ -464,10 +468,38 @@ pub(crate) fn build_inherited_name_index_for_scopes(
                 representative[index] = Some(child);
             }
         }
+        inherited.clear();
         for &ancestor in ancestors.iter() {
             for (name, candidates) in direct_names.entries_for_owner(Some(ancestor)) {
-                for &candidate in candidates {
-                    entries.push((
+                inherited.extend(candidates.iter().map(|&candidate| (name, candidate)));
+            }
+        }
+        inherited.sort_unstable();
+        inherited.dedup();
+        for candidates in inherited.chunk_by(|left, right| left.0 == right.0) {
+            for &(name, candidate) in candidates {
+                let candidate_owner = declarations
+                    .get(candidate.index())
+                    .ok_or(ResolutionError::InvalidStorage)?
+                    .owner;
+                let shadowed_by_more_specific_owner =
+                    candidates.iter().any(|&(_, other_candidate)| {
+                        let other_owner = declarations
+                            .get(other_candidate.index())
+                            .and_then(|declaration| declaration.owner);
+                        match (candidate_owner, other_owner) {
+                            (Some(candidate_owner), Some(other_owner))
+                                if candidate_owner != other_owner =>
+                            {
+                                ancestor_closures.get(other_owner.index()).is_some_and(
+                                    |ancestors| ancestors.binary_search(&candidate_owner).is_ok(),
+                                )
+                            }
+                            _ => false,
+                        }
+                    });
+                if !shadowed_by_more_specific_owner {
+                    visible.push((
                         NameKey {
                             owner: Some(child),
                             name,
@@ -477,44 +509,6 @@ pub(crate) fn build_inherited_name_index_for_scopes(
                 }
             }
         }
-    }
-    entries.sort_unstable_by_key(name_entry_sort_key);
-    let mut visible = Vec::with_capacity(entries.len());
-    let mut cursor = 0;
-    while cursor < entries.len() {
-        let key = entries[cursor].0;
-        let end = entries[cursor..]
-            .partition_point(|entry| entry.0 == key)
-            .checked_add(cursor)
-            .ok_or(ResolutionError::Capacity)?;
-        for &(entry_key, candidate) in &entries[cursor..end] {
-            let candidate_owner = declarations
-                .get(candidate.index())
-                .ok_or(ResolutionError::InvalidStorage)?
-                .owner;
-            let shadowed_by_more_specific_owner =
-                entries[cursor..end].iter().any(|(_, other_candidate)| {
-                    let other_owner = declarations
-                        .get(other_candidate.index())
-                        .and_then(|declaration| declaration.owner);
-                    match (candidate_owner, other_owner) {
-                        (Some(candidate_owner), Some(other_owner))
-                            if candidate_owner != other_owner =>
-                        {
-                            ancestor_closures
-                                .get(other_owner.index())
-                                .is_some_and(|ancestors| {
-                                    ancestors.binary_search(&candidate_owner).is_ok()
-                                })
-                        }
-                        _ => false,
-                    }
-                });
-            if !shadowed_by_more_specific_owner {
-                visible.push((entry_key, candidate));
-            }
-        }
-        cursor = end;
     }
     Ok(InheritedNameIndex {
         representative: representative.into_boxed_slice(),

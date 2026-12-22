@@ -1479,7 +1479,7 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
             qualifier_paths,
             outcomes: outcomes.into_boxed_slice(),
             ambiguous_candidates: ambiguous_candidates.into_boxed_slice(),
-            inherited_names,
+            inherited_names: std::sync::Arc::new(inherited_names),
             effective_names: effective_names.into_boxed_slice(),
             solver_status,
             implied_relationships,

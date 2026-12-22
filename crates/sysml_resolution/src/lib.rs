@@ -1799,6 +1799,58 @@ mod tests {
         assert!(row.unbound_inputs().is_empty());
     }
 
+    #[test]
+    fn inherited_names_per_scope_preserves_shadowing_diamonds_and_cycles() {
+        let published = publication_for(&[(
+            "memory://inherited.sysml",
+            "package P {              part def Base { attribute shared; attribute onlyBase; }              part def Left :> Base { attribute shared; attribute fromLeft; }              part def Right :> Base { attribute fromRight; }              part def Diamond :> Left, Right {                  attribute useShared = shared;                  attribute useBase = onlyBase;                  attribute useLeft = fromLeft;                  attribute useRight = fromRight;              }              part def CycleA :> CycleB { attribute a; }              part def CycleB :> CycleA { attribute b; }              }",
+        )]);
+        let model = &published.model;
+        let find = |qn: &str| {
+            model
+                .storage
+                .declarations
+                .iter()
+                .enumerate()
+                .find_map(|(i, _)| {
+                    let id = crate::model::DeclarationId::from_index(i).ok()?;
+                    (model.qualified_names.qualified_name(id) == Some(qn)).then_some(id)
+                })
+                .unwrap_or_else(|| panic!("missing declaration {qn}"))
+        };
+        let name_of =
+            |id: crate::model::DeclarationId| match model.storage.declarations[id.index()].name {
+                crate::lower::facts::DeclaredName::Resolved(n) => n,
+                _ => panic!("unnamed"),
+            };
+        let diamond = find("P::Diamond");
+        let base_only = find("P::Base::onlyBase");
+        let left_shared = find("P::Left::shared");
+        let cycle_a = find("P::CycleA");
+        let cycle_b_attr = find("P::CycleB::b");
+        assert_eq!(
+            model
+                .resolution
+                .inherited_names
+                .candidates(Some(diamond), name_of(base_only)),
+            &[base_only]
+        );
+        assert_eq!(
+            model
+                .resolution
+                .inherited_names
+                .candidates(Some(diamond), name_of(left_shared)),
+            &[left_shared]
+        );
+        assert_eq!(
+            model
+                .resolution
+                .inherited_names
+                .candidates(Some(cycle_a), name_of(cycle_b_attr)),
+            &[cycle_b_attr]
+        );
+    }
+
     fn position_of(source: &str, needle: &str) -> TextPosition {
         let (line, character) = source
             .lines()

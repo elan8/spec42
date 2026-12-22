@@ -1227,7 +1227,9 @@ mod tests {
             qualifier_paths: Default::default(),
             outcomes: Box::new([]),
             ambiguous_candidates: Box::new([]),
-            inherited_names: crate::resolve::names::InheritedNameIndex::empty().unwrap(),
+            inherited_names: std::sync::Arc::new(
+                crate::resolve::names::InheritedNameIndex::empty().unwrap(),
+            ),
             effective_names: Box::new([]),
             solver_status: status,
             implied_relationships: Box::new([]),
