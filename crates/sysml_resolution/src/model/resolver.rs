@@ -4192,6 +4192,56 @@ mod tests {
     }
 
     #[test]
+    fn name_index_rows_cover_the_root_scope_sparse_owners_and_absent_ones() {
+        let entry = |owner: Option<u32>, name, candidate| {
+            (
+                NameKey {
+                    owner: owner.map(DeclarationId),
+                    name: NameId(name),
+                },
+                DeclarationId(candidate),
+            )
+        };
+        let first = vec![
+            entry(Some(3), 7, 4),
+            entry(None, 1, 5),
+            entry(Some(3), 2, 1),
+        ];
+        let more = [
+            entry(Some(3), 2, 0),
+            entry(Some(6), 1, 9),
+            entry(None, 1, 5),
+        ];
+        let all = NameIndex::build(first.iter().chain(&more).copied().collect()).unwrap();
+        let extended = NameIndex::build(first).unwrap().with_additional(&more);
+        assert_eq!(extended.unwrap(), all);
+
+        let rows = |index: &NameIndex, owner: Option<u32>| {
+            index
+                .entries_for_owner(owner.map(DeclarationId))
+                .map(|(name, candidates)| (name.0, candidates.iter().map(|id| id.0).collect()))
+                .collect::<Vec<(u32, Vec<u32>)>>()
+        };
+        assert_eq!(rows(&all, None), [(1, vec![5])]);
+        assert_eq!(rows(&all, Some(3)), [(2, vec![0, 1]), (7, vec![4])]);
+        assert_eq!(rows(&all, Some(6)), [(1, vec![9])]);
+        assert_eq!(
+            all.candidates(Some(DeclarationId(3)), NameId(7)),
+            &[DeclarationId(4)]
+        );
+        assert!(all.candidates(Some(DeclarationId(3)), NameId(1)).is_empty());
+        for absent in [Some(0), Some(4), Some(7), Some(u32::MAX)] {
+            assert!(rows(&all, absent).is_empty());
+            assert!(all
+                .candidates(absent.map(DeclarationId), NameId(1))
+                .is_empty());
+        }
+        let empty = NameIndex::build(Vec::new()).unwrap();
+        assert!(rows(&empty, None).is_empty());
+        assert!(empty.candidates(None, NameId(1)).is_empty());
+    }
+
+    #[test]
     fn packed_name_entry_order_matches_the_canonical_tuple_order() {
         let entries = vec![
             (
