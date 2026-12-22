@@ -159,14 +159,14 @@ pub(crate) fn write_expressions(
                     write_node_identity(model, *origin, output)?;
                     write!(output, ") (outcome {})", row.outcome.as_str())?;
                     write_result_typing(model, row.result_typing, output)?;
-                    write!(output, " (evaluation {})", contextual.evaluation.as_str())?;
-                    if let Some(value) = contextual.evaluation.value() {
+                    write!(output, " (evaluation {})", contextual.evaluation().as_str())?;
+                    if let Some(value) = contextual.evaluation().value() {
                         output.write_char(' ')?;
                         write_evaluated_scalar(value, output)?;
                     }
                     write_unbound_inputs(
                         model,
-                        contextual.unbound_inputs.iter().map(|input| {
+                        contextual.unbound_inputs().iter().map(|input| {
                             (model.storage.symbol(input.authored), Some(input.feature))
                         }),
                         output,

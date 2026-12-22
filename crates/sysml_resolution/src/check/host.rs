@@ -2250,7 +2250,7 @@ impl<D> SemanticModel<D> {
                 .range((context, DeclarationId(0))..=(context, DeclarationId(u32::MAX)))
             {
                 if !matches!(
-                    contextual.evaluation,
+                    contextual.evaluation(),
                     EvaluationState::Literal(EvaluatedScalar::Boolean(false))
                         | EvaluationState::Evaluated(EvaluatedScalar::Boolean(false))
                 ) || !self.authors_an_analysis(contextual.authored)

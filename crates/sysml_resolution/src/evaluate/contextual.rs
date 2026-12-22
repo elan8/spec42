@@ -400,9 +400,7 @@ fn settle_context<D>(
         if let Some(candidates) = ambiguity {
             row.result = ContextualExpressionResult::Ambiguous(candidates);
         }
-        row.evaluation = state;
-        row.resolved_unit = resolved_unit;
-        row.unbound_inputs = unbound_inputs.into_boxed_slice();
+        row.settle_evaluation(state, resolved_unit, unbound_inputs.into_boxed_slice());
     }
     Ok(())
 }

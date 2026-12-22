@@ -5562,11 +5562,11 @@ impl<D> SemanticModel<D> {
                     element: self.symbol_id(*element)?,
                     authored_element: self.symbol_id(contextual.authored)?,
                     effective_element: self.symbol_id(contextual.effective)?,
-                    resolved_unit: contextual.resolved_unit.and_then(|id| self.symbol_id(id)),
+                    resolved_unit: contextual.resolved_unit().and_then(|id| self.symbol_id(id)),
                     unbound_inputs: self.project_unbound_inputs(contextual)?,
                     outcome: match &contextual.result {
                         ContextualExpressionResult::Resolved(_) => {
-                            ContextualEvaluationOutcome::Resolved(contextual.evaluation.clone())
+                            ContextualEvaluationOutcome::Resolved(contextual.evaluation().clone())
                         }
                         ContextualExpressionResult::Unresolved => {
                             ContextualEvaluationOutcome::Unresolved
