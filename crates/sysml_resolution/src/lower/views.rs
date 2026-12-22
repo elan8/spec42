@@ -545,7 +545,9 @@ impl SemanticModelBuilder {
                 span,
                 import: None,
             })?;
-            self.declaration_facts[rendering.index()].view_rendering_reference = Some(reference);
+            self.declaration_facts[rendering.index()]
+                .rare_mut()
+                .view_rendering_reference = Some(reference);
         }
         if let Some(relationship) = &node.value.typing {
             self.lower_typing_relationship(document, rendering, relationship)?;

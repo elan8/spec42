@@ -910,11 +910,12 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
-        self.declaration_facts[owner.index()].cross_feature_projection =
-            Some(super::facts::CrossFeatureProjection {
-                cross_feature: declaration,
-                owned_cross_feature: declaration,
-            });
+        self.declaration_facts[owner.index()]
+            .rare_mut()
+            .cross_feature_projection = Some(super::facts::CrossFeatureProjection {
+            cross_feature: declaration,
+            owned_cross_feature: declaration,
+        });
         Ok(())
     }
 }

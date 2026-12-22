@@ -1216,7 +1216,7 @@ impl<D> SemanticModel<D> {
         if let Some(implicit) = self
             .storage
             .declaration_facts(id)
-            .and_then(|facts| facts.implicit_transition_source)
+            .and_then(|facts| facts.rare().implicit_transition_source)
         {
             source.push(implicit);
         }
@@ -1700,7 +1700,7 @@ impl<D> SemanticModel<D> {
                         if let Some(reference_id) = self
                             .storage
                             .declaration_facts(id)
-                            .and_then(|facts| facts.view_rendering_reference)
+                            .and_then(|facts| facts.rare().view_rendering_reference)
                         {
                             if let Some(target) = self.settled_target(reference_id) {
                                 if self.kind_of(target) != Some(DeclarationKind::RenderingUsage) {

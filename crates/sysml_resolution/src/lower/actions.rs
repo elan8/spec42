@@ -994,9 +994,12 @@ impl SemanticModelBuilder {
                     None,
                     kerml_bare_end_multiplicity(&node.value.target),
                 ),
-                succession_guard: Some(SuccessionGuard::Condition(
-                    self.guard_text(document, &node.value.guard),
-                )),
+                rare: Some(Box::new(crate::lower::facts::RareDeclarationFacts {
+                    succession_guard: Some(SuccessionGuard::Condition(
+                        self.guard_text(document, &node.value.guard),
+                    )),
+                    ..Default::default()
+                })),
                 ..DeclarationFacts::none()
             },
         )?;
@@ -1367,7 +1370,7 @@ impl SemanticModelBuilder {
         };
         let guard = self.guard_text(document, &node.condition);
         if let Some(declared) = self.lower_then_action_declared(document, owner, family, then)? {
-            self.declaration_facts[declared].succession_guard =
+            self.declaration_facts[declared].rare_mut().succession_guard =
                 Some(SuccessionGuard::Condition(guard));
             let declared =
                 DeclarationId::from_index(declared).map_err(|_| ConstructionError::Capacity)?;
@@ -1379,7 +1382,8 @@ impl SemanticModelBuilder {
             if let Some(declared) =
                 self.lower_then_action_declared(document, owner, family, otherwise)?
             {
-                self.declaration_facts[declared].succession_guard = Some(SuccessionGuard::Else);
+                self.declaration_facts[declared].rare_mut().succession_guard =
+                    Some(SuccessionGuard::Else);
             }
         }
         Ok(true)
@@ -1745,7 +1749,9 @@ impl SemanticModelBuilder {
                 &until.expression,
             )?;
             self.declaration_facts[parameter.index()].direction = Some(ParameterDirection::In);
-            self.declaration_facts[parameter.index()].action_input_parameter_position = Some(3);
+            self.declaration_facts[parameter.index()]
+                .rare_mut()
+                .action_input_parameter_position = Some(3);
             self.push_evaluation_fact(
                 parameter,
                 self.constraint_expression_site(document, &until.expression.value),
@@ -1830,7 +1836,7 @@ impl SemanticModelBuilder {
             return;
         }
         if let Some(facts) = self.declaration_facts.get_mut(candidate) {
-            facts.action_input_parameter_position = Some(position);
+            facts.rare_mut().action_input_parameter_position = Some(position);
         }
     }
 
@@ -1959,7 +1965,10 @@ impl SemanticModelBuilder {
                     nonunique: usage.is_some_and(|usage| !usage.multiplicity_modifiers.is_unique()),
                     ..DeclarationModifiers::default()
                 },
-                action_input_parameter_position: Some(2),
+                rare: Some(Box::new(crate::lower::facts::RareDeclarationFacts {
+                    action_input_parameter_position: Some(2),
+                    ..Default::default()
+                })),
                 ..DeclarationFacts::none()
             },
         )?;
@@ -2095,8 +2104,9 @@ impl SemanticModelBuilder {
         if argument_fact == TriggerArgument::Other {
             self.lower_constraint_expression(document, expression, family, argument)?;
         }
-        self.declaration_facts[expression.index()].trigger_argument_text =
-            Some(self.guard_text(document, argument));
+        self.declaration_facts[expression.index()]
+            .rare_mut()
+            .trigger_argument_text = Some(self.guard_text(document, argument));
         self.declaration_facts[expression.index()].trigger_kind = Some(match kind {
             sysml_v2_parser::ast::TriggerKind::When => TriggerInvocationKind::When,
             sysml_v2_parser::ast::TriggerKind::At => TriggerInvocationKind::At,
@@ -2250,9 +2260,12 @@ impl SemanticModelBuilder {
                 // KerML's `ownedEndFeatures` are the two typed `from`/`to` endpoints; a declared
                 // flow without them owns no end features of its own.
                 owned_end_feature_count: endpoints.map(|_| 2),
-                payload_feature_count: Some(
-                    u32::try_from(payloads.len()).map_err(|_| ConstructionError::Capacity)?,
-                ),
+                rare: Some(Box::new(crate::lower::facts::RareDeclarationFacts {
+                    payload_feature_count: Some(
+                        u32::try_from(payloads.len()).map_err(|_| ConstructionError::Capacity)?,
+                    ),
+                    ..Default::default()
+                })),
                 ..DeclarationFacts::none()
             },
         )?;

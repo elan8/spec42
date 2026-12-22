@@ -1274,7 +1274,7 @@ pub(crate) fn write_declaration_facts(
         && facts.cross_multiplicity.is_none()
         && facts.succession_end_multiplicities.is_none()
         && facts.positional_end.is_none()
-        && facts.cross_feature_projection.is_none()
+        && facts.rare().cross_feature_projection.is_none()
         && facts.expression_result.is_none()
         && facts.trigger_kind.is_none()
         && !facts.is_individual_multiplicity
@@ -1347,7 +1347,7 @@ pub(crate) fn write_declaration_facts(
     if let Some(position) = facts.positional_end {
         write!(output, " (positional-end {position})")?;
     }
-    if let Some(projection) = facts.cross_feature_projection {
+    if let Some(projection) = facts.rare().cross_feature_projection {
         output.write_str(" (cross-feature-projection (cross-feature ")?;
         write_node_identity(model, projection.cross_feature, output)?;
         output.write_str(") (owned-cross-feature ")?;

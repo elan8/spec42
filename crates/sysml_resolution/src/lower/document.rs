@@ -296,30 +296,12 @@ impl SemanticModelBuilder {
                 kind: declaration.kind,
                 span: declaration.span,
             });
-            self.declaration_facts.push(DeclarationFacts {
+            let mut relocated = DeclarationFacts {
                 short_name: relocation.declared_name(facts.short_name)?,
                 derived_name: relocation.optional_symbol(facts.derived_name)?,
-                view_rendering_reference: facts
-                    .view_rendering_reference
-                    .map(|reference| relocation.reference(reference))
-                    .transpose()?,
-                cross_feature_projection: facts
-                    .cross_feature_projection
-                    .map(|projection| {
-                        Ok::<_, ConstructionError>(super::facts::CrossFeatureProjection {
-                            cross_feature: relocation.declaration(projection.cross_feature)?,
-                            owned_cross_feature: relocation
-                                .declaration(projection.owned_cross_feature)?,
-                        })
-                    })
-                    .transpose()?,
                 expression_result: facts
                     .expression_result
                     .map(|result| relocation.declaration(result))
-                    .transpose()?,
-                implicit_transition_source: facts
-                    .implicit_transition_source
-                    .map(|source| relocation.declaration(source))
                     .transpose()?,
                 then_source: facts
                     .then_source
@@ -335,7 +317,21 @@ impl SemanticModelBuilder {
                     })
                     .transpose()?,
                 ..facts.clone()
-            });
+            };
+            if let Some(rare) = relocated.rare.as_deref_mut() {
+                if let Some(reference) = &mut rare.view_rendering_reference {
+                    *reference = relocation.reference(*reference)?;
+                }
+                if let Some(projection) = &mut rare.cross_feature_projection {
+                    projection.cross_feature = relocation.declaration(projection.cross_feature)?;
+                    projection.owned_cross_feature =
+                        relocation.declaration(projection.owned_cross_feature)?;
+                }
+                if let Some(source) = &mut rare.implicit_transition_source {
+                    *source = relocation.declaration(*source)?;
+                }
+            }
+            self.declaration_facts.push(relocated);
         }
 
         reserve(&mut self.memberships, lowered.memberships.len())?;

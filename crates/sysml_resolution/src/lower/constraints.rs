@@ -1010,7 +1010,11 @@ impl SemanticModelBuilder {
             // modifying the declaration; `is_assume` rides the declaration kind, because it is
             // what makes `RequirementConstraintMembership.kind` derivable.
             DeclarationFacts {
-                required_constraint_text,
+                rare: crate::lower::facts::RareDeclarationFacts {
+                    required_constraint_text,
+                    ..Default::default()
+                }
+                .into_sparse(),
                 ..DeclarationFacts::none()
             },
         )?;

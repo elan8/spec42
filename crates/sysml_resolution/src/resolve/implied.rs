@@ -1287,7 +1287,7 @@ pub(crate) fn synthesize_implied_relationships(
     implied.extend(synthesize_then_successions(storage, resolution)?);
     for (index, facts) in storage.declaration_facts.iter().enumerate() {
         let member = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-        if let Some(source) = facts.implicit_transition_source {
+        if let Some(source) = facts.rare().implicit_transition_source {
             implied.push(ImpliedRelationship {
                 kind: ReferenceKind::TransitionSource,
                 source: member,
@@ -1296,7 +1296,9 @@ pub(crate) fn synthesize_implied_relationships(
         }
         if facts.is_transition_succession {
             if let Some(source) = storage.declarations[index].owner.and_then(|transition| {
-                storage.declaration_facts[transition.index()].implicit_transition_source
+                storage.declaration_facts[transition.index()]
+                    .rare()
+                    .implicit_transition_source
             }) {
                 implied.push(ImpliedRelationship {
                     kind: ReferenceKind::Succession,
@@ -1530,7 +1532,7 @@ pub(crate) fn synthesize_owned_cross_feature_typings(
 ) -> Result<Box<[ImpliedRelationship]>, ResolutionError> {
     let mut implied = Vec::new();
     for (index, facts) in storage.declaration_facts.iter().enumerate() {
-        let Some(projection) = facts.cross_feature_projection else {
+        let Some(projection) = facts.rare().cross_feature_projection else {
             continue;
         };
         let owner = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
@@ -1571,7 +1573,7 @@ pub(crate) fn synthesize_owned_cross_feature_type_featurings(
         .collect::<std::collections::BTreeSet<_>>();
     let mut implied = Vec::new();
     for (index, facts) in storage.declaration_facts.iter().enumerate() {
-        let Some(projection) = facts.cross_feature_projection else {
+        let Some(projection) = facts.rare().cross_feature_projection else {
             continue;
         };
         if authored_featuring.contains(&projection.owned_cross_feature) {
@@ -2033,8 +2035,9 @@ pub(crate) fn synthesize_transition_succession_sources(
             status = TransitionSuccessionSourceStatus::Unresolved;
             continue;
         };
-        if let Some(source) =
-            storage.declaration_facts[transition.index()].implicit_transition_source
+        if let Some(source) = storage.declaration_facts[transition.index()]
+            .rare()
+            .implicit_transition_source
         {
             transition_source[transition.index()] = Some(source);
             succession_source[succession.index()] = Some(source);

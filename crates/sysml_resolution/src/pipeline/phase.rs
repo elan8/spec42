@@ -296,7 +296,7 @@ pub(crate) fn resolve_facts(
         let resolution = if storage
             .declaration_facts
             .iter()
-            .any(|facts| facts.cross_feature_projection.is_some())
+            .any(|facts| facts.rare().cross_feature_projection.is_some())
         {
             let prerequisite_types = derive_effective_types(storage, &resolution)?;
             let mut implied = resolution.implied_relationships.to_vec();
