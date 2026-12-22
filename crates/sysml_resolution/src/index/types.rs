@@ -104,14 +104,15 @@ pub(crate) enum FactProvenance {
 /// of scanning a whole table.
 #[derive(Debug)]
 pub(crate) struct Rows<T> {
-    pub(crate) ranges: Box<[(u32, u32)]>,
+    /// `starts[i]..starts[i + 1]` is declaration `i`'s row; empty when no rows were built.
+    pub(crate) starts: Box<[u32]>,
     pub(crate) entries: Box<[T]>,
 }
 
 impl<T> Default for Rows<T> {
     fn default() -> Self {
         Self {
-            ranges: Box::default(),
+            starts: Box::default(),
             entries: Box::default(),
         }
     }
@@ -123,11 +124,11 @@ impl<T: Ord> Rows<T> {
     fn build(count: usize, mut pairs: Vec<(DeclarationId, T)>) -> Result<Self, ResolutionError> {
         pairs.sort();
         pairs.dedup();
-        let mut ranges = Vec::with_capacity(count);
+        let mut starts = Vec::with_capacity(count.saturating_add(1));
         let mut entries = Vec::with_capacity(pairs.len());
         let mut remaining = pairs.into_iter().peekable();
         for index in 0..count {
-            let start = u32::try_from(entries.len()).map_err(|_| ResolutionError::Capacity)?;
+            starts.push(u32::try_from(entries.len()).map_err(|_| ResolutionError::Capacity)?);
             while remaining
                 .peek()
                 .is_some_and(|(owner, _)| owner.index() == index)
@@ -135,26 +136,22 @@ impl<T: Ord> Rows<T> {
                 let (_, entry) = remaining.next().ok_or(ResolutionError::InvalidStorage)?;
                 entries.push(entry);
             }
-            let end = u32::try_from(entries.len()).map_err(|_| ResolutionError::Capacity)?;
-            ranges.push((start, end));
         }
+        starts.push(u32::try_from(entries.len()).map_err(|_| ResolutionError::Capacity)?);
         // A pair whose owner is outside the declaration domain would otherwise be dropped without
         // a trace, leaving a fact that exists but can never be read.
         if remaining.next().is_some() {
             return Err(ResolutionError::InvalidStorage);
         }
         Ok(Self {
-            ranges: ranges.into_boxed_slice(),
+            starts: starts.into_boxed_slice(),
             entries: entries.into_boxed_slice(),
         })
     }
 
     fn row(&self, declaration: DeclarationId) -> &[T] {
-        let Some(&(start, end)) = self.ranges.get(declaration.index()) else {
-            return &[];
-        };
-        self.entries
-            .get(start as usize..end as usize)
+        crate::resolve::names::row_bounds(&self.starts, declaration.index())
+            .and_then(|row| self.entries.get(row))
             .unwrap_or_default()
     }
 }
@@ -167,8 +164,8 @@ impl<T: Ord> Rows<T> {
 /// through its cycle.
 #[derive(Debug, Default)]
 pub(crate) struct SpecializationClosure {
-    /// Contiguous range into `ancestors` per declaration, indexed by declaration ordinal.
-    pub(crate) ranges: Box<[(u32, u32)]>,
+    /// `starts[i]..starts[i + 1]` is declaration `i`'s range into `ancestors`.
+    pub(crate) starts: Box<[u32]>,
     /// `(ancestor, scopes)` sorted by ancestor within each declaration's range, so a conformance
     /// question is a binary search rather than a scan.
     pub(crate) ancestors: Box<[(DeclarationId, u8)]>,
@@ -232,12 +229,12 @@ impl SpecializationClosure {
         };
         let invalid_closed_cycle = closed_cycles_without_anything(&direct, &closure, anything)?;
 
-        let mut ranges = Vec::with_capacity(count);
+        let mut starts = Vec::with_capacity(count.saturating_add(1));
         let mut ancestors = Vec::new();
         let mut cyclic = vec![false; count];
         for (index, entry) in closure.into_iter().enumerate() {
             let id = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            let start = u32::try_from(ancestors.len()).map_err(|_| ResolutionError::Capacity)?;
+            starts.push(u32::try_from(ancestors.len()).map_err(|_| ResolutionError::Capacity)?);
             for (ancestor, scopes) in entry {
                 if ancestor == id {
                     cyclic[index] = true;
@@ -245,12 +242,11 @@ impl SpecializationClosure {
                 }
                 ancestors.push((ancestor, scopes));
             }
-            let end = u32::try_from(ancestors.len()).map_err(|_| ResolutionError::Capacity)?;
-            ranges.push((start, end));
         }
+        starts.push(u32::try_from(ancestors.len()).map_err(|_| ResolutionError::Capacity)?);
 
         Ok(Self {
-            ranges: ranges.into_boxed_slice(),
+            starts: starts.into_boxed_slice(),
             ancestors: ancestors.into_boxed_slice(),
             cyclic: cyclic.into_boxed_slice(),
             invalid_closed_cycle,
@@ -313,11 +309,8 @@ impl SpecializationClosure {
     }
 
     pub(crate) fn entries(&self, declaration: DeclarationId) -> &[(DeclarationId, u8)] {
-        let Some(&(start, end)) = self.ranges.get(declaration.index()) else {
-            return &[];
-        };
-        self.ancestors
-            .get(start as usize..end as usize)
+        crate::resolve::names::row_bounds(&self.starts, declaration.index())
+            .and_then(|row| self.ancestors.get(row))
             .unwrap_or_default()
     }
 }

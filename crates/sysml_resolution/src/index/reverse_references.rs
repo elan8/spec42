@@ -25,7 +25,8 @@ pub(crate) struct ReverseReferenceIndex {
 
 #[derive(Debug)]
 struct Csr {
-    ranges: Box<[(u32, u32)]>,
+    /// `starts[i]..starts[i + 1]` is target `i`'s run in `entries`.
+    starts: Box<[u32]>,
     entries: Box<[AuthoredReferenceId]>,
 }
 
@@ -47,19 +48,19 @@ impl Csr {
             return Err(error);
         }
 
-        let mut ranges = Vec::with_capacity(declarations);
-        let mut starts = Vec::with_capacity(declarations);
+        let mut starts = Vec::with_capacity(declarations + 1);
+        let mut cursors = Vec::with_capacity(declarations);
         let mut end = 0u32;
+        starts.push(end);
         for count in counts {
-            let start = end;
+            cursors.push(end);
             end = end.checked_add(count).ok_or(ResolutionError::Capacity)?;
-            ranges.push((start, end));
-            starts.push(start);
+            starts.push(end);
         }
         let total = usize::try_from(end).map_err(|_| ResolutionError::Capacity)?;
         let mut entries = vec![AuthoredReferenceId(0); total];
         for_each(&mut |target, reference| {
-            let Some(cursor) = starts.get_mut(target.index()) else {
+            let Some(cursor) = cursors.get_mut(target.index()) else {
                 failure = Some(ResolutionError::InvalidStorage);
                 return;
             };
@@ -74,17 +75,14 @@ impl Csr {
             return Err(error);
         }
         Ok(Self {
-            ranges: ranges.into_boxed_slice(),
+            starts: starts.into_boxed_slice(),
             entries: entries.into_boxed_slice(),
         })
     }
 
     fn get(&self, target: DeclarationId) -> &[AuthoredReferenceId] {
-        let Some(&(start, end)) = self.ranges.get(target.index()) else {
-            return &[];
-        };
-        self.entries
-            .get(start as usize..end as usize)
+        crate::resolve::names::row_bounds(&self.starts, target.index())
+            .and_then(|row| self.entries.get(row))
             .unwrap_or_default()
     }
 }
