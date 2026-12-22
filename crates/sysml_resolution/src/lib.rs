@@ -1861,6 +1861,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn reusing_the_connector_steps_type_index_equals_building_it_from_settled_facts() {
+        let published = publication_for(&[(
+            "memory://connector.kerml",
+            "package P { classifier Holder { feature a; feature b; } \
+             classifier Sub specializes Holder { feature c; } \
+             connector pair { end feature e1 ::> Holder::a; end feature e2 ::> Holder::b; } \
+             connector mixed { end feature e1 ::> Holder::a; end feature e2 ::> Sub::c; } \
+             feature chained chains pair.e1; }",
+        )]);
+        let model = &published.model;
+        let connectors =
+            crate::index::connector_context::context_featuring_candidates(&model.storage).unwrap();
+        assert!(connectors
+            .iter()
+            .any(|connector| !model.types.featuring_types(*connector).is_empty()));
+        let rebuilt =
+            crate::index::types::TypeIndex::build(&model.storage, &model.resolution).unwrap();
+        assert_eq!(model.types, rebuilt);
+    }
+
     fn position_of(source: &str, needle: &str) -> TextPosition {
         let (line, character) = source
             .lines()
