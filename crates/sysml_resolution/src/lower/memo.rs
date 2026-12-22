@@ -12,6 +12,7 @@
 //! The memo therefore holds the documents of the most recent build (plus anything a concurrently
 //! running newer build has added), not a growing history: a document dropped from the source set
 //! is gone one build later, and a superseded revision of an edited document is gone immediately.
+//! An authority that releases lowering also empties the memo once a build has spliced.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -82,6 +83,13 @@ impl LoweringMemo {
     pub(crate) fn retain(&self, generation: MemoGeneration) {
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         entries.retain(|_, entry| entry.used >= generation.0);
+    }
+
+    /// Drops every entry. Products a build still holds stay valid.
+    pub(crate) fn clear(&self) {
+        let entries =
+            std::mem::take(&mut *self.entries.lock().unwrap_or_else(PoisonError::into_inner));
+        drop(entries);
     }
 
     /// How many documents the memo currently holds. Test-only: no consumer may observe this.

@@ -50,6 +50,16 @@ impl Services {
             publication,
         }
     }
+
+    /// Services whose publications do not keep lowering products; see
+    /// [`publication::PublicationService::releasing_lowering`].
+    pub fn releasing_lowering() -> Self {
+        let services = Self::new();
+        Self {
+            publication: publication::PublicationService::releasing_lowering(&services.syntax),
+            ..services
+        }
+    }
 }
 
 impl Default for Services {

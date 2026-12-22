@@ -27,7 +27,10 @@ use cli::{
     LibrariesCommand, ModelExportArgs, OutputFormat, StdlibCommand, SysandCommand, UnbundleArgs,
 };
 pub use environment::DoctorReport;
-use environment::{build_doctor_report, build_engine, resolve_environment, ResolvedEnvironment};
+use environment::{
+    build_doctor_report, build_engine, build_engine_releasing_lowering, resolve_environment,
+    ResolvedEnvironment,
+};
 use reports::{apply_baseline, emit_validation_report};
 use serde::Serialize;
 use stdlib::{managed_status, remove_standard_library};
@@ -294,7 +297,7 @@ fn run_check(cli: &Cli, args: &CheckArgs, checked_model: CheckedModel) -> Result
         CheckedModel::Free => perform_check(cli, args)?,
         CheckedModel::LeaveToExit => {
             let environment = resolve_environment(cli)?;
-            let engine = build_engine(cli)?;
+            let engine = build_engine_releasing_lowering(cli)?;
             let (report, model) = check_with_engine(&environment, &engine, args)?;
             std::mem::forget((model, engine));
             report

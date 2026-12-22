@@ -42,6 +42,7 @@ pub struct EngineBuilder {
     use_embedded_kpar_libraries: bool,
     config_stdlib_path: Option<PathBuf>,
     config_no_stdlib: bool,
+    release_lowering: bool,
 }
 
 impl Spec42Engine {
@@ -167,6 +168,12 @@ impl EngineBuilder {
         self
     }
 
+    /// Do not keep lowering products between publications. For an engine that publishes once.
+    pub fn release_lowering(mut self, enabled: bool) -> Self {
+        self.release_lowering = enabled;
+        self
+    }
+
     pub fn embed_standard_library(mut self) -> Self {
         self.use_embedded_stdlib = true;
         self
@@ -209,7 +216,11 @@ impl EngineBuilder {
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
                 schema_versions: HostSchemaVersions::current(),
             },
-            services: Services::new(),
+            services: if self.release_lowering {
+                Services::releasing_lowering()
+            } else {
+                Services::new()
+            },
         })
     }
 

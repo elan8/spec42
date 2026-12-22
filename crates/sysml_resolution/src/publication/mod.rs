@@ -170,6 +170,8 @@ pub struct PublicationAuthority {
     /// every provenance rather than only at the library boundary. Owned here so it is reached
     /// only through this handle, and so its lifetime is the host session's.
     lowering: Arc<LoweringMemo>,
+    /// Whether each publication empties `lowering` once it has spliced its documents.
+    release_lowering: bool,
 }
 
 impl PublicationAuthority {
@@ -178,6 +180,21 @@ impl PublicationAuthority {
             syntax,
             library: Mutex::new(None),
             lowering: Arc::new(LoweringMemo::new()),
+            release_lowering: false,
+        }
+    }
+
+    /// An authority that does not keep lowering products between publications.
+    ///
+    /// Publishes exactly what [`Self::new`] publishes. A combined build that has spliced its
+    /// documents empties the whole memo before it resolves, so a later publication lowers its
+    /// documents again. The library stratum's products are normally still there for the combined
+    /// build of the same publication. They stay behind if that build never runs or fails first,
+    /// and are lowered again if an overlapping publication empties the memo in between.
+    pub fn releasing_lowering(syntax: Arc<SyntaxAuthority>) -> Self {
+        Self {
+            release_lowering: true,
+            ..Self::new(syntax)
         }
     }
 
@@ -358,6 +375,7 @@ impl PublicationAuthority {
         .with_standard_library_availability(standard_library_availability)
         .with_syntax(Arc::clone(&self.syntax))
         .with_lowering(Arc::clone(&self.lowering))
+        .releasing_lowering(self.release_lowering)
         .with_cancellation(cancellation.cloned());
         checkpoint(cancellation, crate::ConstructionPhase::SourceAdmission)?;
         Ok(PreparedPublication { request })
@@ -692,6 +710,44 @@ mod tests {
         // Dropping a document from the source set drops its entry one build later.
         authority.publish(&[stable], []).unwrap();
         assert_eq!(authority.lowering.len(), 1);
+    }
+
+    #[test]
+    fn releasing_lowering_products_publishes_the_same_model_and_keeps_none() {
+        let library = document(
+            "memory://library/lib.sysml",
+            "standard library package Lib { part def Base; }",
+            SourceKind::StandardLibrary,
+        );
+        let workspace = document(
+            "memory://workspace/main.sysml",
+            "package Main { import Lib::*; part def D :> Base; part d : Missing; }",
+            SourceKind::Workspace,
+        );
+        let documents = [library, workspace];
+        let reported = || [Box::<str>::from("memory://workspace/main.sysml")];
+        let render = |published: &PublishedResolution| {
+            let mut text = String::new();
+            let debug = published.debug();
+            debug.write_semantic_sexpr(&mut text).unwrap();
+            debug.write_diagnostics_sexpr(&mut text).unwrap();
+            text
+        };
+        let keeping = authority();
+        let expected = keeping.publish(&documents, reported()).unwrap();
+        assert_eq!(keeping.lowering.len(), 2);
+
+        let releasing = PublicationAuthority::releasing_lowering(Arc::new(SyntaxAuthority::new()));
+        // The first publication lowers the library once, for its stratum, and reuses it.
+        // The second has the stratum but no products.
+        for (lowered, reused) in [(1, 1), (2, 0)] {
+            let (published, measured) = releasing.publish_measured(&documents, reported()).unwrap();
+            assert_eq!(measured.documents_lowered, lowered);
+            assert_eq!(measured.documents_reused, reused);
+            assert_eq!(releasing.lowering.len(), 0);
+            assert_eq!(published.identity(), expected.identity());
+            assert_eq!(render(&published), render(&expected));
+        }
     }
 
     #[test]
