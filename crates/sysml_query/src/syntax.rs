@@ -37,6 +37,11 @@ impl SyntaxService {
         self.inner.parse(document)
     }
 
+    /// The parsed trees of `documents`, in the same order, parsed in parallel.
+    pub fn parse_all(&self, documents: &[&crate::source::SourceDocument]) -> Vec<ParsedSource> {
+        self.inner.parse_all(documents)
+    }
+
     /// Retain prepared source/syntax pairs through a later guarded admission without reparsing.
     pub fn prepare<'a>(
         &self,

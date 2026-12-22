@@ -168,8 +168,8 @@ impl SourceProvider for FileSystemDocumentProvider {
             .documents
             .iter()
             .filter(|document| document.kind() == SourceKind::Workspace)
-            .map(|document| self.services.syntax.parse(document))
             .collect();
+        let workspace = self.services.syntax.parse_all(&workspace);
         if roots.is_empty() || workspace.is_empty() {
             return Ok(report);
         }

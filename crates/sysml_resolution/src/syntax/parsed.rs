@@ -316,6 +316,18 @@ impl SyntaxAuthority {
         self.parse_with_digest(document.language(), document.digest(), document.content())
     }
 
+    /// The parsed trees of `documents`, in the same order, parsed on the Rayon pool.
+    ///
+    /// Equal to calling [`Self::parse`] on each document: every parse goes through the memo, and
+    /// two documents with the same language and content share one parse.
+    pub fn parse_all(&self, documents: &[&SourceDocument]) -> Vec<ParsedSource> {
+        use rayon::prelude::*;
+        documents
+            .par_iter()
+            .map(|document| self.parse(document))
+            .collect()
+    }
+
     /// Prepare and retain matching source/syntax pairs until their owner admits or drops them.
     /// The caller may bound or cooperatively stop the iterator before accepting the batch.
     pub fn prepare<'a>(
@@ -417,6 +429,32 @@ mod tests {
         assert_send_sync::<ParsedSource>();
         assert_send_sync::<PreparedSyntax>();
         assert_send_sync::<SyntaxAuthority>();
+    }
+
+    #[test]
+    fn parsing_a_batch_equals_parsing_each_document_in_order() {
+        let sources = (0..64)
+            .map(|index| {
+                // Every fourth document repeats earlier content, so batch workers meet on it.
+                let name = if index % 4 == 3 { 0 } else { index };
+                document(
+                    &format!("memory://batch/{index}.sysml"),
+                    &format!("package P{name} {{ part def D; }}"),
+                )
+            })
+            .collect::<Vec<_>>();
+        let batch = SyntaxAuthority::new();
+        let single = SyntaxAuthority::new();
+        let parsed = batch.parse_all(&sources.iter().collect::<Vec<_>>());
+
+        assert_eq!(parsed.len(), sources.len());
+        for (source, parsed) in sources.iter().zip(&parsed) {
+            assert_eq!(parsed.digest(), source.digest());
+            assert!(parsed.same_tree_as(&single.parse(source)));
+            assert!(Arc::ptr_eq(&batch.parse(source).0, &parsed.0));
+        }
+        assert_eq!(batch.memo_len(), single.memo_len());
+        assert!(batch.parse_all(&[]).is_empty());
     }
 
     #[test]
