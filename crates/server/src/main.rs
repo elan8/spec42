@@ -3,7 +3,7 @@
 use clap::Parser;
 use lsp_server::host::logging::init_tracing;
 use spec42::cli::Cli;
-use spec42::run_cli;
+use spec42::run_cli_before_exit;
 
 /// Larger than the OS-provided main thread stack (1 MiB on Windows -- vs. 8 MiB typical on Linux/
 /// macOS) so ordinary, non-adversarial parsing work can't overflow it. Debug builds in particular
@@ -39,7 +39,7 @@ fn run() -> ExitCode {
         .expect("failed to build tokio runtime");
     runtime.block_on(async {
         init_tracing();
-        match run_cli(cli).await {
+        match run_cli_before_exit(cli).await {
             Ok(code) => code,
             Err(message) => {
                 eprintln!("{message}");

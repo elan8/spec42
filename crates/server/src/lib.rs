@@ -27,13 +27,14 @@ use cli::{
     LibrariesCommand, ModelExportArgs, OutputFormat, StdlibCommand, SysandCommand, UnbundleArgs,
 };
 pub use environment::DoctorReport;
-use environment::{build_doctor_report, build_engine, resolve_environment};
+use environment::{build_doctor_report, build_engine, resolve_environment, ResolvedEnvironment};
 use reports::{apply_baseline, emit_validation_report};
 use serde::Serialize;
 use stdlib::{managed_status, remove_standard_library};
 use sysml_query::resolved_slice::PublishedModel;
 use workspace::{
-    validate_and_publish_paths, HostValidationReport, HostValidationSummary, ValidationRequest,
+    validate_and_publish_paths, HostValidationReport, HostValidationSummary, Spec42Engine,
+    ValidationRequest,
 };
 
 /// Run validation for the given CLI environment and [`CheckArgs`] (same logic as `spec42 check`).
@@ -53,8 +54,16 @@ pub fn perform_check_with_publication(
 ) -> Result<(HostValidationReport, Arc<PublishedModel>), String> {
     let environment = resolve_environment(cli)?;
     let engine = build_engine(cli)?;
+    check_with_engine(&environment, &engine, args)
+}
+
+fn check_with_engine(
+    environment: &ResolvedEnvironment,
+    engine: &Spec42Engine,
+    args: &CheckArgs,
+) -> Result<(HostValidationReport, Arc<PublishedModel>), String> {
     validate_and_publish_paths(
-        &engine,
+        engine,
         &[],
         ValidationRequest {
             targets: vec![args.path.clone()],
@@ -98,15 +107,34 @@ pub fn build_model_export(
     }
 }
 
-/// Main CLI dispatcher (without panic handling): used by both the `spec42` binary and tests.
+/// What `spec42 check` does with the model it built once its report exists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CheckedModel {
+    Free,
+    /// The process ends right after the command. Freeing a large publication and its syntax trees
+    /// node by node takes seconds and only returns memory the exit returns anyway.
+    LeaveToExit,
+}
+
+/// Main CLI dispatcher (without panic handling) for a caller that keeps running afterwards.
 pub async fn run_cli(cli: Cli) -> Result<ExitCode, String> {
+    dispatch(cli, CheckedModel::Free).await
+}
+
+/// Like [`run_cli`], for a process that exits as soon as this returns: `spec42 check` leaves the
+/// model it built to the exit instead of freeing it, so a caller that keeps running would leak it.
+pub async fn run_cli_before_exit(cli: Cli) -> Result<ExitCode, String> {
+    dispatch(cli, CheckedModel::LeaveToExit).await
+}
+
+async fn dispatch(cli: Cli, checked_model: CheckedModel) -> Result<ExitCode, String> {
     if cli.stdio && cli.command.is_none() {
         return run_lsp(&cli).await;
     }
     match cli.command.as_ref() {
         None => run_lsp(&cli).await,
         Some(Command::Lsp) => run_lsp(&cli).await,
-        Some(Command::Check(args)) => run_check(&cli, args),
+        Some(Command::Check(args)) => run_check(&cli, args, checked_model),
         Some(Command::Init(args)) => run_init(&cli, args),
         Some(Command::Generate(args)) => generation::run_generate(&cli, args),
         Some(Command::Diagram(args)) => diagram::run_diagram(&cli, args),
@@ -261,8 +289,17 @@ async fn run_lsp(cli: &Cli) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn run_check(cli: &Cli, args: &CheckArgs) -> Result<ExitCode, String> {
-    let report = perform_check(cli, args)?;
+fn run_check(cli: &Cli, args: &CheckArgs, checked_model: CheckedModel) -> Result<ExitCode, String> {
+    let report = match checked_model {
+        CheckedModel::Free => perform_check(cli, args)?,
+        CheckedModel::LeaveToExit => {
+            let environment = resolve_environment(cli)?;
+            let engine = build_engine(cli)?;
+            let (report, model) = check_with_engine(&environment, &engine, args)?;
+            std::mem::forget((model, engine));
+            report
+        }
+    };
     let report = if let Some(baseline) = &args.baseline {
         apply_baseline(&report, baseline.as_path())?
     } else {
