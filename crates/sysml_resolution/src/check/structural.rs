@@ -326,12 +326,7 @@ impl<D> SemanticModel<D> {
         let about = self.authored_references(id, &[ReferenceKind::MetadataAnnotationAbout]);
         let mut annotated = Vec::new();
         if about.is_empty() {
-            let Some(record) = self
-                .storage
-                .metadata_annotations
-                .iter()
-                .find(|record| record.annotation == id)
-            else {
+            let Some(record) = self.storage.metadata_annotation(id) else {
                 return Ok(());
             };
             annotated.push(record.annotated_element);
@@ -514,11 +509,7 @@ impl<D> SemanticModel<D> {
     /// element that owns it, and rules over those collections must not see it.
     fn is_metadata_annotation(&self, declaration: DeclarationId) -> bool {
         self.kind_of(declaration) == Some(DeclarationKind::MetadataUsage)
-            && self
-                .storage
-                .metadata_annotations
-                .iter()
-                .any(|record| record.annotation == declaration)
+            && self.storage.metadata_annotation(declaration).is_some()
     }
 
     /// `Feature::isComposite` of one lowered declaration.

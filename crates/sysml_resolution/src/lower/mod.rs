@@ -2237,6 +2237,11 @@ impl SemanticModelBuilder {
             });
             documents.push(document);
         }
+        debug_assert!(
+            self.metadata_annotations
+                .is_sorted_by(|left, right| left.annotation < right.annotation),
+            "metadata annotations are recorded in declaration order"
+        );
         let storage = SemanticModelStorage {
             documents: canonical.into_boxed_slice(),
             declarations: self.declarations.into_boxed_slice(),
@@ -3999,6 +4004,58 @@ mod tests {
         assert_eq!(model.declaration(child).unwrap().owner, Some(root));
         assert_eq!(model.symbol(first_name), Some("Vehicle"));
         assert_eq!(model.symbols.spans.len(), 1);
+    }
+
+    /// Every annotation form, nested and across spliced documents, is found by its own
+    /// declaration, and no other declaration is taken for an annotation.
+    #[test]
+    fn metadata_annotations_are_found_by_their_declaration() {
+        let text = "package P {
+            metadata def Tag { attribute note; }
+            #Tag part def Prefixed { #Tag part nested { @Tag; } }
+            part def Annotated { @Tag { note = 1; } @Tag; }
+            metadata named : Tag about Prefixed;
+            #Tag #Tag part twice;
+        }";
+        let parsed = Arc::new(sysml_v2_parser::parse_for_editor(text).document);
+        let mut builder = SemanticModelBuilder::default();
+        for identity in ["first", "second"] {
+            let document = builder
+                .admit_document(
+                    identity,
+                    SourceRole::Workspace,
+                    SourceLanguage::SysML,
+                    ContentDigest::of_bytes(text.as_bytes()),
+                    Arc::clone(&parsed),
+                    Vec::new(),
+                )
+                .unwrap();
+            let lowered =
+                document::lower_document(Arc::clone(&parsed), SourceLanguage::SysML).unwrap();
+            builder.splice(document, &lowered).unwrap();
+        }
+        let (model, _) = builder.freeze();
+
+        for form in [
+            facts::MetadataAnnotationForm::PrefixKeyword,
+            facts::MetadataAnnotationForm::AnnotatingMember,
+            facts::MetadataAnnotationForm::Usage,
+        ] {
+            assert!(model
+                .metadata_annotations
+                .iter()
+                .any(|record| record.form == form));
+        }
+        for index in 0..model.declarations.len() {
+            let id = DeclarationId::from_index(index).unwrap();
+            assert_eq!(
+                model.metadata_annotation(id),
+                model
+                    .metadata_annotations
+                    .iter()
+                    .find(|record| record.annotation == id)
+            );
+        }
     }
 
     #[test]

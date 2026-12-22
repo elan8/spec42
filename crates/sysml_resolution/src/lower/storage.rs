@@ -45,6 +45,7 @@ pub(crate) struct SemanticModelStorage {
     pub(crate) constructor_expressions: Box<[ConstructorExpressionRecord]>,
     pub(crate) feature_chain_expressions: Box<[FeatureChainExpressionRecord]>,
     pub(crate) feature_reference_expressions: Box<[FeatureReferenceExpressionRecord]>,
+    /// In strictly ascending order of `annotation`; see [`Self::metadata_annotation`].
     pub(crate) metadata_annotations: Box<[MetadataAnnotationRecord]>,
     pub(crate) unsupported: Box<[UnsupportedRecord]>,
     pub(crate) recovery: Box<[RecoveryRecord]>,
@@ -221,6 +222,21 @@ impl SemanticModelStorage {
 
     pub(crate) fn symbol(&self, id: NameId) -> Option<&str> {
         self.symbols.get(id)
+    }
+
+    /// The record of the metadata annotation `annotation` declares, or `None` when `annotation`
+    /// is not a metadata annotation.
+    ///
+    /// Lowering records each annotation right after declaring it, so the records are in strictly
+    /// ascending declaration order and at most one names a given declaration.
+    pub(crate) fn metadata_annotation(
+        &self,
+        annotation: DeclarationId,
+    ) -> Option<&MetadataAnnotationRecord> {
+        self.metadata_annotations
+            .binary_search_by_key(&annotation, |record| record.annotation)
+            .ok()
+            .and_then(|index| self.metadata_annotations.get(index))
     }
 
     /// `owner`'s owned end Features in authored order (KerML `Type::ownedEndFeature`).
