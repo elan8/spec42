@@ -149,9 +149,13 @@ fn settle_context<D>(
     let mut conflicts = BTreeMap::<DeclarationId, BTreeSet<DeclarationId>>::new();
     let mut keys = Vec::new();
     for (index, (_, contextual)) in chunk.iter().enumerate() {
-        let ContextualExpressionResult::Resolved(row) = &contextual.result else {
+        let ContextualExpressionResult::Resolved(tree) = &contextual.result else {
             continue;
         };
+        let row = model
+            .resolved_expressions
+            .contextual_tree(contextual.authored, tree)
+            .ok_or(ResolutionError::InvalidStorage)?;
         let expression = if model
             .resolved_expressions
             .row(contextual.authored)

@@ -300,9 +300,31 @@ pub(crate) struct UnboundInput {
 
 #[derive(Debug)]
 pub(crate) enum ContextualExpressionResult {
-    Resolved(ResolvedExpressionRow),
+    Resolved(ContextualTree),
     Ambiguous(Box<[DeclarationId]>),
     Unresolved,
+}
+
+/// A contextual row's resolved tree, read through
+/// [`crate::index::resolved_expressions::ResolvedExpressionIndex::contextual_tree`].
+#[derive(Debug)]
+pub(crate) enum ContextualTree {
+    /// Exactly the body row of the contextual row's `authored` element.
+    Authored,
+    /// The authored body row's tree, with this settled typing in place of the body's.
+    Retyped(RawResultTyping),
+    /// A tree whose bound targets differ from the authored body row's.
+    Rebound(Box<ResolvedExpressionRow>),
+}
+
+/// One contextual row's resolved tree and settled typing.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ContextualTreeRef<'a> {
+    pub(crate) result_typing: &'a RawResultTyping,
+    pub(crate) outcome: ExpressionOutcome,
+    pub(crate) document: DocumentIdx,
+    pub(crate) nodes: &'a std::sync::Arc<[RawExpressionNode]>,
+    pub(crate) root: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

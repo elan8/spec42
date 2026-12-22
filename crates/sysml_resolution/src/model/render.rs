@@ -148,13 +148,17 @@ pub(crate) fn write_expressions(
             output.write_str(") (element ")?;
             write_node_identity(model, element, output)?;
             match result {
-                crate::index::resolved_expressions::ContextualExpressionResult::Resolved(row) => {
+                crate::index::resolved_expressions::ContextualExpressionResult::Resolved(tree) => {
+                    let row = model
+                        .resolved_expressions
+                        .contextual_tree(*origin, tree)
+                        .ok_or(fmt::Error)?;
                     output.write_str(") (effective-element ")?;
                     write_node_identity(model, contextual.effective, output)?;
                     output.write_str(") (authored-element ")?;
                     write_node_identity(model, *origin, output)?;
                     write!(output, ") (outcome {})", row.outcome.as_str())?;
-                    write_result_typing(model, &row.result_typing, output)?;
+                    write_result_typing(model, row.result_typing, output)?;
                     write!(output, " (evaluation {})", contextual.evaluation.as_str())?;
                     if let Some(value) = contextual.evaluation.value() {
                         output.write_char(' ')?;
@@ -169,7 +173,7 @@ pub(crate) fn write_expressions(
                     )?;
                     if let Some(root) = row.root {
                         output.write_char(' ')?;
-                        write_resolved_expression_node(model, &row.nodes, root, output)?;
+                        write_resolved_expression_node(model, row.nodes, root, output)?;
                     }
                 }
                 crate::index::resolved_expressions::ContextualExpressionResult::Unresolved => {
