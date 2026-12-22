@@ -6,6 +6,7 @@ use crate::lower::facts::kerml_classifier_kind;
 use crate::lower::facts::kerml_feature_kind;
 use crate::lower::facts::kerml_feature_prefix_modifiers;
 use crate::lower::facts::multiplicity_facts;
+use crate::lower::facts::multiplicity_record;
 use crate::lower::facts::AuthoredRelationshipDeclaration;
 use crate::lower::facts::DeclarationFacts;
 use crate::lower::facts::DeclarationModifiers;
@@ -927,5 +928,5 @@ pub(crate) fn kerml_bare_end_multiplicity(
     if end.value.declared_name.is_some() {
         return None;
     }
-    multiplicity_facts(end.value.multiplicity.as_ref())
+    multiplicity_record(end.value.multiplicity.as_ref())
 }

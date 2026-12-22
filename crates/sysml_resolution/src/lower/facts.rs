@@ -150,7 +150,8 @@ pub(crate) struct MultiplicityRecord {
     /// `bound` Expressions are minted at. It is the provenance of `lower`: a single-bound `[n]`
     /// authors no `lowerBound` (`bound_spans.lower` is `None`), and `lower` is then the effective
     /// lower bound, equal to the upper bound (KerML 8.3.4.11, `MultiplicityRange::lowerBound`).
-    /// Boxed because almost every declaration carries no multiplicity.
+    /// Boxed to keep the record small where it is stored inline, in
+    /// [`SuccessionEndMultiplicities`].
     pub(crate) bound_spans: Box<MultiplicityBoundSpans>,
 }
 
@@ -389,14 +390,14 @@ pub(crate) struct DeclarationFacts {
     pub(crate) portion_kind: Option<PortionKind>,
     pub(crate) direction: Option<ParameterDirection>,
     /// The Feature's own multiplicity (`[m]` after its declared name or typing).
-    pub(crate) multiplicity: Option<MultiplicityRecord>,
+    pub(crate) multiplicity: Option<Box<MultiplicityRecord>>,
     /// The cross multiplicity a connector end authors (KerML/SysML `ConnectorEnd`:
     /// `OwnedCrossMultiplicityMember? (declaredName 'references')? OwnedReferenceSubsetting`),
     /// e.g. the `[0..*]` of `from [0..*] x references y`. It constrains the end's cross feature
     /// (how many values the end has for fixed values of the other ends), not the end Feature, whose
     /// own multiplicity is never authored in this production, so it is kept apart from
     /// `multiplicity`.
-    pub(crate) cross_multiplicity: Option<MultiplicityRecord>,
+    pub(crate) cross_multiplicity: Option<Box<MultiplicityRecord>>,
     /// The owned reference subsetting of a short `render target` member. `None` means an inline
     /// `render rendering` declaration for members with the ViewRendering role.
     pub(crate) view_rendering_reference: Option<AuthoredReferenceId>,
@@ -750,6 +751,13 @@ pub(crate) struct MetadataAnnotationRecord {
 /// is derived here, once, as the record's `lower`, while `bound_spans.lower` stays `None` so the
 /// authored form remains distinguishable.
 pub(crate) fn multiplicity_facts(
+    multiplicity: Option<&Node<Multiplicity>>,
+) -> Option<Box<MultiplicityRecord>> {
+    multiplicity_record(multiplicity).map(Box::new)
+}
+
+/// [`multiplicity_facts`] for an owner that stores the record inline.
+pub(crate) fn multiplicity_record(
     multiplicity: Option<&Node<Multiplicity>>,
 ) -> Option<MultiplicityRecord> {
     let multiplicity = multiplicity?;

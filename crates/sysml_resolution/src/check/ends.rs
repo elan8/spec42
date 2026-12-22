@@ -61,7 +61,7 @@ impl<D> SemanticModel<D> {
             if facts.modifiers.end
                 && facts
                     .multiplicity
-                    .as_ref()
+                    .as_deref()
                     .and_then(Self::literal_bounds)
                     .is_some_and(|bounds| bounds != (1, Some(1)))
             {

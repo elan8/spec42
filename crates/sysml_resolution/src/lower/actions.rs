@@ -6,6 +6,7 @@ use crate::lower::facts::definition_prefix_node_modifiers;
 use crate::lower::facts::direction_fact;
 use crate::lower::facts::direction_node_fact;
 use crate::lower::facts::multiplicity_facts;
+use crate::lower::facts::multiplicity_record;
 use crate::lower::facts::portion_kind_node_fact;
 use crate::lower::facts::DeclarationFacts;
 use crate::lower::facts::DeclarationModifiers;
@@ -911,8 +912,8 @@ impl SemanticModelBuilder {
                 // The per-end `first [m]`/`then [n]` multiplicities belong to the connector ends,
                 // which are lowered as references, so they are the succession's end facts.
                 succession_end_multiplicities: SuccessionEndMultiplicities::authored(
-                    multiplicity_facts(node.value.first_multiplicity.as_ref()),
-                    multiplicity_facts(node.value.then_multiplicity.as_ref()),
+                    multiplicity_record(node.value.first_multiplicity.as_ref()),
+                    multiplicity_record(node.value.then_multiplicity.as_ref()),
                 ),
                 is_initial_node_marker: node.value.then.is_none(),
                 ..DeclarationFacts::none()
@@ -2329,8 +2330,8 @@ impl SemanticModelBuilder {
                 short_name,
                 multiplicity: multiplicity_facts(node.value.multiplicity.as_ref()),
                 succession_end_multiplicities: SuccessionEndMultiplicities::authored(
-                    multiplicity_facts(node.value.source_multiplicity.as_ref()),
-                    multiplicity_facts(node.value.target_multiplicity.as_ref()),
+                    multiplicity_record(node.value.source_multiplicity.as_ref()),
+                    multiplicity_record(node.value.target_multiplicity.as_ref()),
                 ),
                 ..DeclarationFacts::none()
             },
