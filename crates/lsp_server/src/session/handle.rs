@@ -54,6 +54,7 @@ mod publication_tests {
                 >= phases.resolve + phases.evaluation + phases.indexing + phases.diagnostics
         );
         assert!(report.construction >= phases.parse + phases.lowering + phases.resolution);
+        // One document, so its checks cannot overlap another document's.
         assert!(phases.diagnostics >= phases.namespace_checks);
         let snapshot = handle.snapshot();
         assert!(!snapshot.session.is_publication_current(&previous));

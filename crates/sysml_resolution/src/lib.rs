@@ -189,8 +189,9 @@ use pipeline::{OwnedSourceRecord, SemanticModelBuildCoordinator};
 
 /// Owner-measured elapsed times for the stable publication barriers.
 ///
-/// Parallel phase durations are wall time rather than summed worker CPU time. Source acquisition
-/// and request construction happen outside these measurements.
+/// Parallel phase durations are wall time rather than summed worker CPU time, except
+/// `namespace_checks`. Source acquisition and request construction happen outside these
+/// measurements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildMeasurements {
     pub parse: std::time::Duration,
@@ -201,7 +202,9 @@ pub struct BuildMeasurements {
     pub evaluation: std::time::Duration,
     pub indexing: std::time::Duration,
     pub diagnostics: std::time::Duration,
-    /// Namespace membership-identity checks, measured inside `diagnostics` by their owner.
+    /// Namespace membership-identity checks, measured inside `diagnostics` by their owner and
+    /// summed over the documents. A parallel build checks documents at the same time, so this can
+    /// exceed the wall time of `diagnostics`.
     /// This observation is excluded from publication identity and semantic results.
     pub namespace_checks: std::time::Duration,
     /// How many admitted documents this build lowered itself: a memo miss, or no memo at all.

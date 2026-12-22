@@ -970,12 +970,13 @@ impl Indexed {
         sources: ParsedSources,
         reported: &[Box<str>],
         standard_library_availability: sysml_contract::StandardLibraryAvailability,
+        schedule: BuildSchedule,
     ) -> Result<Complete, ResolutionError> {
         let crate::diagnose::DerivedDiagnostics {
             diagnostics,
             by_document,
             namespace_checks,
-        } = self.derive_diagnostics(&sources, reported, standard_library_availability)?;
+        } = self.derive_diagnostics(&sources, reported, standard_library_availability, schedule)?;
         // The parse product is consumed here and goes no further: this is the barrier that makes
         // "a sealed publication holds no parse tree" true by construction rather than by review.
         Ok(Complete {
@@ -1064,7 +1065,7 @@ pub(crate) fn build_model(
     let started = std::time::Instant::now();
     controls.checkpoint(crate::ConstructionPhase::Diagnostics)?;
     let complete = indexed
-        .diagnose(sources, reported, standard_library_availability)
+        .diagnose(sources, reported, standard_library_availability, schedule)
         .map_err(|error| failure(crate::ConstructionPhase::Diagnostics, error))?;
     let diagnostics = started.elapsed();
     controls.checkpoint(crate::ConstructionPhase::Diagnostics)?;

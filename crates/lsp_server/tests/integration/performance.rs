@@ -106,6 +106,7 @@ fn edit_performance_reports_correlated_owner_phase_measurements() {
         .map(|field| publication[field].as_f64().unwrap())
         .sum();
     assert!(publication["resolutionTotalMs"].as_f64().unwrap() >= subphases);
+    // One document, so its checks cannot overlap another document's.
     assert!(
         publication["checksMs"].as_f64().unwrap()
             >= publication["namespaceChecksMs"].as_f64().unwrap()
