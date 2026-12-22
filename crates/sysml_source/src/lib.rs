@@ -647,15 +647,44 @@ impl SourceProvider for FilesystemProvider {
                 .respect_project_boundary
                 .then(|| ProjectSourceScope::load(&root))
                 .transpose()?;
+            let in_scope = |path: &Path| {
+                !(self.respect_project_boundary
+                    && discover_project_boundary(path, &root)
+                        .is_some_and(|boundary| boundary.project_root() != root))
+                    && !scope.as_ref().is_some_and(|scope| !scope.includes(path))
+            };
+            let hint_for = |path: &Path| {
+                path.strip_prefix(&root)
+                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+                    .unwrap_or_else(|_| path.display().to_string())
+            };
+            if self.max_files_per_root.is_none() {
+                // Boundary checks and reads are independent per path; results are collected in
+                // walk order, so the report is identical to the sequential loop below.
+                use rayon::prelude::*;
+                let results = self
+                    .walk(&root)
+                    .into_par_iter()
+                    .filter(|path| in_scope(path))
+                    .map(|path| {
+                        let admitted = authority
+                            .admit_path(&path, self.kind)
+                            .map(|document| document.with_path_hint(hint_for(&path)));
+                        (path, admitted)
+                    })
+                    .collect::<Vec<_>>();
+                for (path, admitted) in results {
+                    report.candidate_files += 1;
+                    match admitted {
+                        Ok(document) => report.documents.push(document),
+                        Err(error) => report.skipped.push(SkippedSource { path, error }),
+                    }
+                }
+                continue;
+            }
             let mut admitted_here = 0usize;
             for path in self.walk(&root) {
-                if self.respect_project_boundary
-                    && discover_project_boundary(&path, &root)
-                        .is_some_and(|boundary| boundary.project_root() != root)
-                {
-                    continue;
-                }
-                if scope.as_ref().is_some_and(|scope| !scope.includes(&path)) {
+                if !in_scope(&path) {
                     continue;
                 }
                 report.candidate_files += 1;
@@ -672,10 +701,7 @@ impl SourceProvider for FilesystemProvider {
                     });
                     continue;
                 }
-                let hint = path
-                    .strip_prefix(&root)
-                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_else(|_| path.display().to_string());
+                let hint = hint_for(&path);
                 match authority.admit_path(&path, self.kind) {
                     Ok(document) => {
                         report.documents.push(document.with_path_hint(hint));
@@ -1040,6 +1066,62 @@ mod tests {
         assert_eq!(report.documents.len(), 1);
         assert_eq!(report.skipped.len(), 1);
         assert!(report.clone().require_complete().is_err());
+    }
+
+    /// A per-root limit admits files one at a time, so a limit that is never reached is the
+    /// sequential reference for the parallel load.
+    #[test]
+    fn a_parallel_load_reports_the_same_as_a_sequential_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let nested = root.join("m_nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(nested.join(PROJECT_MANIFEST_FILE), "{}").unwrap();
+        fs::write(nested.join("Nested.sysml"), "package Nested;").unwrap();
+        for index in 0..40 {
+            let path = root.join(format!("F{index:02}.sysml"));
+            if index % 7 == 3 {
+                fs::write(path, [b'p', 0xff, 0xfe]).unwrap();
+            } else {
+                fs::write(path, format!("package F{index};")).unwrap();
+            }
+        }
+
+        let load = |limit| {
+            FilesystemProvider::new(vec![root.to_path_buf()], SourceKind::Workspace)
+                .within_project_boundary(true)
+                .with_max_files_per_root(limit)
+                .load(&SourceAuthority::new())
+                .unwrap()
+        };
+        let observed = |report: &SourceLoadReport| {
+            let documents = report
+                .documents
+                .iter()
+                .map(|document| {
+                    (
+                        document.uri().clone(),
+                        document.digest(),
+                        document.path_hint().map(str::to_owned),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let skipped = report
+                .skipped
+                .iter()
+                .map(|skipped| (skipped.path.clone(), skipped.error.to_string()))
+                .collect::<Vec<_>>();
+            (documents, skipped, report.candidate_files)
+        };
+        let parallel = load(None);
+        let sequential = load(Some(usize::MAX));
+        assert_eq!(observed(&parallel), observed(&sequential));
+        assert_eq!(parallel.documents.len(), 34);
+        assert_eq!(parallel.skipped.len(), 6);
+        assert_eq!(
+            parallel.require_complete().unwrap_err().to_string(),
+            sequential.require_complete().unwrap_err().to_string()
+        );
     }
 
     #[test]
