@@ -941,6 +941,7 @@ impl Evaluated {
             expressions,
             physical_dimensions: Default::default(),
             resolved_expressions,
+            metadata_annotation_index: std::sync::OnceLock::new(),
             diagnostics: NotYetDiagnosed,
             metadata: PublicationMetadata {
                 phase: PublicationPhase::Resolved,
@@ -1000,6 +1001,7 @@ impl Indexed {
                 expressions: self.expressions,
                 physical_dimensions: self.physical_dimensions,
                 resolved_expressions: self.resolved_expressions,
+                metadata_annotation_index: self.metadata_annotation_index,
                 diagnostics: SettledDiagnostics {
                     diagnostics,
                     by_document,

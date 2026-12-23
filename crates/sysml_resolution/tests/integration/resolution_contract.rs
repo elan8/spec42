@@ -4809,6 +4809,42 @@ fn metadata_annotations_publish_form_about_and_body_values() {
     assert_eq!(orphan.form, MetadataAnnotationForm::Usage);
 }
 
+/// An annotation binds to each distinct resolved `about` target instead of its owner, once per
+/// target however often it is listed, and to its owner only when no target resolves. The model
+/// projection and the point query publish the same set for every element.
+#[test]
+fn metadata_annotations_bind_once_to_each_about_target_or_to_their_owner() {
+    let uri = "memory://bindings.sysml";
+    let published = detail_publication(
+        &[(
+            uri,
+            "package P {\n\
+             \tmetadata def Tag;\n\
+             \tmetadata def Mark;\n\
+             \tpart front { @Tag; @Mark; metadata inner : Tag about rear; }\n\
+             \tpart rear;\n\
+             \tmetadata both : Tag about front, rear, front;\n\
+             \tmetadata lost : Tag about nowhere;\n\
+             \tpart plain;\n\
+             }",
+        )],
+        ConstructionSchedule::Sequential,
+    );
+    let bound = |path: &str| {
+        let annotations =
+            settled(published.metadata_annotations(identity_of(&published, uri, path)));
+        annotations
+            .iter()
+            .map(|annotation| (annotation.form, annotation.about.len()))
+            .collect::<Vec<_>>()
+    };
+    let member = (MetadataAnnotationForm::AnnotatingMember, 0);
+    let usage = |about| (MetadataAnnotationForm::Usage, about);
+    assert_eq!(bound("P::front"), vec![member, member, usage(3)]);
+    assert_eq!(bound("P::rear"), vec![usage(1), usage(3)]);
+    assert_eq!(bound("P"), vec![usage(1)]);
+    assert!(bound("P::plain").is_empty());
+}
 /// Spec42 issue #201 (L-06): a `comment`'s `Identification` used to be read nowhere -- only its
 /// `locale` and body text were interned as a `DocumentationRecord` keyed by the *owner*
 /// declaration -- so a named comment never became a real, referenceable declaration, and a later

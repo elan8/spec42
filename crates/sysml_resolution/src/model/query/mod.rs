@@ -31,10 +31,10 @@ use crate::diagnose::valid_identifier;
 use crate::index::bindings as binding;
 use crate::index::documents::leaf_ranges_containing;
 use crate::index::documents::record_visited_index_entries;
+use crate::index::metadata_annotations::MetadataAnnotationIndex;
 use crate::index::types;
 use crate::lower::facts::Declaration;
 use crate::lower::facts::MetadataAnnotationForm as LoweredMetadataAnnotationForm;
-use crate::lower::facts::MetadataAnnotationRecord;
 use crate::lower::facts::ParameterDirection;
 use crate::metadata_query::MetadataAnnotationForm;
 use crate::metadata_query::MetadataAnnotationValue;
@@ -5178,14 +5178,11 @@ impl<D> SemanticModel<D> {
             Err(outcome) => return outcome,
         };
         let mut values = self
-            .storage
-            .metadata_annotations
-            .iter()
+            .metadata_annotation_index()
+            .bound_to(declaration)
+            .filter_map(|position| self.storage.metadata_annotations.get(position))
             .filter_map(|record| {
                 let about_references = self.metadata_annotation_about_references(record.annotation);
-                if !self.metadata_annotation_binds_to(record, &about_references, declaration) {
-                    return None;
-                }
                 let annotation = self.symbol_id(record.annotation)?;
                 let definition_kind = Self::metadata_annotation_definition_kind(record.form);
                 let definition = self
@@ -5299,27 +5296,10 @@ impl<D> SemanticModel<D> {
         }
     }
 
-    /// Whether one lowered annotation record binds to `element`, given its already-collected
-    /// `about` references: to its owner with no `about` clause, or to each resolved `about`
-    /// target when it has one. An `about` clause where nothing resolved still binds to the
-    /// owner, so an annotation is never silently dropped from the published set.
-    pub(crate) fn metadata_annotation_binds_to(
-        &self,
-        record: &MetadataAnnotationRecord,
-        about: &[AuthoredReferenceId],
-        element: DeclarationId,
-    ) -> bool {
-        let mut any_resolved = false;
-        for reference_id in about {
-            if let Some(ResolutionStatus::Resolved(target)) = self.resolution.outcome(*reference_id)
-            {
-                any_resolved = true;
-                if target == element {
-                    return true;
-                }
-            }
-        }
-        !any_resolved && record.annotated_element == element
+    /// The annotations of each element, built by the first query that needs them.
+    pub(crate) fn metadata_annotation_index(&self) -> &MetadataAnnotationIndex {
+        self.metadata_annotation_index
+            .get_or_init(|| MetadataAnnotationIndex::build(self))
     }
 
     /// One authored reference's settled target, as the public [`RelationshipTarget`].

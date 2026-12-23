@@ -831,10 +831,9 @@ impl<D> SemanticModel<D> {
         &self,
         annotated_element: DeclarationId,
     ) -> std::collections::BTreeSet<DeclarationId> {
-        self.storage
-            .metadata_annotations
-            .iter()
-            .filter(|record| record.annotated_element == annotated_element)
+        self.metadata_annotation_index()
+            .owned_by(annotated_element)
+            .filter_map(|position| self.storage.metadata_annotations.get(position))
             .filter_map(|record| {
                 self.outgoing_reference_ids(record.annotation)
                     .iter()
