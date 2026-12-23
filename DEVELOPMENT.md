@@ -10,6 +10,36 @@ Update affected user guides before every major or minor release; patch releases 
 snapshot. Release preflight checks the site build and links. After publishing, verify that the
 separate **Documentation** workflow succeeds and the new version appears in the selector.
 
+### VS Code extension publication
+
+The **Release** workflow builds and smoke-tests a VSIX per supported operating system and
+architecture (`linux-x64`, `darwin-x64`, `darwin-arm64`, and `win32-x64`). The VSIXs attached to
+the GitHub release are also published to Visual Studio Marketplace and Open VSX using GitHub
+OIDC trusted publishing.
+
+One-time setup for `elan8/spec42`:
+
+1. In GitHub repository **Settings > Environments**, create `marketplace-release`. Under deployment
+   branches and tags, select only release tags matching `v*`. Protect release tag creation and
+   changes to `.github/workflows/release.yml` through repository rules. Leave required reviewers
+   unset if automatic publication is desired.
+2. In [Visual Studio Marketplace publisher management](https://marketplace.visualstudio.com/manage),
+   open publisher `Elan8`, select **Trusted Publishing**, and create a policy with repository owner
+   `elan8`, repository `spec42`, workflow `release.yml`, and environment `marketplace-release`.
+3. In [Open VSX Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers), register
+   the same repository, workflow and environment for namespace `Elan8`, extension `spec42`. The
+   account must have signed the publisher agreement and own the verified namespace. If the extension
+   has no active version, publish an existing VSIX manually first and then register its trusted publisher.
+4. Merge the workflow changes before creating the next version tag. Push the version tag to run the
+   release. The manual workflow can also publish when dispatched from the matching tag. A manual
+   dispatch from a branch can create a GitHub release but does not publish to the registries.
+5. Confirm that the release and both registry listings have all four target packages. If one registry
+   fails, rerun the failed publishing job in GitHub Actions. Existing versions for each platform are
+   skipped during retry. The workflow does not require `VSCE_PAT` or `OVSX_PAT` secrets.
+
+See the [Microsoft trusted publishing instructions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing)
+and [Open VSX trusted publishing instructions](https://blogs.eclipse.org/post/tamas-cservenak/trusted-publishing-open-vsx).
+
 ## Architecture
 
 The enduring architecture — which crate is the authority for what, the services consumers work

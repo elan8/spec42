@@ -538,18 +538,8 @@ jobs:
       - name: Build server (release for packaging)
         run: cargo build --release -p server
 
-      - name: Configure packaged server path
-        run: |
-          echo "${{ github.workspace }}/target/release" >> $GITHUB_PATH
-          if [ -x "${{ github.workspace }}/target/release/spec42" ]; then
-            chmod +x "${{ github.workspace }}/target/release/spec42" || true
-            echo "SPEC42_SERVER_PATH=${{ github.workspace }}/target/release/spec42" >> $GITHUB_ENV
-            echo "SPEC42_SERVER_PATH set to release binary"
-          else
-            echo "spec42 release binary not found"
-            ls -la "${{ github.workspace }}/target/release" || true
-            exit 1
-          fi
+      - name: Stage packaged Linux server
+        run: install -Dm755 target/release/spec42 vscode/server/linux-x64/spec42
 
       - name: npm ci (vscode)
         run: cd vscode && npm ci
@@ -557,27 +547,22 @@ jobs:
       - name: npm ci (diagram renderer)
         run: cd vscode/diagram-renderer && npm ci
 
-      - name: Build extension
-        run: cd vscode && npm run compile
-
       - name: Package VSIX
-        run: cd vscode && npm run package
+        run: cd vscode && npm run package -- --target linux-x64 --out spec42-linux-x64.vsix
 
       - name: Verify packaged VSIX layout
         run: |
           cd vscode
-          VSIX_FILE="$(find . -maxdepth 1 -name '*.vsix' | head -n 1)"
-          test -n "$VSIX_FILE"
-          node scripts/verify-package-layout.js --vsix "$VSIX_FILE"
+          VERSION="$(node -p "require('./package.json').version")"
+          node scripts/verify-package-layout.js --vsix spec42-linux-x64.vsix --target linux-x64 --version "$VERSION"
 
       - name: Smoke test packaged VSIX activation
         run: |
           cd vscode
           xvfb-run -a node scripts/smoke-vsix-activation.js \
-            --vsix "spec42-*.vsix" \
+            --vsix spec42-linux-x64.vsix \
             --workspace "testFixture/workspaces/single-file" \
-            --doc "testFixture/workspaces/single-file/SurveillanceDrone.sysml" \
-            --server-path "${SPEC42_SERVER_PATH}"
+            --doc "testFixture/workspaces/single-file/SurveillanceDrone.sysml"
 
       - name: Upload package smoke failure artifacts
         if: failure()

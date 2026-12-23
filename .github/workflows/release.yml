@@ -1,4 +1,4 @@
-# Release: build server binaries and VS Code extension, create GitHub Release
+# Release: build server binaries and platform-specific VSIXs, publish releases
 name: Release
 
 on:
@@ -17,6 +17,11 @@ permissions:
 env:
   BINARY_NAME: spec42
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   preflight:
@@ -25,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
           submodules: recursive
 
@@ -56,6 +61,11 @@ jobs:
 
       - name: Extension versions match Cargo workspace
         run: node scripts/sync-workspace-version.mjs --check
+
+      - name: Validate release tag
+        run: |
+          test "$RELEASE_TAG" = "v$(node -p "require('./vscode/package.json').version")"
+          test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$(git rev-parse HEAD)"
 
       - name: Prepare SysML stdlib bundle
         run: |
@@ -129,7 +139,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -W clippy::all
 
   build-server:
-    name: Build server (${{ matrix.runner }})
+    name: Build server and VSIX (${{ matrix.package_dir }})
     runs-on: ${{ matrix.runner }}
     # Starts at once, beside the preflight checks; create-release waits for both before
     # anything is published.
@@ -167,13 +177,13 @@ jobs:
         id: version
         shell: bash
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="$RELEASE_TAG"
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "version=${TAG#v}" >> $GITHUB_OUTPUT
 
       - uses: actions/checkout@v6
         with:
-          ref: ${{ steps.version.outputs.tag || github.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           submodules: recursive
 
       - name: Install Rust
@@ -293,40 +303,17 @@ jobs:
         with:
           name: server-${{ matrix.package_dir }}
           path: ${{ env.BINARY_NAME }}-${{ steps.version.outputs.version }}-${{ matrix.package_dir }}.${{ matrix.archive_ext }}
+          if-no-files-found: error
+          overwrite: true
 
-  package-extension-with-server:
-    name: Package extension with server (all platforms)
-    runs-on: ubuntu-24.04
-    needs: [build-server]
-    steps:
-      - name: Resolve tag and version
-        id: version
+      - name: Stage matching extension server
+        shell: bash
+        env:
+          TARGET: ${{ matrix.package_dir }}
+          BINARY_FILE: ${{ env.BINARY_NAME }}${{ matrix.binary_ext }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          echo "tag=${TAG}" >> $GITHUB_OUTPUT
-          echo "version=${TAG#v}" >> $GITHUB_OUTPUT
-
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.version.outputs.tag || github.ref }}
-          submodules: recursive
-
-      - name: Download server artifacts
-        uses: actions/download-artifact@v7
-        with:
-          pattern: server-*
-          path: artifacts/server
-          merge-multiple: false
-
-      - name: Unpack server binaries into vscode/server
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          BIN="${{ env.BINARY_NAME }}"
-          mkdir -p vscode/server/linux-x64 vscode/server/darwin-x64 vscode/server/darwin-arm64 vscode/server/win32-x64
-          tar -xzf "artifacts/server/server-linux-x64/${BIN}-${VERSION}-linux-x64.tar.gz" -C vscode/server/linux-x64 "$BIN"
-          tar -xzf "artifacts/server/server-darwin-x64/${BIN}-${VERSION}-darwin-x64.tar.gz" -C vscode/server/darwin-x64 "$BIN"
-          tar -xzf "artifacts/server/server-darwin-arm64/${BIN}-${VERSION}-darwin-arm64.tar.gz" -C vscode/server/darwin-arm64 "$BIN"
-          unzip -o -j "artifacts/server/server-win32-x64/${BIN}-${VERSION}-win32-x64.zip" "${BIN}.exe" -d vscode/server/win32-x64
+          mkdir -p "vscode/server/$TARGET"
+          cp "staging/$BINARY_FILE" "vscode/server/$TARGET/$BINARY_FILE"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -337,36 +324,82 @@ jobs:
             vscode/diagram-renderer/package-lock.json
             vscode/package-lock.json
 
-      - name: Install Rust
-        run: rustup toolchain install && rustup target add wasm32-unknown-unknown
+      - name: Install WebAssembly target
+        run: rustup target add wasm32-unknown-unknown
 
       - name: Install vscode deps and package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.package_dir }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cd vscode/diagram-renderer && npm ci && cd ..
-          npm ci && npm run compile && npm run package
+          cd vscode/diagram-renderer
+          npm ci
+          cd ..
+          npm ci
+          npm run package -- --target "$TARGET" --out "spec42-$TARGET-$VERSION.vsix"
 
       - name: Verify packaged VSIX layout
+        shell: bash
+        working-directory: vscode
+        env:
+          TARGET: ${{ matrix.package_dir }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cd vscode
-          VSIX_FILE="$(find . -maxdepth 1 -name '*.vsix' | head -n 1)"
-          test -n "$VSIX_FILE"
-          node scripts/verify-package-layout.js --vsix "$VSIX_FILE"
+          node scripts/verify-package-layout.js --vsix "spec42-$TARGET-$VERSION.vsix" --target "$TARGET" --version "$VERSION"
 
       - name: Smoke test packaged VSIX activation
+        if: matrix.package_dir != 'darwin-arm64'
+        shell: bash
+        working-directory: vscode
+        env:
+          TARGET: ${{ matrix.package_dir }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cd vscode
-          VSIX_FILE="$(find . -maxdepth 1 -name '*.vsix' | head -n 1)"
-          test -n "$VSIX_FILE"
-          xvfb-run -a node scripts/smoke-vsix-activation.js \
-            --vsix "$VSIX_FILE" \
+          runner=()
+          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a); fi
+          "${runner[@]}" node scripts/smoke-vsix-activation.js \
+            --vsix "spec42-$TARGET-$VERSION.vsix" \
             --workspace "testFixture/workspaces/single-file" \
             --doc "testFixture/workspaces/single-file/SurveillanceDrone.sysml"
 
-      - name: Upload extension artifact (bundled)
+      - name: Upload platform extension artifact
         uses: actions/upload-artifact@v6
         with:
-          name: extension
-          path: vscode/*.vsix
+          name: extension-${{ matrix.package_dir }}
+          path: vscode/spec42-${{ matrix.package_dir }}-${{ steps.version.outputs.version }}.vsix
+          if-no-files-found: error
+          overwrite: true
+
+  smoke-macos-arm64:
+    name: Smoke test VSIX (Apple Silicon)
+    runs-on: macos-15
+    needs: [build-server]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install smoke test dependencies
+        working-directory: vscode
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: extension-darwin-arm64
+          path: vscode
+
+      - name: Smoke test packaged VSIX activation
+        working-directory: vscode
+        run: |
+          node scripts/smoke-vsix-activation.js \
+            --vsix "spec42-darwin-arm64-${RELEASE_TAG#v}.vsix" \
+            --workspace "testFixture/workspaces/single-file" \
+            --doc "testFixture/workspaces/single-file/SurveillanceDrone.sysml"
 
   build-zed-extension:
     name: Build Zed extension
@@ -375,13 +408,13 @@ jobs:
       - name: Resolve tag and version
         id: version
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="$RELEASE_TAG"
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "version=${TAG#v}" >> $GITHUB_OUTPUT
 
       - uses: actions/checkout@v6
         with:
-          ref: ${{ steps.version.outputs.tag || github.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         run: rustup toolchain install && rustup target add wasm32-wasip2
@@ -423,7 +456,7 @@ jobs:
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-24.04
-    needs: [preflight, build-server, package-extension-with-server, build-zed-extension]
+    needs: [preflight, build-server, smoke-macos-arm64, build-zed-extension]
     permissions:
       contents: write
     outputs:
@@ -432,14 +465,14 @@ jobs:
       - name: Resolve tag and version
         id: version
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="$RELEASE_TAG"
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "version=${TAG#v}" >> $GITHUB_OUTPUT
 
       - name: Checkout (for tag ref on manual run)
         uses: actions/checkout@v6
         with:
-          ref: ${{ steps.version.outputs.tag || github.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Download server artifacts
         uses: actions/download-artifact@v7
@@ -451,8 +484,9 @@ jobs:
       - name: Download extension artifact
         uses: actions/download-artifact@v7
         with:
-          name: extension
+          pattern: extension-*
           path: artifacts/extension
+          merge-multiple: true
 
       - name: Download Zed extension artifact
         uses: actions/download-artifact@v7
@@ -499,7 +533,7 @@ jobs:
 
           ## Installation
 
-          - VS Code: install the attached .vsix, or install **Spec42 – SysML v2 Editor & Diagrams** from the Visual Studio Marketplace.
+          - VS Code: install **Spec42 – SysML v2 Editor & Diagrams** from the Visual Studio Marketplace or Open VSX, or install the attached .vsix for your platform.
           - CLI: download the platform archive for your OS and put \`spec42\` on your PATH.
           - GitHub Action: use \`elan8/spec42@${TAG}\` in workflows to install this release and run \`spec42 check\`.
           - Zed: download and extract the attached spec42-zed bundle, then use **Install Dev Extension** and select the extracted \`zed\` directory.
@@ -507,7 +541,7 @@ jobs:
           ## Included Artifacts
 
           - Platform archives include \`spec42\`; \`spec42 diagram\` renders diagram views natively.
-          - The VS Code .vsix includes the matching language server binary.
+          - Each VS Code .vsix includes the matching language server binary for its target platform.
           - The Zed extension can download the matching server binary automatically when no configured or PATH-installed \`spec42\` binary is found.
           - \`SHA256SUMS.txt\` contains checksums for all attached artifacts.
 
@@ -520,10 +554,58 @@ jobs:
           EOF
           } > RELEASE_NOTES.txt
 
-          gh release create "$TAG" \
+          gh release create "$TAG" --verify-tag \
             --title "Release $TAG" \
             --notes-file RELEASE_NOTES.txt \
             artifacts/server/*/* \
             artifacts/extension/*.vsix \
             artifacts/zed-extension/* \
             SHA256SUMS.txt
+
+  publish-marketplaces:
+    name: Publish to ${{ matrix.marketplace }}
+    needs: [create-release]
+    if: github.repository == 'elan8/spec42' && startsWith(github.ref, 'refs/tags/v') && needs.create-release.outputs.tag == github.ref_name
+    runs-on: ubuntu-24.04
+    environment: marketplace-release
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        marketplace: [VS Code Marketplace, Open VSX]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install locked publishing tools
+        working-directory: vscode
+        run: npm ci --ignore-scripts
+
+      - name: Download verified extension artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: extension-*
+          path: artifacts/extension
+          merge-multiple: true
+
+      - name: Publish platform packages using OIDC
+        env:
+          MARKETPLACE: ${{ matrix.marketplace }}
+        run: |
+          shopt -s nullglob
+          packages=(artifacts/extension/*.vsix)
+          test "${#packages[@]}" -gt 0
+          for vsix in "${packages[@]}"; do
+            case "$MARKETPLACE" in
+              "VS Code Marketplace") vscode/node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath "$vsix" ;;
+              "Open VSX") vscode/node_modules/.bin/ovsx publish --trusted-publishing --skip-duplicate "$vsix" ;;
+            esac
+          done
