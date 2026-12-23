@@ -48,6 +48,15 @@ interface BuiltPdfs {
   warnings: number;
 }
 
+interface DocumentCatalog {
+  key: string;
+  documents?: Doc42Document[];
+  diagnostics?: CheckReport;
+  error?: string;
+  request?: Promise<void>;
+  abort?: AbortController;
+}
+
 const plansLabel = "View plans and trials";
 const plansUrl = "https://www.elan8.com/pricing#plans";
 
@@ -58,7 +67,7 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
   tool.description = "PDFs";
   tool.tooltip = new vscode.MarkdownString(
     "**Doc42**\n\nGenerate engineering PDFs from your SysML v2 model.\n\n"
-    + "Live Preview keeps a document up to date as you save changes.\n\n"
+    + "Doc42 Viewer updates the PDF as project inputs change, including unsaved edits with compatible Doc42 versions.\n\n"
     + "Listing and checking documents are free. PDF generation requires an Elan8 subscription that includes Doc42 or an active trial.",
   );
   const plans = toolAction("Plans and trials", command.plans, "link-external");
@@ -77,21 +86,22 @@ export function registerElan8Tools(context: vscode.ExtensionContext, serverComma
   const localDesktop = vscode.env.uiKind === vscode.UIKind.Desktop && !vscode.env.remoteName;
   const view = new Elan8ToolsView(localDesktop ? [plans, tool, token] : [plans, tool]);
   const tree = vscode.window.createTreeView("spec42Elan8Tools", { treeDataProvider: view });
-  const watcher = vscode.workspace.createFileSystemWatcher("**/{*.sysml,*.kerml,.project.json,spec42.toml}");
+  const watcher = vscode.workspace.createFileSystemWatcher("**/{*.sysml,*.kerml,*.kpar,.project.json,spec42.toml,sysand-lock.toml,env.toml,.gitignore,.ignore}");
   let timer: NodeJS.Timeout | undefined;
   const refreshSoon = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => view.refresh(), 400);
+    timer = setTimeout(() => { doc42.refreshPreviewCatalog(); view.refresh(); }, 400);
   };
+  const inputsChanged = () => { doc42.invalidateCatalogs(); refreshSoon(); };
   context.subscriptions.push(doc42, view, tree,
-    watcher, watcher.onDidCreate(refreshSoon), watcher.onDidChange(refreshSoon), watcher.onDidDelete(refreshSoon),
+    watcher, watcher.onDidCreate(inputsChanged), watcher.onDidChange(inputsChanged), watcher.onDidDelete(inputsChanged),
     doc42.onDidChangeLiveValidity(refreshSoon),
     { dispose: () => clearTimeout(timer) },
     vscode.workspace.onDidGrantWorkspaceTrust(() => view.refresh()),
-    vscode.workspace.onDidChangeWorkspaceFolders(() => view.refresh()),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => { doc42.refreshAccess(); view.refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration("spec42.libraryPaths") || event.affectsConfiguration("spec42.doc42.libraryPaths")) {
-        view.refresh();
+        doc42.invalidateCatalogs(); view.refresh();
       }
     }),
     vscode.commands.registerCommand(command.refresh, () => {
@@ -147,7 +157,12 @@ class Doc42Controller implements vscode.Disposable {
   private readonly preview: Doc42Preview;
   private readonly storage: string;
   private readonly outputRoot: string;
-  private access?: { executable: string; expires: number; usable: Promise<boolean> };
+  private access?: { executable: string; expires: number; usable: Promise<boolean>; verified?: boolean };
+  private installation?: { result: Awaited<ReturnType<typeof findDoc42>>; expires: number };
+  private installationRequest?: ReturnType<typeof findDoc42>;
+  private catalogs = new Map<string, DocumentCatalog>();
+  private nativeCatalogRoot?: string;
+  private nativeSelection?: { root: string; select(name: string): void };
   private busy = false;
   private liveSession?: vscode.Disposable;
   private liveOutputs: string[] = [];
@@ -158,8 +173,7 @@ class Doc42Controller implements vscode.Disposable {
     this.storage = join(context.globalStorageUri.fsPath, "tools", "doc42");
     this.outputRoot = join((context.storageUri ?? context.globalStorageUri).fsPath, "doc42-results");
     this.preview = new Doc42Preview(context.extensionUri, this.outputRoot,
-      (result, enabled) => enabled ? this.startLive(result) : this.stopLive(),
-      (result, live) => this.chooseAndRun("build", result.project, undefined, { live, switchDocument: true }),
+      (result, name) => this.chooseAndRun("build", result.project, { name }, { live: true, switchDocument: true }),
       () => {
         this.stopLive();
         for (const directory of this.liveOutputs.splice(0)) void rm(directory, { recursive: true, force: true }).catch(() => {});
@@ -180,7 +194,11 @@ class Doc42Controller implements vscode.Disposable {
       restricted.iconPath = new vscode.ThemeIcon("shield");
       return [restricted, guide];
     }
-    const install = await this.find(signal);
+    if (!this.installation || Date.now() >= this.installation.expires) {
+      void this.find(signal).catch(() => {});
+      if (!this.installation) return [this.loadingItem("Finding Doc42…"), guide];
+    }
+    const install = this.installation.result;
     if (!install.compatible) {
       const last = this.folders.some(folder => this.lastResults(folder.uri.fsPath).length)
         ? [toolAction("Open last build…", command.open, "file-pdf")] : [];
@@ -197,21 +215,24 @@ class Doc42Controller implements vscode.Disposable {
     if (folders.length === 0) {
       projects = [new vscode.TreeItem("Open a model project folder to find documents")];
     } else if (folders.length === 1) {
-      projects = await this.projectActions(folders[0], executable, signal);
+      projects = this.projectActions(folders[0]);
     } else {
       projects = folders.map(folder => {
         const item = new ToolGroup(folder.name, "folder", folder === activeFolder,
-          signal => this.projectActions(folder, executable, signal));
+          async () => this.projectActions(folder));
         item.id = `doc42-project:${folder.uri.toString()}`;
         item.tooltip = folder.uri.fsPath;
         return item;
       });
     }
-    return [...projects, await access, guide];
+    return [...projects, access, guide];
   }
 
   refreshAccess(): void {
     this.access = undefined;
+    this.installation = undefined;
+    this.installationRequest = undefined;
+    this.invalidateCatalogs();
   }
 
   async checkToken(): Promise<string | undefined> {
@@ -234,14 +255,17 @@ class Doc42Controller implements vscode.Disposable {
     return result.label;
   }
 
-  private async accessStatus(executable: string): Promise<vscode.TreeItem> {
+  private accessStatus(executable: string): vscode.TreeItem {
     // Model-file edits can refresh the tree often. Doc42 owns the signed license cache.
     if (this.access?.executable !== executable || Date.now() >= this.access.expires) {
       const usable = runDoc42(executable, ["license"], { signal: this.lifetime.signal, timeout: 5000 })
         .then(result => result.exitCode === 0, () => false);
-      this.access = { executable, expires: Date.now() + 60_000, usable };
+      const access = { executable, expires: Date.now() + 60_000, usable, verified: undefined as boolean | undefined };
+      this.access = access;
+      void usable.then(verified => { access.verified = verified; this.liveValidity.fire(); });
     }
-    if (await this.access.usable) {
+    if (this.access.verified === undefined) return this.loadingItem("Checking Doc42 access…");
+    if (this.access.verified) {
       const item = new vscode.TreeItem("Doc42 access verified");
       item.iconPath = new vscode.ThemeIcon("pass");
       return item;
@@ -251,58 +275,17 @@ class Doc42Controller implements vscode.Disposable {
     return item;
   }
 
-  private async projectActions(folder: vscode.WorkspaceFolder, executable: string, signal: AbortSignal): Promise<vscode.TreeItem[]> {
-    const project = this.project(folder);
-    const { root } = project;
-    const actions: vscode.TreeItem[] = [];
+  private projectActions(folder: vscode.WorkspaceFolder): vscode.TreeItem[] {
+    const root = folder.uri.fsPath;
     const checkProject = toolAction("Check project", command.check, "checklist", root, true);
     const addDocument = toolAction("Add a Doc42 document…", command.addDocumentGuide, "link-external");
+    const viewer = toolAction("Open Doc42 Viewer", command.live, "open-preview", root);
+    viewer.tooltip = "Open Doc42 Viewer beside the editor. Switch documents and export PDFs in the viewer.";
+    const actions = [viewer, toolAction("Generate All PDFs", command.generateAll, "play", root), checkProject];
     if (this.lastResults(root).length) {
       actions.push(toolAction("Open last build…", command.open, "file-pdf", root));
     }
-    let documents: Doc42Document[];
-    let diagnostics: CheckReport | undefined;
-    try {
-      documents = await this.list(executable, project, signal);
-      if (documents.length === 0) {
-        diagnostics = await this.readCheckReport(executable, root, this.modelArgs(project), signal);
-        documents = diagnostics.documents;
-      }
-    } catch (error) {
-      signal.throwIfAborted();
-      const status = new vscode.TreeItem("Could not scan for Doc42 documents");
-      status.iconPath = new vscode.ThemeIcon("warning");
-      status.tooltip = error instanceof Error ? error.message : String(error);
-      return [status, checkProject, addDocument, ...actions];
-    }
-    if (!documents.length) {
-      const status = new vscode.TreeItem(
-        diagnostics?.errors ? "Doc42 discovery found model errors" : "No Doc42 documents found",
-      );
-      if (diagnostics && (diagnostics.errors > 0 || diagnostics.warnings > 0)) {
-        status.description = `${diagnostics.errors} errors, ${diagnostics.warnings} warnings`;
-        status.iconPath = new vscode.ThemeIcon("warning");
-        status.tooltip = "Doc42 found model diagnostics during discovery. Use Check project to review them.";
-        return [status, checkProject, addDocument, ...actions];
-      }
-      return [status, addDocument, checkProject, ...actions];
-    }
-    const entries = documents.map(document => {
-      const label = doc42DocumentLabel(document);
-      const item = toolAction(label, command.generate, "play", root, document.qualified_name);
-      item.id = `doc42-document:${JSON.stringify([root, document.qualified_name])}`;
-      const details = this.documentDetails(document);
-      item.description = details;
-      item.tooltip = [`Generate PDF for ${label}`, details, document.qualified_name,
-        "Enable Live Preview in the PDF toolbar for automatic updates."].filter(Boolean).join("\n");
-      return item;
-    });
-    const livePreview = toolAction("Live Preview…", command.live, "sync", root);
-    livePreview.tooltip = "Open a document beside the editor and automatically regenerate its PDF as project inputs change.";
-    return [
-      livePreview, toolAction("Generate All", command.generateAll, "play", root),
-      ...entries, toolAction("Check document…", command.check, "checklist", root), ...actions,
-    ];
+    return [...actions, addDocument];
   }
 
   async install(): Promise<void> {
@@ -316,6 +299,7 @@ class Doc42Controller implements vscode.Disposable {
         if ((await this.find(signal)).compatible) return;
         progress.report({ message: `Downloading Doc42 ${DOC42_VERSION}…` });
         await installDoc42(this.storage, signal, message => progress.report({ message }));
+        this.refreshAccess();
         void vscode.window.showInformationMessage(`Doc42 ${DOC42_VERSION} is ready to use.`);
       });
     });
@@ -335,24 +319,36 @@ class Doc42Controller implements vscode.Disposable {
       const column = this.preview.column;
       const project = await this.selectProject(root);
       if (!project) return;
+      if (live && switchDocument && selection && selection !== "all" && this.nativeSelection?.root === project.root) {
+        this.nativeSelection.select(selection.name);
+        return;
+      }
+      if (live && !selection && this.preview.project === project.root) {
+        this.preview.reveal();
+        if (this.liveSession) return;
+        if (this.preview.documentName) selection = { name: this.preview.documentName };
+      }
       const installation = await this.requireInstallation(this.lifetime.signal);
       const native = live && mode === "build" && installation.editorProtocol;
       if (!native && !await this.saveProjectEdits(project)) return;
-      const selected = selection ?? await this.chooseDocument(installation.path, project, mode,
-        switchDocument ? "switch" : live ? "live" : undefined);
-      if (!selected || (!native && !selection && !await this.saveProjectEdits(project))) return;
-      if (native && selected !== "all") {
-        const licensed = await this.progress("Checking Doc42 access", signal => runDoc42(installation.path, ["license"], { signal }));
+      const autoSelect = native && installation.defaultDocumentSelection && selection === undefined;
+      const selected = selection ?? (autoSelect ? undefined : await this.chooseDocument(installation.path, project, mode,
+        live ? "live" : undefined));
+      if (native && (autoSelect || selected && selected !== "all")) {
+        const licensed = this.access?.executable === installation.path && this.access.verified && Date.now() < this.access.expires
+          ? { exitCode: 0, stdout: "", stderr: "" }
+          : await this.progress("Checking Doc42 access", signal => runDoc42(installation.path, ["license"], { signal }));
         if (!licensed) return;
-        this.access = { executable: installation.path, expires: Date.now() + 60_000, usable: Promise.resolve(licensed.exitCode === 0) };
+        this.access = { executable: installation.path, expires: Date.now() + 60_000, usable: Promise.resolve(licensed.exitCode === 0), verified: licensed.exitCode === 0 };
         if (licensed.exitCode !== 0) {
           const action = await vscode.window.showErrorMessage(licensed.stderr.trim() || "Doc42 needs an active Elan8 license.", enterElan8TokenLabel, plansLabel);
           if (action === plansLabel) { await vscode.commands.executeCommand(command.plans); return; }
           if (action !== enterElan8TokenLabel || !await this.saveApiToken()) return;
         }
-        this.startNative(project, selected.name, installation, column);
+        this.startNative(project, selected && selected !== "all" ? selected.name : undefined, installation, column);
         return;
       }
+      if (!selected || (!native && !selection && !await this.saveProjectEdits(project))) return;
       const args = this.modelArgs(project);
       const checkArgs = selected === "all" ? args : [...args, "--doc", selected.name];
       let report = await this.check(installation.path, project.root, checkArgs);
@@ -370,7 +366,7 @@ class Doc42Controller implements vscode.Disposable {
         runDoc42(installation.path, ["license"], { signal }),
       );
       if (!licensed) return;
-      this.access = { executable: installation.path, expires: Date.now() + 60_000, usable: Promise.resolve(licensed.exitCode === 0) };
+      this.access = { executable: installation.path, expires: Date.now() + 60_000, usable: Promise.resolve(licensed.exitCode === 0), verified: licensed.exitCode === 0 };
       if (licensed.exitCode !== 0) {
         const action = await vscode.window.showErrorMessage(
           licensed.stderr.trim() || "Doc42 needs an active Elan8 license to generate PDFs.",
@@ -402,7 +398,7 @@ class Doc42Controller implements vscode.Disposable {
       const results = await this.progress(label, signal =>
         this.generate(installation.path, project, buildArgs, names, checked, signal),
       );
-      if (results) await this.openResults(results, live, column);
+      if (results) await this.openResults(results, { column });
     });
   }
 
@@ -411,11 +407,11 @@ class Doc42Controller implements vscode.Disposable {
     await this.exclusive(async () => {
       const project = await this.selectProject(root, true);
       if (!project) return;
-      await this.openResults(this.lastResults(project.root));
+      await this.openResults(this.lastResults(project.root), { historical: true });
     });
   }
 
-  private async openResults(results: Doc42Result[], live = false, column?: vscode.ViewColumn): Promise<void> {
+  private async openResults(results: Doc42Result[], options: { column?: vscode.ViewColumn; historical?: boolean } = {}): Promise<void> {
     const result = results.length === 1 ? results[0] : (await vscode.window.showQuickPick(
       results.map(result => ({ label: result.title, description: basename(result.file), result })),
       { title: "Open a generated Doc42 PDF" },
@@ -424,29 +420,52 @@ class Doc42Controller implements vscode.Disposable {
     if (!await stat(result.file).then(file => file.isFile(), () => false)) {
       throw new Error("The generated PDF is no longer available. Generate it again.");
     }
-    this.preview.open(result, column);
-    if (live) this.startLive(result);
+    if (options.historical) {
+      if (!await vscode.env.openExternal(vscode.Uri.file(result.file))) {
+        throw new Error("No external PDF viewer could be opened.");
+      }
+      return;
+    }
+    this.preview.open(result, options.column);
+    this.showCatalog(result.project);
+    this.startLive(result);
   }
 
   private stopLive(): void {
     this.liveSession?.dispose();
     this.liveSession = undefined;
-    this.preview.setLive(false);
+    this.nativeSelection = undefined;
+    if (this.nativeCatalogRoot) {
+      this.catalogs.get(this.nativeCatalogRoot)?.abort?.abort();
+      this.catalogs.delete(this.nativeCatalogRoot);
+      this.nativeCatalogRoot = undefined;
+      this.liveValidity.fire();
+    }
   }
 
   private startLive(result: Doc42Result): void {
     this.stopLive();
     const folder = this.folders.find(folder => folder.uri.fsPath === result.project);
-    if (!result.name || !folder || !this.trusted || !this.supported) return;
+    if (!folder || !this.trusted || !this.supported) {
+      this.preview.setLiveStatus("Stale · Project is no longer available for live preview");
+      return;
+    }
     const abort = new AbortController();
     this.liveSession = { dispose: () => abort.abort() };
-    this.preview.setLive(true);
+    this.preview.setLiveStatus("Updating PDF…");
     void this.requireInstallation(abort.signal).then(installation => {
       if (abort.signal.aborted) return;
-      if (installation.editorProtocol) this.startNative(this.project(folder), result.name!, installation);
-      else this.startSavedLive(result);
+      if (installation.editorProtocol && (result.name || installation.defaultDocumentSelection)) this.startNative(this.project(folder), result.name, installation);
+      else if (result.name) this.startSavedLive(result);
+      else {
+        this.stopLive();
+        this.preview.setLiveStatus("Stale · The document is unavailable for live preview");
+      }
     }).catch(error => {
-      if (!abort.signal.aborted) this.preview.setLiveStatus(`Stale · ${error instanceof Error ? error.message : String(error)}`);
+      if (!abort.signal.aborted) {
+        this.stopLive();
+        this.preview.setLiveStatus(`Stale · ${error instanceof Error ? error.message : String(error)}`);
+      }
     });
   }
 
@@ -454,21 +473,31 @@ class Doc42Controller implements vscode.Disposable {
     this.stopLive();
     const name = result.name;
     const folder = this.folders.find(folder => folder.uri.fsPath === result.project);
-    if (!name || !folder || !this.trusted || !this.supported) return;
-    this.preview.setLive(true);
+    if (!name || !folder || !this.trusted || !this.supported) {
+      this.preview.setLiveStatus("Stale · Project is no longer available for live preview");
+      return;
+    }
+    this.preview.setLiveStatus("Updating PDF…");
     let failed = false;
+    let libraries = this.project(folder).libraries;
+    const unsaved = () => vscode.workspace.textDocuments.some(document => document.isDirty && document.uri.scheme === "file"
+      && [result.project, ...libraries].some(root => containsPath(root, document.fileName)));
+    const unsavedStatus = "Stale · Save project edits to update the PDF with this Doc42 version";
+    let wasDirty = unsaved();
     const build = new Doc42LiveBuild<BuiltPdfs>({
       build: async signal => {
         const project = this.project(folder);
         const declared = await this.projectLibraryPaths(project.root, signal);
-        await watcher.update([...project.libraries, ...declared], signal);
+        libraries = [...project.libraries, ...declared];
+        await watcher.update(libraries, signal);
         const installation = await this.requireInstallation(signal);
         const args = [...this.modelArgs(project), "--doc", name];
         return this.buildPdfs(installation.path, project, args, [name], signal);
       },
       publish: built => {
         this.liveOutputs.push(built.run);
-        this.preview.update(built.results[0], built.warnings ? `Current · ${built.warnings} warning(s)` : "Current");
+        this.preview.update(built.results[0], unsaved() ? unsavedStatus
+          : built.warnings ? `Current · saved files · ${built.warnings} warning(s)` : "Current · saved files");
         this.cleanLiveOutputs();
         if (failed) {
           failed = false;
@@ -486,36 +515,75 @@ class Doc42Controller implements vscode.Disposable {
       },
     });
     const watcher = new Doc42InputWatcher(folder.uri.fsPath, this.outputRoot, () => build.request());
+    const updateDirtyState = () => {
+      const dirty = unsaved();
+      if (dirty && !wasDirty) this.preview.setLiveStatus(unsavedStatus);
+      if (!dirty && wasDirty) build.request();
+      wasDirty = dirty;
+    };
+    const editorChanges = [
+      vscode.workspace.onDidChangeTextDocument(updateDirtyState),
+      vscode.workspace.onDidSaveTextDocument(updateDirtyState),
+      vscode.workspace.onDidOpenTextDocument(updateDirtyState),
+      vscode.workspace.onDidCloseTextDocument(updateDirtyState),
+    ];
     const configuration = vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration("spec42.libraryPaths", folder.uri) || event.affectsConfiguration("spec42.doc42.libraryPaths", folder.uri)) {
         build.request();
       }
     });
     const folders = vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      if (!this.folders.some(item => item.uri.fsPath === result.project)) this.stopLive();
+      if (!this.folders.some(item => item.uri.fsPath === result.project)) {
+        this.stopLive();
+        this.preview.setLiveStatus("Stale · Project folder is no longer open");
+      }
     });
     this.liveSession = { dispose: () => {
       build.dispose();
       configuration.dispose();
       folders.dispose();
       watcher.dispose();
+      for (const subscription of editorChanges) subscription.dispose();
     } };
     build.request();
   }
 
-  private startNative(project: Project, name: string, installation: Doc42Installation, column?: vscode.ViewColumn): void {
+  private startNative(project: Project, name: string | undefined, installation: Doc42Installation, column?: vscode.ViewColumn): void {
+    const catalog = this.catalogs.get(project.root);
     this.stopLive();
-    if (!this.preview.isOpen) this.preview.open({ project: project.root, name, title: name, file: "" }, column);
-    this.preview.setLive(true);
+    if (catalog?.documents && catalog.key === this.catalogKey(installation.path, project)) {
+      this.catalogs.set(project.root, { key: catalog.key, documents: catalog.documents, diagnostics: catalog.diagnostics });
+    }
+    if (!this.preview.isOpen || this.preview.project !== project.root) {
+      this.preview.open({ project: project.root, name, title: name ?? "Doc42 Viewer", file: "" }, column);
+    }
+    if (name) this.preview.selectDocument(project.root, name);
+    this.showCatalog(project.root);
+    this.preview.setLiveStatus("Updating PDF…");
+    if (installation.documentCatalog) this.nativeCatalogRoot = project.root;
     let disposed = false;
     let process: Doc42EditorProcess | undefined;
     let failed = false;
     let dirtyPaths = new Set<string>();
+    if (installation.documentSelection) this.nativeSelection = {
+      root: project.root,
+      select: selected => {
+        name = selected;
+        this.preview.selectDocument(project.root, name);
+        this.preview.setLiveStatus("Updating PDF…");
+        process?.request();
+      },
+    };
     const subscriptions: vscode.Disposable[] = [];
     const reportFailure = (error: unknown) => {
       if (disposed) return;
       this.preview.setLiveStatus(`Stale · ${error instanceof Error ? error.message : String(error)}`);
       if (!failed) { failed = true; this.liveValidity.fire(); }
+    };
+    const transportFailure = (error: unknown) => {
+      if (disposed) return;
+      reportFailure(error);
+      this.stopLive();
     };
     this.liveSession = { dispose: () => {
       disposed = true;
@@ -526,8 +594,20 @@ class Doc42Controller implements vscode.Disposable {
       && containsPath(project.root, document.fileName) && !containsPath(this.outputRoot, document.fileName)
       && !relative(project.root, document.fileName).split(sep).includes(".git");
     const publish = async (event: WatchEvent, current: () => boolean, nativeRun: string) => {
+      if (!name && current() && !disposed && event.document_catalog?.length) {
+        name = event.state === "current" ? event.documents[0]?.qualified_name : event.document_catalog[0].qualified_name;
+        if (name) this.preview.selectDocument(project.root, name);
+      }
+      if (event.document_catalog && current() && !disposed
+        && (this.catalogs.get(project.root)?.key !== this.catalogKey(installation.path, project)
+          || JSON.stringify(this.catalogs.get(project.root)?.documents) !== JSON.stringify(event.document_catalog))) {
+        this.catalogs.get(project.root)?.abort?.abort();
+        this.catalogs.set(project.root, { key: this.catalogKey(installation.path, project), documents: event.document_catalog });
+        this.showCatalog(project.root);
+        this.liveValidity.fire();
+      }
       if (event.state === "building" || event.state === "superseded") {
-        this.preview.setLiveStatus("Updating unsaved edits…");
+        this.preview.setLiveStatus("Updating PDF…");
         return;
       }
       if (event.state === "failed") {
@@ -535,9 +615,11 @@ class Doc42Controller implements vscode.Disposable {
         return;
       }
       if (event.state !== "current") return;
+      if (!name) throw new Error("Doc42 did not select a document.");
+      const selectedName = name;
       const warnings = event.diagnostics.filter(item => item.severity === "warning").length;
       const manifest = { documents: event.documents, errors: event.diagnostics.filter(item => item.severity === "error").length, warnings };
-      const built = await readBuiltPdfs({ stdout: JSON.stringify(manifest), stderr: "", exitCode: 0 }, project.root, nativeRun, [name]);
+      const built = await readBuiltPdfs({ stdout: JSON.stringify(manifest), stderr: "", exitCode: 0 }, project.root, nativeRun, [selectedName]);
       if (!current() || disposed) return;
       const run = await mkdtemp(join(this.outputRoot, "build-"));
       const document = built.documents[0];
@@ -550,7 +632,7 @@ class Doc42Controller implements vscode.Disposable {
         throw error;
       }
       this.liveOutputs.push(run);
-      this.preview.update({ file, title: doc42DocumentLabel(document), project: project.root, name, sources: document.sources },
+      this.preview.update({ file, title: doc42DocumentLabel(document), project: project.root, name: selectedName, sources: document.sources },
         warnings ? `Current · ${warnings} warning(s)` : "Current · live edits");
       this.cleanLiveOutputs();
       if (failed) { failed = false; this.liveValidity.fire(); }
@@ -560,16 +642,17 @@ class Doc42Controller implements vscode.Disposable {
       const run = await mkdtemp(join(this.outputRoot, "watch-"));
       if (disposed) { await rm(run, { recursive: true, force: true }); return; }
       process = new Doc42EditorProcess(installation.path,
-        ["watch", ...this.modelArgs(project), "--doc", name, "--out", run, "--editor"], project.root, {
+        ["watch", ...this.modelArgs(project), ...(name ? ["--doc", name] : []), "--out", run, "--editor"], project.root, {
+          document: installation.documentSelection ? () => name : undefined,
           files: () => {
             const files = vscode.workspace.textDocuments.filter(document => document.isDirty && relevant(document))
               .map(document => ({ path: document.fileName, text: document.getText() }));
             dirtyPaths = new Set(files.map(file => file.path));
             return files;
           },
-          updating: () => this.preview.setLiveStatus("Updating unsaved edits…"),
+          updating: () => this.preview.setLiveStatus("Updating PDF…"),
           event: (event, current) => { void publish(event, current, run).catch(error => { if (current()) reportFailure(error); }); },
-          failed: reportFailure,
+          failed: transportFailure,
           closed: () => { void rm(run, { recursive: true, force: true }).catch(() => {}); },
         });
       const request = (document: vscode.TextDocument) => {
@@ -583,7 +666,10 @@ class Doc42Controller implements vscode.Disposable {
         vscode.workspace.onDidOpenTextDocument(request),
         vscode.workspace.onDidCloseTextDocument(request),
         vscode.workspace.onDidChangeWorkspaceFolders(() => {
-          if (!this.folders.some(folder => folder.uri.fsPath === project.root)) this.stopLive();
+          if (!this.folders.some(folder => folder.uri.fsPath === project.root)) {
+            this.stopLive();
+            this.preview.setLiveStatus("Stale · Project folder is no longer open");
+          }
         }),
         vscode.workspace.onDidChangeConfiguration(event => {
           const folder = this.folders.find(item => item.uri.fsPath === project.root);
@@ -593,7 +679,7 @@ class Doc42Controller implements vscode.Disposable {
         }),
       );
       process.request();
-    })().catch(reportFailure);
+    })().catch(transportFailure);
   }
 
   private async projectLibraryPaths(root: string, signal: AbortSignal): Promise<string[]> {
@@ -639,8 +725,22 @@ class Doc42Controller implements vscode.Disposable {
     return false;
   }
 
-  private find(signal: AbortSignal) {
-    return findDoc42(this.storage, this.folders.map(folder => folder.uri.fsPath), signal);
+  private async find(signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (this.installation && Date.now() < this.installation.expires) return this.installation.result;
+    if (!this.installationRequest) {
+      const request = findDoc42(this.storage, this.folders.map(folder => folder.uri.fsPath), this.lifetime.signal);
+      this.installationRequest = request;
+      void request.then(result => {
+        if (this.installationRequest !== request) return;
+        this.installation = { result, expires: Date.now() + 60_000 };
+        this.installationRequest = undefined;
+        this.liveValidity.fire();
+      }, () => { if (this.installationRequest === request) this.installationRequest = undefined; });
+    }
+    const result = await this.installationRequest;
+    signal.throwIfAborted();
+    return result;
   }
 
   private async requireInstallation(signal: AbortSignal) {
@@ -723,8 +823,83 @@ class Doc42Controller implements vscode.Disposable {
     }));
   }
 
-  private async chooseDocument(executable: string, project: Project, mode: "build" | "check", preview?: "live" | "switch"): Promise<Selection | undefined> {
-    const documents = await this.progress("Finding Doc42 documents", signal => this.list(executable, project, signal));
+  private loadingItem(label: string): vscode.TreeItem {
+    const item = new vscode.TreeItem(label);
+    item.iconPath = new vscode.ThemeIcon("loading~spin");
+    return item;
+  }
+
+  invalidateCatalogs(): void {
+    for (const root of this.catalogs.keys()) {
+      if (root !== this.nativeCatalogRoot) {
+        this.catalogs.get(root)?.abort?.abort();
+        this.catalogs.delete(root);
+      }
+    }
+  }
+
+  refreshPreviewCatalog(): void {
+    const root = this.preview.project;
+    const folder = this.folders.find(folder => folder.uri.fsPath === root);
+    const installation = this.installation?.result.compatible;
+    if (folder && installation && root !== this.nativeCatalogRoot) this.catalog(installation.path, this.project(folder));
+  }
+
+  private catalogKey(executable: string, project: Project): string {
+    return JSON.stringify([executable, project.libraries]);
+  }
+
+  private showCatalog(root: string): void {
+    const catalog = this.catalogs.get(root);
+    if (catalog?.documents) this.preview.setDocuments(root, catalog.documents);
+  }
+
+  private catalog(executable: string, project: Project): DocumentCatalog {
+    const key = this.catalogKey(executable, project);
+    const existing = this.catalogs.get(project.root);
+    if (existing?.key === key) return existing;
+    if (this.nativeCatalogRoot === project.root) return existing ?? { key };
+    existing?.abort?.abort();
+    const entry: DocumentCatalog = { key };
+    const abort = new AbortController();
+    entry.abort = abort;
+    const signal = AbortSignal.any([abort.signal, this.lifetime.signal]);
+    this.catalogs.set(project.root, entry);
+    entry.request = (async () => {
+      try {
+        let documents = await this.list(executable, project, signal);
+        if (!documents.length) {
+          entry.diagnostics = await this.readCheckReport(executable, project.root, this.modelArgs(project), signal);
+          documents = entry.diagnostics.documents;
+        }
+        entry.documents = documents;
+      } catch (error) {
+        entry.error = error instanceof Error ? error.message : String(error);
+      } finally {
+        entry.request = undefined;
+        entry.abort = undefined;
+        if (this.catalogs.get(project.root) === entry && !this.lifetime.signal.aborted) {
+          this.showCatalog(project.root);
+          this.liveValidity.fire();
+        }
+      }
+    })();
+    return entry;
+  }
+
+  private async chooseDocument(executable: string, project: Project, mode: "build" | "check", preview?: "live"): Promise<Selection | undefined> {
+    let catalog = this.catalog(executable, project);
+    while (catalog.request) {
+      const completed = await this.progress("Finding Doc42 documents", async signal => {
+        await catalog.request;
+        signal.throwIfAborted();
+        return true;
+      });
+      if (!completed) return;
+      catalog = this.catalog(executable, project);
+    }
+    if (catalog.error) throw new Error(catalog.error);
+    const documents = catalog.documents;
     if (!documents) return;
     if (!documents.length) {
       if (mode === "check") {
@@ -738,6 +913,7 @@ class Doc42Controller implements vscode.Disposable {
       await this.showAddDocumentGuide();
       return;
     }
+    if (preview === "live") return { name: documents[0].qualified_name };
     const items = documents.map(document => ({
       label: doc42DocumentLabel(document),
       description: this.documentDetails(document),
@@ -748,8 +924,7 @@ class Doc42Controller implements vscode.Disposable {
       items.unshift({ label: "Generate All", description: "", detail: "", selection: "all" });
     }
     return (await vscode.window.showQuickPick(items, {
-      title: preview === "switch" ? "Switch Doc42 document" : preview === "live" ? "Live preview a Doc42 document"
-        : mode === "build" ? "Generate Doc42 PDFs" : "Check a Doc42 document",
+      title: mode === "build" ? "Generate Doc42 PDFs" : "Check a Doc42 document",
       matchOnDetail: true,
     }))?.selection;
   }
