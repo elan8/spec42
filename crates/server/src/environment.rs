@@ -159,6 +159,16 @@ fn resolve_environment_with_dirs(
 
 /// Build a [`Spec42Engine`] from CLI configuration without duplicating catalog resolution.
 pub fn build_engine(cli: &Cli) -> Result<Spec42Engine, String> {
+    build_configured_engine(cli, false)
+}
+
+/// Like [`build_engine`], for a caller that publishes once: the engine does not keep lowering
+/// products for a later publication.
+pub(crate) fn build_engine_releasing_lowering(cli: &Cli) -> Result<Spec42Engine, String> {
+    build_configured_engine(cli, true)
+}
+
+fn build_configured_engine(cli: &Cli, release_lowering: bool) -> Result<Spec42Engine, String> {
     let project_dirs = project_dirs()?;
     let config_dir = std::env::var_os("SPEC42_CONFIG_DIR")
         .map(PathBuf::from)
@@ -168,13 +178,14 @@ pub fn build_engine(cli: &Cli) -> Result<Spec42Engine, String> {
         .map(PathBuf::from)
         .map(|path| canonicalize_lossy(path.as_path()))
         .unwrap_or_else(|| project_dirs.data_local_dir().to_path_buf());
-    build_engine_with_dirs(cli, config_dir, data_dir)
+    build_engine_with_dirs(cli, config_dir, data_dir, release_lowering)
 }
 
 fn build_engine_with_dirs(
     cli: &Cli,
     config_dir: PathBuf,
     data_dir: PathBuf,
+    release_lowering: bool,
 ) -> Result<Spec42Engine, String> {
     let explicit_config_path = cli
         .config_path
@@ -204,6 +215,7 @@ fn build_engine_with_dirs(
         standard_library,
     )?;
     EngineBuilder::from_request(request)
+        .release_lowering(release_lowering)
         .build()
         .map_err(|error| error.to_string())
 }

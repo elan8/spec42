@@ -458,6 +458,8 @@ pub struct BuildRequest {
     /// service handles, and the only trace a consumer sees is the counted facts on
     /// [`BuildMeasurements`].
     lowering: Option<std::sync::Arc<lower::memo::LoweringMemo>>,
+    /// Empty `lowering` once this build has spliced its documents.
+    release_lowering: bool,
     cancellation: Option<publication::BuildCancellation>,
 }
 
@@ -611,6 +613,7 @@ impl BuildRequest {
             },
             syntax: None,
             lowering: None,
+            release_lowering: false,
             cancellation: None,
         })
     }
@@ -626,6 +629,12 @@ impl BuildRequest {
     /// reuse cannot change what is built.
     pub(crate) fn with_lowering(mut self, memo: std::sync::Arc<lower::memo::LoweringMemo>) -> Self {
         self.lowering = Some(memo);
+        self
+    }
+
+    /// Whether to empty the lowering memo once this build has spliced its documents.
+    pub(crate) fn releasing_lowering(mut self, release: bool) -> Self {
+        self.release_lowering = release;
         self
     }
 
@@ -866,6 +875,7 @@ fn build_parts(
             &request.reported,
             pipeline::BuildControls {
                 lowering_memo: request.lowering.as_deref(),
+                release_lowering: request.release_lowering,
                 cancellation: request.cancellation.as_ref(),
             },
         )?;

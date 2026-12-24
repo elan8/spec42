@@ -113,6 +113,16 @@ impl PublicationService {
         }
     }
 
+    /// A service that does not keep lowering products between publications: less memory while a
+    /// publication resolves, and more work for the next one. Published models are the same.
+    pub fn releasing_lowering(syntax: &SyntaxService) -> Self {
+        Self {
+            inner: Arc::new(PublicationAuthority::releasing_lowering(Arc::clone(
+                syntax.authority(),
+            ))),
+        }
+    }
+
     /// Publishes the exact admitted source set, reusing a solved library only when its complete
     /// canonical identity is unchanged.
     pub fn publish(
