@@ -2027,7 +2027,7 @@ mod tests {
     }
 
     /// Cursor ownership and effective-scope enumeration are indexed: growing an unrelated
-    /// package changes neither the span-tree descent nor the selected scopes' member ranges.
+    /// package changes neither the span-tree descent nor the selected scopes' merged members.
     #[test]
     fn visible_members_cost_is_independent_of_unrelated_scope_contents() {
         let thin_other = format!("package Other {{\n{}}}\n", padding(1));

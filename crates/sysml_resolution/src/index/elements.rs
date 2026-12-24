@@ -55,32 +55,32 @@ pub(crate) struct ElementFactIndex {
     /// Per-declaration ranges into `documentation_order`, not into the storage table directly:
     /// the ranges are computed for the *ordered* view, so slicing anything else would rest on the
     /// lowering happening to emit records already grouped by declaration.
-    pub(crate) documentation: Box<[(u32, u32)]>,
+    pub(crate) documentation: Box<[u32]>,
     pub(crate) documentation_order: Box<[u32]>,
-    pub(crate) feature_values: Box<[(u32, u32)]>,
+    pub(crate) feature_values: Box<[u32]>,
     pub(crate) feature_value_order: Box<[u32]>,
-    pub(crate) references: Box<[(u32, u32)]>,
+    pub(crate) references: Box<[u32]>,
     /// Reference ids ordered by source declaration, then by canonical reference order.
     pub(crate) reference_order: Box<[AuthoredReferenceId]>,
     /// Implied relationships ordered by source declaration.
-    pub(crate) implied: Box<[(u32, u32)]>,
+    pub(crate) implied: Box<[u32]>,
     pub(crate) implied_order: Box<[u32]>,
     /// Implied relationships ordered by *target* declaration.
     ///
     /// The authored direction already has [`crate::index::reverse_references::ReverseReferenceIndex`]; without this one, the
     /// relationships the resolver synthesized would be visible only from their source, so an
     /// element would be told nothing points at it when something does.
-    pub(crate) incoming_implied: Box<[(u32, u32)]>,
+    pub(crate) incoming_implied: Box<[u32]>,
     pub(crate) incoming_implied_order: Box<[u32]>,
-    pub(crate) authored_relationships: Box<[(u32, u32)]>,
+    pub(crate) authored_relationships: Box<[u32]>,
     pub(crate) authored_relationship_order: Box<[u32]>,
-    pub(crate) incoming_authored_relationships: Box<[(u32, u32)]>,
+    pub(crate) incoming_authored_relationships: Box<[u32]>,
     pub(crate) incoming_authored_relationship_order: Box<[u32]>,
     /// Per-declaration ranges into `child_order`: the declarations each one owns.
     ///
     /// Prebuilt because the alternative is a scan of every declaration in the publication per
     /// element, which makes one element's inherited-feature answer cost the size of the model.
-    pub(crate) children: Box<[(u32, u32)]>,
+    pub(crate) children: Box<[u32]>,
     /// Child declaration ids, ordered by owner and then by source position within the owner.
     pub(crate) child_order: Box<[DeclarationId]>,
     /// Each declaration's evaluation fact, as an index into the publication's evaluation table.
@@ -97,24 +97,26 @@ pub(crate) struct ElementFactIndex {
 /// Builds the contiguous per-declaration ranges of an ordered view of a record table.
 ///
 /// `owners` must be the owning declaration of each entry **in the order the view will be sliced**;
-/// the returned ranges index that view, not the underlying table.
+/// the returned ranges index that view, not the underlying table. Declaration `i`'s range is
+/// `starts[i]..starts[i + 1]`.
 pub(crate) fn ranges_by_declaration(
     declarations: usize,
     owners: impl Iterator<Item = DeclarationId>,
-) -> Box<[(u32, u32)]> {
+) -> Box<[u32]> {
     let mut counts = vec![0u32; declarations];
     for owner in owners {
         if let Some(slot) = counts.get_mut(owner.index()) {
             *slot += 1;
         }
     }
-    let mut ranges = Vec::with_capacity(declarations);
+    let mut starts = Vec::with_capacity(declarations + 1);
     let mut start = 0u32;
+    starts.push(start);
     for count in counts {
-        ranges.push((start, start + count));
         start += count;
+        starts.push(start);
     }
-    ranges.into_boxed_slice()
+    starts.into_boxed_slice()
 }
 
 /// What makes one effective feature shadow another: the authored name, or -- for an anonymous
@@ -298,12 +300,12 @@ impl ElementFactIndex {
 
 pub(crate) fn slice_range<'a, T>(
     entries: &'a [T],
-    ranges: &[(u32, u32)],
+    starts: &[u32],
     declaration: DeclarationId,
 ) -> &'a [T] {
-    match ranges.get(declaration.index()) {
-        Some((start, end)) => {
-            let slice = &entries[*start as usize..*end as usize];
+    match crate::resolve::names::row_bounds(starts, declaration.index()) {
+        Some(row) => {
+            let slice = &entries[row];
             // The range lookup plus the entries the caller will read: this declaration's own
             // facts, and never another's.
             record_visited_index_entries(1 + slice.len());

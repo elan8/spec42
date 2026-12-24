@@ -901,16 +901,22 @@ impl ResolvedSemanticModel {
             if scopes.len() > 1 {
                 let candidates = scopes
                     .into_iter()
-                    .map(|scope| self.visible_member_records(&self.qualified_members(scope)))
+                    .map(|scope| self.visible_member_records(self.qualified_members(scope)))
                     .collect::<Vec<_>>()
                     .into_boxed_slice();
                 return self.query_outcome(QueryAnswer::Ambiguous(candidates));
             }
             ids.extend(self.qualified_members(scopes[0]));
         } else {
+            let scopes = crate::resolve::names::EffectiveScopes::new(
+                &self.direct_names,
+                &self.effective_imports,
+                &self.resolution.inherited_names,
+            );
             let mut scope = owner;
             loop {
-                ids.extend_from_slice(self.effective_scopes.members(scope));
+                // `visible_member_records` sorts and deduplicates all scopes together.
+                scopes.append_members(scope, &mut ids);
                 let Some(current) = scope else {
                     break;
                 };
@@ -920,7 +926,7 @@ impl ResolvedSemanticModel {
                     .and_then(|declaration| declaration.owner);
             }
         }
-        let members = self.visible_member_records(&ids);
+        let members = self.visible_member_records(ids);
         self.query_outcome(QueryAnswer::Resolved(members))
     }
 
@@ -962,8 +968,7 @@ impl ResolvedSemanticModel {
     /// Nothing is materialised: the result carries handles, and every string a caller reads is a
     /// slice of a blob this publication already holds. The filter keeps exactly the declarations
     /// whose facts are all settled, which is what makes [`VisibleMemberRef`]'s accessors total.
-    pub(crate) fn visible_member_records(&self, ids: &[DeclarationId]) -> VisibleMembers<'_> {
-        let mut ids = ids.to_vec();
+    pub(crate) fn visible_member_records(&self, mut ids: Vec<DeclarationId>) -> VisibleMembers<'_> {
         ids.sort_unstable();
         ids.dedup();
         ids.retain(|id| {

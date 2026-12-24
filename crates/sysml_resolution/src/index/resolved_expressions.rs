@@ -39,7 +39,7 @@ use crate::model::DocumentIdx;
 use crate::model::ReferenceKind;
 use crate::model::SymbolPathId;
 use crate::pipeline::schedule::BuildSchedule;
-use crate::resolve::names::EffectiveScopeIndex;
+use crate::resolve::names::EffectiveScopes;
 use crate::resolve::results::{ResolutionError, ResolutionResults, ResolutionStatus};
 use crate::OccurrenceRole;
 use crate::QueryAnswer;
@@ -163,7 +163,7 @@ pub(crate) struct ResolvedExpressionInputs<'a> {
     pub(crate) sources: &'a ParsedSources,
     pub(crate) resolution: &'a ResolutionResults,
     pub(crate) types: &'a TypeIndex,
-    pub(crate) scopes: &'a EffectiveScopeIndex,
+    pub(crate) scopes: EffectiveScopes<'a>,
     pub(crate) direct_names: &'a crate::resolve::names::NameIndex,
     pub(crate) effective_imports: &'a crate::resolve::names::NameIndex,
 }
@@ -304,17 +304,18 @@ impl ResolvedExpressionIndex {
         let settled_ambiguous = &inputs.resolution.ambiguous_candidates[..];
         let contexts = schedule.map_init(
             0..count,
-            || (Vec::new(), settled_ambiguous.to_vec()),
-            |(contextual, ambiguous_candidates), context_index| {
+            || (Vec::new(), settled_ambiguous.to_vec(), Vec::new()),
+            |(contextual, ambiguous_candidates, members), context_index| {
             let context =
                 DeclarationId::from_index(context_index).map_err(|_| ResolutionError::Capacity)?;
-            let members = inputs.scopes.members(Some(context));
-            if !members
-                .iter()
-                .any(|member| expression_elements[member.index()])
+            if !inputs
+                .scopes
+                .any_member(Some(context), |member| expression_elements[member.index()])
             {
                 return Ok(None);
             }
+            inputs.scopes.members_into(Some(context), members);
+            let members = &members[..];
             let substitutions = effective_substitutions(inputs.types, members, &relevant);
             for (&element, effective) in &substitutions {
                 let effective = effective.as_slice();
