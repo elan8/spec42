@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.0]
+
+- **Upgrade notes.** Diagram products stay at schema 15 and the generator ABI is unchanged, so
+  generator plugins need no rebuild. Model export is still schema 2. For a requirement that redefines another
+  (`requirement r :>> r { ... }`, `requirement redefines r { ... }`) and for the requirements inside a `satisfy` body,
+  the usage now has an authored `redefinition` relationship where it had an implied `subsetting`, the features
+  redefined inside it resolve (they carry their `effective_name` and are listed as incoming relationships of the
+  feature they redefine), and their contextual evaluations can change. A consumer that counts relationships will see
+  more of them. The bundled standard library is still the OMG SysML v2
+  **2026-05** release, and the parser is revision 7f0befa.
+- **Linux builds run on Ubuntu 22.04 and Debian 12 again.** The 0.66.0 Linux server was built on
+  an Ubuntu 24.04 runner and needed glibc 2.39, so it did not start on Ubuntu 22.04, Debian 12 or
+  RHEL 9, and the VS Code extension bundles the same server. The Linux release is now built on
+  Ubuntu 22.04 and needs glibc 2.35 or later; the release job fails if a build ever needs a newer
+  glibc. This is stated in the getting-started guide.
+- **Valid models the OMG Pilot accepts are accepted.** A use case body takes `perform` (`perform
+  action brew : Brew;`, `perform brew;`) and `view` members, `expose` works in a `ref view` inside
+  a part usage, and a calc `return` can carry both a typing and a subsetting
+  (`return y : Real :> base = 2 * x;`, in either order). Views declared in a use case now appear in
+  the diagram list. A requirement that redefines another, and a `satisfy` body that narrows the
+  requirement it satisfies, can name the features of the requirement it redefines
+  (`requirement r :>> r { attribute :>> a = ...; }`), so the OMG Annex A vehicle model has three fewer
+  false `unresolved_reference` warnings (26 to 23). Across the 96 documents of the OMG examples
+  corpus nothing else changes.
+- **Faster `spec42 check` and `spec42 model-export` on large workspaces.** Annotation and
+  specialization lookups, name and scope indexes, per-document diagnostics, source loading and
+  parsing, and what a one-shot `spec42 check` keeps in memory were reworked, and declaration facts
+  and contextual expression rows are stored compactly. On generated workspaces measured with
+  release builds (a 1,024-file, 22 MiB workspace; a 4,097-file workspace with 131,072 metadata
+  annotations; medians of three runs, as reported with these changes), `spec42 check` went from
+  116 s to 58 s and from 7.6 GiB to 5.0 GiB peak on the first, and from 37 s to 19 s and from 2.5
+  GiB to 1.7 GiB on the second. Looking up a constraint's or case's expression on a workspace of
+  131,072 constraints went from 69 s to 26 s, and `model-export` with 32,768 annotations from 160 s
+  to 94 s. The diagnostics, the export and the diagram products are unchanged. A worker pool for
+  parsing now starts with the `spec42` binary; if it cannot start, `spec42` exits with code 2.
+- **Doc42 Viewer.** **Open Doc42 Viewer** in ModelApps opens one fixed viewer tab with a compact
+  toolbar: it previews the first document and switches between documents, shows building and stale
+  states only when needed, and keeps the previous PDF while regenerating. You can navigate between the
+  PDF and the SysML, KerML or prose source it was generated from. With a Doc42 that supports native watching, the PDF also updates from
+  unsaved project model and prose buffers; with Doc42 0.8.x it previews saved files.
+- **Platform-specific VS Code packages are published automatically.** The release builds a
+  package per platform (Windows x64, Linux x64, macOS Intel and macOS Apple Silicon), checks each
+  one's contents, and publishes them to the Visual Studio Marketplace and Open VSX by trusted
+  publishing, so each package carries only its own server binary.
+- Update the zip dependency to 9.10.0. The macOS check in CI runs on `macos-15`.
+
 ## [0.66.0]
 
 - **Upgrade notes.** Diagram products stay at schema 15 and the generator ABI is unchanged, so
