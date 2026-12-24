@@ -1,9 +1,10 @@
 //! Construction-schedule parity: the sequential and the parallel schedule build one publication.
 //!
-//! The authority may distribute lowering across a thread pool (`ConstructionSchedule::Parallel`)
-//! or run it on the calling thread (`Sequential`); the schedule is an execution detail that must
-//! not be observable. This is an authority invariant, proven here once over the examples corpus
-//! and a synthetic library-plus-workspace pair -- not re-proven per fixture by the snapshot tool.
+//! The authority may distribute per-document work such as lowering and diagnostics across a
+//! thread pool (`ConstructionSchedule::Parallel`) or run it on the calling thread
+//! (`Sequential`); the schedule is an execution detail that must not be observable. This is an
+//! authority invariant, proven here once over the examples corpus and a synthetic
+//! library-plus-workspace pair -- not re-proven per fixture by the snapshot tool.
 use std::path::{Path, PathBuf};
 
 use sysml_contract::SEMANTIC_CONTRACT_VERSION;
@@ -128,4 +129,30 @@ fn a_library_and_workspace_pair_publish_the_same_under_both_schedules() {
         ),
     ];
     assert_schedules_agree(&sources);
+}
+
+#[test]
+fn diagnostics_of_several_documents_publish_the_same_under_both_schedules() {
+    let sources: Vec<_> = ["a", "b", "c", "d"]
+        .into_iter()
+        .map(|name| {
+            (
+                format!("memory://workspace/{name}.sysml"),
+                format!("package P_{name} {{ part def Thing; part def Thing; part x : Missing; }}"),
+                SourceKind::Workspace,
+            )
+        })
+        .collect();
+    assert_schedules_agree(&sources);
+    let parallel = publish(&sources, ConstructionSchedule::Parallel);
+    for (identity, _, _) in &sources {
+        let diagnostics = parallel.document_diagnostics(identity);
+        assert!(diagnostics.len() >= 2, "every document has diagnostics");
+        assert!(
+            diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.location().document() == identity),
+            "every document reports its own diagnostics"
+        );
+    }
 }

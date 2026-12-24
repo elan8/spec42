@@ -1,5 +1,6 @@
 //! Phase 8: diagnostics, decided from the assembled model and nowhere else.
 
+use crate::check::DocumentCheckBuckets;
 use crate::diagnostics::UNCODED_PARSE_ERROR;
 use crate::lower::facts::UnsupportedFamily;
 use crate::lower::storage::ParsedSources;
@@ -99,11 +100,14 @@ impl<D> SemanticModel<D> {
         sources: &ParsedSources,
         reported: &[Box<str>],
         standard_library_availability: sysml_contract::StandardLibraryAvailability,
-    ) -> Result<DerivedDiagnostics, ResolutionError> {
+        schedule: crate::pipeline::schedule::BuildSchedule,
+    ) -> Result<DerivedDiagnostics, ResolutionError>
+    where
+        D: Sync,
+    {
         let mut diagnostics = Vec::new();
         let mut by_document = vec![(0u32, 0u32); self.storage.documents.len()];
         let mut namespace_checks = std::time::Duration::ZERO;
-        let mut inherited_members = self.inherited_feature_queries();
         // Built once, then sliced per document. Every rule below asks "what did this document
         // declare", and answering that by scanning every declaration each time made the barrier
         // quadratic in the admitted corpus -- invisible while only workspace documents were
@@ -199,252 +203,282 @@ impl<D> SemanticModel<D> {
         }
         let variant_members =
             crate::resolve::usage_composition::variant_member_flags(&self.storage)?;
-        for document_index in self.reported_document_indices(reported) {
-            let document_id = DocumentIdx(document_index as u32);
-            // Preserve the source context of failures from every descendant diagnostic check.
-            (|| -> Result<(), ResolutionError> {
-                let document = &self.storage.documents[document_index];
-                let first = diagnostics.len();
+        let per_document = schedule.map_init(
+            self.reported_document_indices(reported),
+            || self.inherited_feature_queries(),
+            |inherited_members, document_index| -> Result<_, ResolutionError> {
+                let document_id = DocumentIdx(document_index as u32);
+                let mut diagnostics = Vec::new();
+                let mut namespace_checks = std::time::Duration::ZERO;
+                // Preserve the source context of failures from every descendant diagnostic check.
+                (|| -> Result<(), ResolutionError> {
+                    let document = &self.storage.documents[document_index];
+                    let first = diagnostics.len();
 
-                for error in sources.parse_errors(document_id) {
-                    let parsed = sources
-                        .parsed(document_id)
-                        .ok_or(ResolutionError::InvalidStorage)?;
-                    let range =
-                        parse_error_range(parsed, error).ok_or(ResolutionError::InvalidStorage)?;
-                    diagnostics.push(Diagnostic {
-                        payload: None,
-                        // The parser owns both the code and the sentence; neither is re-derived here.
-                        message: error.message.as_str().into(),
-                        subject: None,
-                        code: DiagnosticCode::Parser {
-                            code: match error.code.as_deref() {
-                                Some(code) => code.into(),
-                                None => UNCODED_PARSE_ERROR.into(),
+                    for error in sources.parse_errors(document_id) {
+                        let parsed = sources
+                            .parsed(document_id)
+                            .ok_or(ResolutionError::InvalidStorage)?;
+                        let range = parse_error_range(parsed, error)
+                            .ok_or(ResolutionError::InvalidStorage)?;
+                        diagnostics.push(Diagnostic {
+                            payload: None,
+                            // The parser owns both the code and the sentence; neither is re-derived here.
+                            message: error.message.as_str().into(),
+                            subject: None,
+                            code: DiagnosticCode::Parser {
+                                code: match error.code.as_deref() {
+                                    Some(code) => code.into(),
+                                    None => UNCODED_PARSE_ERROR.into(),
+                                },
+                                category: parser_diagnostic_category(error.category),
                             },
-                            category: parser_diagnostic_category(error.category),
-                        },
-                        severity: match error.severity {
-                            Some(sysml_v2_parser::DiagnosticSeverity::Warning) => {
-                                DiagnosticSeverity::Warning
-                            }
-                            Some(sysml_v2_parser::DiagnosticSeverity::Error) | None => {
-                                DiagnosticSeverity::Error
-                            }
-                        },
-                        origin: DiagnosticOrigin::Parser,
-                        location: DiagnosticLocation {
-                            document: document.identity.clone(),
-                            range,
-                        },
-                        related: Box::default(),
-                    });
-                }
+                            severity: match error.severity {
+                                Some(sysml_v2_parser::DiagnosticSeverity::Warning) => {
+                                    DiagnosticSeverity::Warning
+                                }
+                                Some(sysml_v2_parser::DiagnosticSeverity::Error) | None => {
+                                    DiagnosticSeverity::Error
+                                }
+                            },
+                            origin: DiagnosticOrigin::Parser,
+                            location: DiagnosticLocation {
+                                document: document.identity.clone(),
+                                range,
+                            },
+                            related: Box::default(),
+                        });
+                    }
 
-                for record in unsupported_by_document
-                    .get(document_index)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default()
-                {
-                    let construct = self.unsupported_construct_fact(record)?;
-                    let code = construct.code;
-                    diagnostics.push(Diagnostic {
-                        payload: None,
-                        message: code.describe().into(),
-                        subject: None,
-                        code,
-                        severity: DiagnosticSeverity::Warning,
-                        origin: DiagnosticOrigin::Semantic,
-                        location: DiagnosticLocation {
-                            document: document.identity.clone(),
-                            range: construct.range,
-                        },
-                        related: Box::default(),
-                    });
-                }
+                    for record in unsupported_by_document
+                        .get(document_index)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                    {
+                        let construct = self.unsupported_construct_fact(record)?;
+                        let code = construct.code;
+                        diagnostics.push(Diagnostic {
+                            payload: None,
+                            message: code.describe().into(),
+                            subject: None,
+                            code,
+                            severity: DiagnosticSeverity::Warning,
+                            origin: DiagnosticOrigin::Semantic,
+                            location: DiagnosticLocation {
+                                document: document.identity.clone(),
+                                range: construct.range,
+                            },
+                            related: Box::default(),
+                        });
+                    }
 
-                for &(reference_id, reference) in references_by_document
-                    .get(document_index)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default()
-                {
-                    let source = self
-                        .storage
-                        .declaration(reference.source)
-                        .ok_or(ResolutionError::InvalidStorage)?;
-                    let status = self
-                        .resolution
-                        .outcome(reference_id)
-                        .ok_or(ResolutionError::InvalidStorage)?;
-                    // Reported once, at the alias whose binding failed.
-                    if self.resolution.alias_failures.contains(&reference_id) {
-                        continue;
-                    }
-                    // Without the measurement library a unit cannot be checked at all, and its
-                    // absence is an input the workspace did not supply, not a fault at each unit.
-                    if reference.kind == ReferenceKind::QuantityUnit
-                        && self.expressions.anchors.measurement_unit.is_none()
+                    for &(reference_id, reference) in references_by_document
+                        .get(document_index)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
                     {
-                        continue;
-                    }
-                    // The unit check reports this one, with the units it could be.
-                    if reference.kind == ReferenceKind::QuantityUnit
-                        && matches!(status, ResolutionStatus::Ambiguous(_))
-                    {
-                        continue;
-                    }
-                    let Some((severity, code)) = reference_diagnostic(reference.kind, status)
-                    else {
-                        continue;
-                    };
-                    let mut related = Vec::new();
-                    let authored_target = self.authored_path(reference.path);
-                    // The settled outcome decides the diagnostic. Its source span supplies the
-                    // spelling for display, including quotes, chain separators and import suffixes.
-                    let spelling = sources
-                        .parsed(document_id)
-                        .and_then(|parsed| parsed.source.slice(&reference.span))
-                        .map(message_spelling)
-                        .filter(|spelling| !spelling.is_empty())
-                        .unwrap_or_else(|| authored_target.to_string());
-                    let mut message = reference_message(
-                        &code,
-                        reference.kind,
-                        &spelling,
-                        source.owner.and_then(|owner| self.effective_name(owner)),
-                    );
-                    if matches!(status, ResolutionStatus::Unresolved) {
-                        if let Some((hidden, visibility)) =
-                            self.hidden_qualified_segment(reference)?
+                        let source = self
+                            .storage
+                            .declaration(reference.source)
+                            .ok_or(ResolutionError::InvalidStorage)?;
+                        let status = self
+                            .resolution
+                            .outcome(reference_id)
+                            .ok_or(ResolutionError::InvalidStorage)?;
+                        // Reported once, at the alias whose binding failed.
+                        if self.resolution.alias_failures.contains(&reference_id) {
+                            continue;
+                        }
+                        // Without the measurement library a unit cannot be checked at all, and its
+                        // absence is an input the workspace did not supply, not a fault at each unit.
+                        if reference.kind == ReferenceKind::QuantityUnit
+                            && self.expressions.anchors.measurement_unit.is_none()
                         {
-                            let name = self.display_name(hidden);
-                            message.push_str(&format!(
+                            continue;
+                        }
+                        // The unit check reports this one, with the units it could be.
+                        if reference.kind == ReferenceKind::QuantityUnit
+                            && matches!(status, ResolutionStatus::Ambiguous(_))
+                        {
+                            continue;
+                        }
+                        let Some((severity, code)) = reference_diagnostic(reference.kind, status)
+                        else {
+                            continue;
+                        };
+                        let mut related = Vec::new();
+                        let authored_target = self.authored_path(reference.path);
+                        // The settled outcome decides the diagnostic. Its source span supplies the
+                        // spelling for display, including quotes, chain separators and import suffixes.
+                        let spelling = sources
+                            .parsed(document_id)
+                            .and_then(|parsed| parsed.source.slice(&reference.span))
+                            .map(message_spelling)
+                            .filter(|spelling| !spelling.is_empty())
+                            .unwrap_or_else(|| authored_target.to_string());
+                        let mut message = reference_message(
+                            &code,
+                            reference.kind,
+                            &spelling,
+                            source.owner.and_then(|owner| self.effective_name(owner)),
+                        );
+                        if matches!(status, ResolutionStatus::Unresolved) {
+                            if let Some((hidden, visibility)) =
+                                self.hidden_qualified_segment(reference)?
+                            {
+                                let name = self.display_name(hidden);
+                                message.push_str(&format!(
                                 " '{name}' is {visibility}, so the qualified name cannot reach it. \
                                  Make '{name}' public, or use its simple name inside its namespace."
                             ));
-                            related.push(self.related_declaration(hidden, RELATED_HIDDEN_MEMBER)?);
+                                related
+                                    .push(self.related_declaration(hidden, RELATED_HIDDEN_MEMBER)?);
+                            }
+                        }
+                        if let ResolutionStatus::Ambiguous(candidates) = status {
+                            // Every candidate, in the resolver's canonical candidate order: choosing one
+                            // would settle an ambiguity the publication deliberately left open.
+                            for target in self.resolution.ambiguous_candidates(candidates) {
+                                related.push(
+                                    self.related_declaration(*target, RELATED_AMBIGUOUS_CANDIDATE)?,
+                                );
+                            }
+                        }
+                        diagnostics.push(Diagnostic {
+                            payload: (code.category()
+                                == sysml_contract::DiagnosticCategory::Unresolved)
+                                .then(|| {
+                                    crate::diagnostics::DiagnosticPayload::UnresolvedReference {
+                                        authored_target: authored_target.into_boxed_str(),
+                                    }
+                                }),
+                            message: message.into_boxed_str(),
+                            subject: self.symbol_id(reference.source),
+                            code,
+                            severity,
+                            origin: DiagnosticOrigin::Semantic,
+                            location: DiagnosticLocation {
+                                document: document.identity.clone(),
+                                range: document_range(&self.storage, document_id, &reference.span)?,
+                            },
+                            related: related.into_boxed_slice(),
+                        });
+                    }
+
+                    let declared = declarations_by_document
+                        .get(document_index)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default();
+                    let buckets = DocumentCheckBuckets {
+                        references: references_by_document
+                            .get(document_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        feature_ref_operands: feature_ref_operands_by_document
+                            .get(document_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        feature_values: feature_values_by_document
+                            .get(document_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        implied_relationships: implied_relationships_by_document
+                            .get(document_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        documentation: documentation_by_document
+                            .get(document_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        variant_members: &variant_members,
+                        conjugated_declarations: &conjugated_declarations,
+                        valuations_by_declaration: &valuations_by_declaration,
+                        named_arg_parameters: &named_arg_parameters,
+                    };
+                    self.collect_conformance(document_id, declared, &buckets, &mut diagnostics)?;
+                    self.collect_structural_conformance(
+                        document_id,
+                        declared,
+                        &buckets,
+                        &mut diagnostics,
+                    )?;
+                    self.collect_expression_conformance(
+                        document_id,
+                        declared,
+                        &buckets,
+                        &mut diagnostics,
+                    )?;
+                    let namespace_started = std::time::Instant::now();
+                    Self::collect_namespace_identity(
+                        inherited_members,
+                        declared,
+                        &mut diagnostics,
+                    )?;
+                    namespace_checks += namespace_started.elapsed();
+                    for root in declared {
+                        if let Some(first) = duplicate_root_packages.get(root) {
+                            let mut diagnostic = self.declaration_diagnostic(
+                                *root,
+                                DiagnosticCode::DuplicateRootPackage,
+                                DiagnosticSeverity::Warning,
+                            )?;
+                            diagnostic.related = Box::from([self.related_declaration(
+                                *first,
+                                crate::check::host::RELATED_FIRST_DECLARATION,
+                            )?]);
+                            diagnostics.push(diagnostic);
                         }
                     }
-                    if let ResolutionStatus::Ambiguous(candidates) = status {
-                        // Every candidate, in the resolver's canonical candidate order: choosing one
-                        // would settle an ambiguity the publication deliberately left open.
-                        for target in self.resolution.ambiguous_candidates(candidates) {
-                            related.push(
-                                self.related_declaration(*target, RELATED_AMBIGUOUS_CANDIDATE)?,
-                            );
-                        }
-                    }
-                    diagnostics.push(Diagnostic {
-                        payload: (code.category()
-                            == sysml_contract::DiagnosticCategory::Unresolved)
-                            .then(
-                                || crate::diagnostics::DiagnosticPayload::UnresolvedReference {
-                                    authored_target: authored_target.into_boxed_str(),
-                                },
-                            ),
-                        message: message.into_boxed_str(),
-                        subject: self.symbol_id(reference.source),
-                        code,
-                        severity,
-                        origin: DiagnosticOrigin::Semantic,
-                        location: DiagnosticLocation {
-                            document: document.identity.clone(),
-                            range: document_range(&self.storage, document_id, &reference.span)?,
-                        },
-                        related: related.into_boxed_slice(),
+                    self.collect_host_conformance(
+                        document_id,
+                        declared,
+                        &buckets,
+                        &mut diagnostics,
+                    )?;
+                    self.collect_library_context(
+                        document_id,
+                        first,
+                        standard_library_availability,
+                        &buckets,
+                        &mut diagnostics,
+                    )?;
+
+                    // Ordering is owned here so no consumer has to sort, and so the order cannot vary with
+                    // which storage collection a diagnostic happened to come from. The sort is stable, so
+                    // parser, unsupported-construct, and reference diagnostics that share a range keep the
+                    // order they were derived in.
+                    diagnostics[first..].sort_by(|left, right| {
+                        left.location
+                            .range
+                            .cmp(&right.location.range)
+                            .then_with(|| left.code.as_str().cmp(right.code.as_str()))
                     });
-                }
-
-                let declared = declarations_by_document
-                    .get(document_index)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default();
-                let buckets = crate::check::DocumentCheckBuckets {
-                    references: references_by_document
-                        .get(document_index)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    feature_ref_operands: feature_ref_operands_by_document
-                        .get(document_index)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    feature_values: feature_values_by_document
-                        .get(document_index)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    implied_relationships: implied_relationships_by_document
-                        .get(document_index)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    documentation: documentation_by_document
-                        .get(document_index)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    variant_members: &variant_members,
-                    conjugated_declarations: &conjugated_declarations,
-                    valuations_by_declaration: &valuations_by_declaration,
-                    named_arg_parameters: &named_arg_parameters,
-                };
-                self.collect_conformance(document_id, declared, &buckets, &mut diagnostics)?;
-                self.collect_structural_conformance(
-                    document_id,
-                    declared,
-                    &buckets,
-                    &mut diagnostics,
-                )?;
-                self.collect_expression_conformance(
-                    document_id,
-                    declared,
-                    &buckets,
-                    &mut diagnostics,
-                )?;
-                let namespace_started = std::time::Instant::now();
-                Self::collect_namespace_identity(
-                    &mut inherited_members,
-                    declared,
-                    &mut diagnostics,
-                )?;
-                namespace_checks += namespace_started.elapsed();
-                for root in declared {
-                    if let Some(first) = duplicate_root_packages.get(root) {
-                        let mut diagnostic = self.declaration_diagnostic(
-                            *root,
-                            DiagnosticCode::DuplicateRootPackage,
-                            DiagnosticSeverity::Warning,
-                        )?;
-                        diagnostic.related = Box::from([self.related_declaration(
-                            *first,
-                            crate::check::host::RELATED_FIRST_DECLARATION,
-                        )?]);
-                        diagnostics.push(diagnostic);
-                    }
-                }
-                self.collect_host_conformance(document_id, declared, &buckets, &mut diagnostics)?;
-                self.collect_library_context(
-                    document_id,
-                    first,
-                    standard_library_availability,
-                    &buckets,
-                    &mut diagnostics,
-                )?;
-
-                // Ordering is owned here so no consumer has to sort, and so the order cannot vary with
-                // which storage collection a diagnostic happened to come from. The sort is stable, so
-                // parser, unsupported-construct, and reference diagnostics that share a range keep the
-                // order they were derived in.
-                diagnostics[first..].sort_by(|left, right| {
-                    left.location
-                        .range
-                        .cmp(&right.location.range)
-                        .then_with(|| left.code.as_str().cmp(right.code.as_str()))
-                });
-                by_document[document_index] = (
-                    u32::try_from(first).map_err(|_| ResolutionError::Capacity)?,
-                    u32::try_from(diagnostics.len()).map_err(|_| ResolutionError::Capacity)?,
-                );
-                Ok(())
-            })()
-            .map_err(|error| error.in_document(document_id))?;
+                    Ok(())
+                })()
+                .map_err(|error| error.in_document(document_id))?;
+                Ok((document_index, diagnostics, namespace_checks))
+            },
+        );
+        // The first failure in document order, before anything is merged.
+        let per_document = per_document.into_iter().collect::<Result<Vec<_>, _>>()?;
+        // Sized once: growing by doubling would hold the old and new buffers beside every
+        // document's own list.
+        diagnostics.reserve_exact(
+            per_document
+                .iter()
+                .map(|(_, document_diagnostics, _)| document_diagnostics.len())
+                .sum(),
+        );
+        for (document_index, document_diagnostics, document_namespace_checks) in per_document {
+            let offset = |count: usize| {
+                u32::try_from(count).map_err(|_| {
+                    ResolutionError::DocumentCapacity(DocumentIdx(document_index as u32))
+                })
+            };
+            let first = offset(diagnostics.len())?;
+            diagnostics.extend(document_diagnostics);
+            by_document[document_index] = (first, offset(diagnostics.len())?);
+            namespace_checks += document_namespace_checks;
         }
         Ok(DerivedDiagnostics {
             diagnostics: diagnostics.into_boxed_slice(),

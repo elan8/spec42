@@ -444,9 +444,9 @@ scope for binaries that predate versioned diagnostic delivery.
 Hosts emit `backend:publication` records with a complete `editorVersions` map and model digest, plus
 preparation and queue time, construction wall time, canonical parse/lower/resolve/evaluate/index/check
 costs, admission and diagnostic fanout. The construction `resolutionTotalMs` contains its
-resolve/evaluate/index/check subphases; do not add it to those subphases. `namespaceChecksMs` is
-measured inside `checksMs`; do not add it to the containing check duration. Missing phase records
-remain explicit `null` values.
+resolve/evaluate/index/check subphases; do not add it to those subphases. `namespaceChecksMs` sums
+the namespace checks of documents that may be checked at the same time, so it can exceed `checksMs`;
+do not add it to the containing check duration. Missing phase records remain explicit `null` values.
 
 `libraryClosureMs` measures canonical source selection against the immutable admitted library
 inventory, including open-library overlays. It is within `preparationMs`, separately from
