@@ -2373,51 +2373,6 @@
           "code": "unresolved_reference",
           "range": {
             "start": {
-              "line": 656,
-              "character": 61
-            },
-            "end": {
-              "line": 656,
-              "character": 74
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 2,
-          "code": "unresolved_reference",
-          "range": {
-            "start": {
-              "line": 718,
-              "character": 48
-            },
-            "end": {
-              "line": 718,
-              "character": 58
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 2,
-          "code": "unresolved_reference",
-          "range": {
-            "start": {
-              "line": 719,
-              "character": 48
-            },
-            "end": {
-              "line": 719,
-              "character": 62
-            }
-          }
-        },
-        {
-          "file": "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
-          "severity": 2,
-          "code": "unresolved_reference",
-          "range": {
-            "start": {
               "line": 758,
               "character": 53
             },
