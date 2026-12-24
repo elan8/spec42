@@ -1657,3 +1657,56 @@ fn an_unresolved_import_makes_dependency_selection_explicitly_recovered() {
         QueryAnswer::Resolved(_)
     ));
 }
+
+/// Constructs the OMG Pilot accepts that the parser reported as syntax errors (#667): `perform` in a
+/// use case body and a `return` with both a typing and a subsetting. (The `view` constructs of the
+/// issue only produce syntax diagnostics, which are not part of this crate's publication; the
+/// parser's tests cover them.) An unresolved name or a recovered member here is a regression.
+fn assert_accepted(source: &str) {
+    let diagnostics = diagnostics_for(source);
+    let rejected: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            let message = diagnostic.message();
+            let code = format!("{:?}", diagnostic.code());
+            code.contains("Recovered")
+                || code.contains("MissingBodyOrSemicolon")
+                || code.contains("UnexpectedKeywordInScope")
+                || code.contains("UnresolvedReference")
+                || message.contains("unexpected token")
+        })
+        .collect();
+    assert!(
+        rejected.is_empty(),
+        "expected {source:?} to be accepted, got {rejected:#?}"
+    );
+}
+
+#[test]
+fn a_use_case_body_accepts_perform_action_and_perform_of_a_reference() {
+    assert_accepted(
+        "package P {\n\
+         \taction def Brew;\n\
+         \taction brewing : Brew;\n\
+         \tuse case def MakeTea { subject kettle; perform action brew : Brew; }\n\
+         \tuse case makeTea { perform brewing; }\n\
+         }\n",
+    );
+}
+
+#[test]
+fn a_calc_return_may_carry_a_typing_and_a_subsetting_in_either_order() {
+    for return_line in [
+        "return y : R :> base = x;",
+        "return y :> base : R = x;",
+        "return y : R :> base;",
+    ] {
+        assert_accepted(&format!(
+            "package P {{\n\
+             \tattribute def R;\n\
+             \tattribute base : R;\n\
+             \tcalc def Double {{ in x : R; {return_line} }}\n\
+             }}\n"
+        ));
+    }
+}
