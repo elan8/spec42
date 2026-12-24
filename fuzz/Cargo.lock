@@ -1021,7 +1021,7 @@ dependencies = [
 [[package]]
 name = "sysml-v2-parser"
 version = "0.63.1"
-source = "git+https://github.com/elan8/sysml-v2-parser.git?rev=f6b3b9f8a93316af94dd8ed0ead79639cfb8ede3#f6b3b9f8a93316af94dd8ed0ead79639cfb8ede3"
+source = "git+https://github.com/elan8/sysml-v2-parser.git?rev=7f0befa4ada906562de3dd3425561e202222a4f3#7f0befa4ada906562de3dd3425561e202222a4f3"
 dependencies = [
  "log",
  "memchr",
@@ -1067,6 +1067,7 @@ version = "0.66.0"
 dependencies = [
  "globset",
  "ignore",
+ "rayon",
  "serde",
  "source_identity",
  "sysml_contract",
