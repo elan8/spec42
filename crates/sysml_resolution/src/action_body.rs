@@ -219,7 +219,7 @@ impl ResolvedSemanticModel {
             match self
                 .storage
                 .declaration_facts(child)
-                .and_then(|facts| facts.action_input_parameter_position)
+                .and_then(|facts| facts.rare().action_input_parameter_position)
             {
                 Some(2) => then_steps.push(self.project_step(child)?.ok_or(())?),
                 Some(3) if has_else => else_steps.push(self.project_step(child)?.ok_or(())?),
@@ -249,7 +249,7 @@ impl ResolvedSemanticModel {
             let Some(kind) = facts.trigger_kind else {
                 continue;
             };
-            let Some(argument) = facts.trigger_argument_text.clone() else {
+            let Some(argument) = facts.rare().trigger_argument_text.clone() else {
                 return Ok((
                     PublishedTrigger::Unsupported,
                     self.expression_of(child, self.symbol_id(child).ok_or(())?)?,
@@ -356,7 +356,7 @@ impl ResolvedSemanticModel {
             if self
                 .storage
                 .declaration_facts(child)
-                .is_some_and(|facts| facts.instantiation_argument.is_some())
+                .is_some_and(|facts| facts.rare().instantiation_argument.is_some())
             {
                 return true;
             }

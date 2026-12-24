@@ -1752,6 +1752,53 @@ mod tests {
         build(request).unwrap()
     }
 
+    #[test]
+    fn compact_declaration_facts_and_contextual_expressions_preserve_semantics() {
+        let published = publication_for(&[
+            (
+                "memory://a.sysml",
+                "package A {                  part def Base {                      attribute x = 2 + 3;                      attribute y = x + 1;                      part sub[0..2];                  }                  part def Derived :> Base {                      attribute :>> x = 10;                  }                  }",
+            ),
+            (
+                "memory://b.sysml",
+                "package B {                  private import A::*;                  part d : Derived;                  part plain;                  }",
+            ),
+        ]);
+        let model = &published.model;
+        let find = |qn: &str| {
+            model
+                .storage
+                .declarations
+                .iter()
+                .enumerate()
+                .find_map(|(i, _)| {
+                    let id = crate::model::DeclarationId::from_index(i).ok()?;
+                    (model.qualified_names.qualified_name(id) == Some(qn)).then_some(id)
+                })
+                .unwrap_or_else(|| panic!("missing declaration {qn}"))
+        };
+        let sub = find("A::Base::sub");
+        assert!(model.storage.declaration_facts[sub.index()]
+            .multiplicity
+            .is_some());
+        let plain = find("B::plain");
+        assert!(model.storage.declaration_facts[plain.index()]
+            .multiplicity
+            .is_none());
+        assert!(model.storage.declaration_facts[plain.index()]
+            .rare
+            .is_none());
+        let derived = find("A::Derived");
+        let y = find("A::Base::y");
+        let row = model
+            .resolved_expressions
+            .contextual
+            .get(&(derived, y))
+            .expect("inherited expression y in Derived");
+        assert!(row.resolved_unit().is_none());
+        assert!(row.unbound_inputs().is_empty());
+    }
+
     fn position_of(source: &str, needle: &str) -> TextPosition {
         let (line, character) = source
             .lines()

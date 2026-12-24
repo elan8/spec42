@@ -865,7 +865,7 @@ impl<D> SemanticModel<D> {
                 continue;
             };
             if let Some(kind) = facts.trigger_kind {
-                let Some(argument) = &facts.trigger_argument_text else {
+                let Some(argument) = &facts.rare().trigger_argument_text else {
                     return Feature::Unsupported;
                 };
                 let Some(inspection) = self.inspection(*child) else {
@@ -922,6 +922,7 @@ impl<D> SemanticModel<D> {
             match self
                 .storage
                 .declaration_facts(id)?
+                .rare()
                 .succession_guard
                 .as_ref()?
             {

@@ -405,7 +405,7 @@ pub(crate) fn cross_feature_of_with_outgoing(
     let facts = storage
         .declaration_facts(feature)
         .ok_or(ResolutionError::InvalidStorage)?;
-    if let Some(projection) = facts.cross_feature_projection {
+    if let Some(projection) = facts.rare().cross_feature_projection {
         return Ok(CrossFeature::Resolved(projection.cross_feature));
     }
     let mut authored = None;
@@ -461,7 +461,7 @@ pub(crate) fn owned_cross_features(
 ) -> Result<Vec<OwnedCrossFeature>, ResolutionError> {
     let mut owned = Vec::new();
     for (index, facts) in storage.declaration_facts.iter().enumerate() {
-        if let Some(projection) = facts.cross_feature_projection {
+        if let Some(projection) = facts.rare().cross_feature_projection {
             owned.push(OwnedCrossFeature {
                 end: DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?,
                 cross_feature: projection.owned_cross_feature,

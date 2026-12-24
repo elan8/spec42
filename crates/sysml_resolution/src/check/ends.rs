@@ -61,7 +61,7 @@ impl<D> SemanticModel<D> {
             if facts.modifiers.end
                 && facts
                     .multiplicity
-                    .as_ref()
+                    .as_deref()
                     .and_then(Self::literal_bounds)
                     .is_some_and(|bounds| bounds != (1, Some(1)))
             {
@@ -73,7 +73,11 @@ impl<D> SemanticModel<D> {
             }
 
             // KerML 8.3.4.9.2 `validateFlowPayloadFeature`.
-            if facts.payload_feature_count.is_some_and(|count| count > 1) {
+            if facts
+                .rare()
+                .payload_feature_count
+                .is_some_and(|count| count > 1)
+            {
                 diagnostics.push(self.declaration_diagnostic(
                     id,
                     DiagnosticCode::FlowMultiplePayloadFeatures,

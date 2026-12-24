@@ -956,11 +956,12 @@ impl SemanticModelBuilder {
             Visibility::Default,
             node.span,
         )?;
-        self.declaration_facts[owner.index()].cross_feature_projection =
-            Some(super::facts::CrossFeatureProjection {
-                cross_feature: declaration,
-                owned_cross_feature: declaration,
-            });
+        self.declaration_facts[owner.index()]
+            .rare_mut()
+            .cross_feature_projection = Some(super::facts::CrossFeatureProjection {
+            cross_feature: declaration,
+            owned_cross_feature: declaration,
+        });
         let variation = matches!(
             node.value
                 .prefix

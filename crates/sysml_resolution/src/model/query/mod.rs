@@ -2379,7 +2379,7 @@ impl<D> SemanticModel<D> {
                         self.storage
                             .declaration_facts(*member)
                             .is_some_and(|facts| {
-                                facts.action_input_parameter_position == Some(position)
+                                facts.rare().action_input_parameter_position == Some(position)
                             })
                     },
                 ))
@@ -3680,7 +3680,7 @@ impl<D> SemanticModel<D> {
                 .storage
                 .declaration_facts
                 .iter()
-                .filter_map(|facts| facts.cross_feature_projection)
+                .filter_map(|facts| facts.rare().cross_feature_projection)
                 .all(|projection| projection.cross_feature == projection.owned_cross_feature)
             {
                 SpecializationCheckOutcome::Satisfied
@@ -3692,7 +3692,7 @@ impl<D> SemanticModel<D> {
         if kind == SpecializationCheckKind::FeatureOwnedCrossFeature {
             let mut outcome = SpecializationCheckOutcome::Satisfied;
             'owners: for (index, facts) in self.storage.declaration_facts.iter().enumerate() {
-                let Some(projection) = facts.cross_feature_projection else {
+                let Some(projection) = facts.rare().cross_feature_projection else {
                     continue;
                 };
                 let Ok(owner) = DeclarationId::from_index(index) else {
@@ -5567,11 +5567,11 @@ impl<D> SemanticModel<D> {
                     element: self.symbol_id(*element)?,
                     authored_element: self.symbol_id(contextual.authored)?,
                     effective_element: self.symbol_id(contextual.effective)?,
-                    resolved_unit: contextual.resolved_unit.and_then(|id| self.symbol_id(id)),
+                    resolved_unit: contextual.resolved_unit().and_then(|id| self.symbol_id(id)),
                     unbound_inputs: self.project_unbound_inputs(contextual)?,
                     outcome: match &contextual.result {
                         ContextualExpressionResult::Resolved(_) => {
-                            ContextualEvaluationOutcome::Resolved(contextual.evaluation.clone())
+                            ContextualEvaluationOutcome::Resolved(contextual.evaluation().clone())
                         }
                         ContextualExpressionResult::Unresolved => {
                             ContextualEvaluationOutcome::Unresolved
@@ -5793,7 +5793,7 @@ impl<D> SemanticModel<D> {
             if let Some(implicit) = self
                 .storage
                 .declaration_facts(declaration)
-                .and_then(|facts| facts.implicit_transition_source)
+                .and_then(|facts| facts.rare().implicit_transition_source)
                 .and_then(|source| self.symbol_id(source))
             {
                 source = RelationshipTarget::Resolved(implicit);

@@ -1857,12 +1857,15 @@ impl SemanticModelBuilder {
                 span,
                 DeclarationFacts {
                     direction: Some(ParameterDirection::In),
-                    instantiation_argument: Some(crate::lower::facts::InstantiationArgument {
-                        form,
-                        position: u32::try_from(position)
-                            .map_err(|_| ConstructionError::Capacity)?,
-                        named: argument.parameter.is_some(),
-                    }),
+                    rare: Some(Box::new(crate::lower::facts::RareDeclarationFacts {
+                        instantiation_argument: Some(crate::lower::facts::InstantiationArgument {
+                            form,
+                            position: u32::try_from(position)
+                                .map_err(|_| ConstructionError::Capacity)?,
+                            named: argument.parameter.is_some(),
+                        }),
+                        ..Default::default()
+                    })),
                     ..DeclarationFacts::none()
                 },
             )?;
@@ -2364,8 +2367,11 @@ impl SemanticModelBuilder {
                     .conforms_to(ElementKind::Type)
             });
             let facts = &mut self.declaration_facts[end.index()];
-            if facts.modifiers.end && owned_by_type && facts.cross_feature_projection.is_none() {
-                facts.cross_feature_projection =
+            if facts.modifiers.end
+                && owned_by_type
+                && facts.rare().cross_feature_projection.is_none()
+            {
+                facts.rare_mut().cross_feature_projection =
                     Some(crate::lower::facts::CrossFeatureProjection {
                         cross_feature,
                         owned_cross_feature: cross_feature,

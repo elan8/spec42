@@ -125,7 +125,7 @@ pub(crate) fn constructor_arguments(
         let argument = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
         if storage
             .declaration_facts(argument)
-            .is_some_and(|facts| facts.instantiation_argument.is_some())
+            .is_some_and(|facts| facts.rare().instantiation_argument.is_some())
         {
             arguments.entry(owner).or_default().push(argument);
         }
@@ -165,7 +165,7 @@ where
         for (position, argument) in arguments.iter().copied().enumerate() {
             let named = storage
                 .declaration_facts(argument)
-                .and_then(|facts| facts.instantiation_argument)
+                .and_then(|facts| facts.rare().instantiation_argument)
                 .is_some_and(|argument| argument.named);
             if named {
                 continue;

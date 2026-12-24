@@ -150,7 +150,8 @@ pub(crate) struct MultiplicityRecord {
     /// `bound` Expressions are minted at. It is the provenance of `lower`: a single-bound `[n]`
     /// authors no `lowerBound` (`bound_spans.lower` is `None`), and `lower` is then the effective
     /// lower bound, equal to the upper bound (KerML 8.3.4.11, `MultiplicityRange::lowerBound`).
-    /// Boxed because almost every declaration carries no multiplicity.
+    /// Boxed to keep the record small where it is stored inline, in
+    /// [`SuccessionEndMultiplicities`].
     pub(crate) bound_spans: Box<MultiplicityBoundSpans>,
 }
 
@@ -389,17 +390,14 @@ pub(crate) struct DeclarationFacts {
     pub(crate) portion_kind: Option<PortionKind>,
     pub(crate) direction: Option<ParameterDirection>,
     /// The Feature's own multiplicity (`[m]` after its declared name or typing).
-    pub(crate) multiplicity: Option<MultiplicityRecord>,
+    pub(crate) multiplicity: Option<Box<MultiplicityRecord>>,
     /// The cross multiplicity a connector end authors (KerML/SysML `ConnectorEnd`:
     /// `OwnedCrossMultiplicityMember? (declaredName 'references')? OwnedReferenceSubsetting`),
     /// e.g. the `[0..*]` of `from [0..*] x references y`. It constrains the end's cross feature
     /// (how many values the end has for fixed values of the other ends), not the end Feature, whose
     /// own multiplicity is never authored in this production, so it is kept apart from
     /// `multiplicity`.
-    pub(crate) cross_multiplicity: Option<MultiplicityRecord>,
-    /// The owned reference subsetting of a short `render target` member. `None` means an inline
-    /// `render rendering` declaration for members with the ViewRendering role.
-    pub(crate) view_rendering_reference: Option<AuthoredReferenceId>,
+    pub(crate) cross_multiplicity: Option<Box<MultiplicityRecord>>,
     /// Authored negation for a declaration whose exact metaclass owns an `isNegated` fact.
     ///
     /// Satisfy, assert, and invariant spell the polarity at different grammar positions, but
@@ -411,8 +409,6 @@ pub(crate) struct DeclarationFacts {
     pub(crate) is_trigger_action: Option<bool>,
     /// Kind of this authored TriggerInvocationExpression; shared by checks and publication.
     pub(crate) trigger_kind: Option<sysml_contract::TriggerKind>,
-    /// Authored trigger argument for diagram labels; captured from its expression span.
-    pub(crate) trigger_argument_text: Option<Box<str>>,
     /// Whether an `AcceptActionUsage`'s first input parameter owns an authored value expression.
     /// Typed payload declarations still synthesize the required payload parameter, but have no
     /// argument expression; shorthand/time triggers do.
@@ -428,20 +424,12 @@ pub(crate) struct DeclarationFacts {
     /// `IfStmt::else_body`; lowering publishes the presence bit so generated specialization rules
     /// select their anchor without reconstructing control-flow syntax.
     pub(crate) has_else_action: Option<bool>,
-    /// One-based `ActionUsage::inputParameter(i)` position when this declaration is the single
-    /// action selected by a control-action branch/body syntax production.
-    pub(crate) action_input_parameter_position: Option<u32>,
     /// This ParameterUsage is the TransitionUsage's first input parameter, the grammar's
     /// `EmptyParameterMember` that `checkTransitionUsageSourceBindingConnector` binds to `source`.
     pub(crate) is_transition_source_parameter: bool,
     /// This ReferenceUsage is the TransitionUsage's `transitionLink` feature, which
     /// `checkTransitionUsageSuccessionBindingConnector` binds to the transition's succession.
     pub(crate) is_transition_link: bool,
-    /// This Feature is the argument at `position` of an instantiation expression (KerML
-    /// `InvocationExpression` input parameter, or `ConstructorExpression` result feature), minted
-    /// for each argument the author wrote. A named argument owns the authored Redefinition of
-    /// the parameter it names.
-    pub(crate) instantiation_argument: Option<InstantiationArgument>,
     /// This ParameterUsage is the TransitionUsage's synthesized second input parameter.
     pub(crate) is_transition_payload_parameter: bool,
     /// This ParameterUsage is the payload parameter of a transition's trigger AcceptActionUsage.
@@ -479,12 +467,6 @@ pub(crate) struct DeclarationFacts {
     /// parser cannot yet tell from shredded `include` members (so none of them is lowered as a
     /// result expression). Only a declaration without this flag has an exactly known set.
     pub(crate) result_expressions_incomplete: bool,
-    /// The number of PayloadFeatures a Flow owns: one per authored `of ...` payload clause,
-    /// present on every `DeclarationKind::Flow` and absent elsewhere. Payload features are not
-    /// minted as declarations, so this is the single owning fact for KerML
-    /// `ownedFeature->selectByKind(PayloadFeature)`; a payload's type is its `FlowPayloadType`
-    /// reference, which an untyped payload does not have, so the reference count is not it.
-    pub(crate) payload_feature_count: Option<u32>,
     /// This declaration's position among its owner's authored connector ends (BNF `EndDecl`).
     ///
     /// Present only on a declaration lowered from an `end` member of a connection/interface/
@@ -500,13 +482,6 @@ pub(crate) struct DeclarationFacts {
     pub(crate) positional_end: Option<u32>,
     /// One-based position among the owner's authored FeatureMemberships.
     pub(crate) owned_feature_position: Option<u32>,
-    /// The two independently named endpoints of KerML `Feature::crossFeature` and
-    /// `Feature::ownedCrossFeature()` when lowering an authored owned-cross feature.
-    ///
-    /// The Pilot's `addCrossingSpecialization` creates the implied CrossSubsetting whose second
-    /// chained feature is the owned cross feature. Publishing both identities here preserves that
-    /// transformation result without asking a validation consumer to reconstruct parser syntax.
-    pub(crate) cross_feature_projection: Option<CrossFeatureProjection>,
     /// The canonical result Feature owned by this Expression.
     pub(crate) expression_result: Option<DeclarationId>,
     /// On a `MultiplicityRange` `bound` Expression: the form its result type is derived from.
@@ -519,6 +494,42 @@ pub(crate) struct DeclarationFacts {
     pub(crate) is_initial_node_marker: bool,
     /// On the continuation or the node a `then` declares: where its succession starts.
     pub(crate) then_source: Option<ThenSource>,
+    /// On the expression a conditional succession owns as its guard. `GuardedSuccession` is a
+    /// `TransitionUsage`, so this is the same `GuardExpressionMember` a transition owns.
+    pub(crate) is_succession_guard: bool,
+    /// Facts only a few declaration forms author, kept out of line; `None` when all are absent.
+    pub(crate) rare: Option<Box<RareDeclarationFacts>>,
+}
+
+/// The sparse part of [`DeclarationFacts`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct RareDeclarationFacts {
+    /// The owned reference subsetting of a short `render target` member. `None` means an inline
+    /// `render rendering` declaration for members with the ViewRendering role.
+    pub(crate) view_rendering_reference: Option<AuthoredReferenceId>,
+    /// Authored trigger argument for diagram labels; captured from its expression span.
+    pub(crate) trigger_argument_text: Option<Box<str>>,
+    /// One-based `ActionUsage::inputParameter(i)` position when this declaration is the single
+    /// action selected by a control-action branch/body syntax production.
+    pub(crate) action_input_parameter_position: Option<u32>,
+    /// This Feature is the argument at `position` of an instantiation expression (KerML
+    /// `InvocationExpression` input parameter, or `ConstructorExpression` result feature), minted
+    /// for each argument the author wrote. A named argument owns the authored Redefinition of
+    /// the parameter it names.
+    pub(crate) instantiation_argument: Option<InstantiationArgument>,
+    /// The number of PayloadFeatures a Flow owns: one per authored `of ...` payload clause,
+    /// present on every `DeclarationKind::Flow` and absent elsewhere. Payload features are not
+    /// minted as declarations, so this is the single owning fact for KerML
+    /// `ownedFeature->selectByKind(PayloadFeature)`; a payload's type is its `FlowPayloadType`
+    /// reference, which an untyped payload does not have, so the reference count is not it.
+    pub(crate) payload_feature_count: Option<u32>,
+    /// The two independently named endpoints of KerML `Feature::crossFeature` and
+    /// `Feature::ownedCrossFeature()` when lowering an authored owned-cross feature.
+    ///
+    /// The Pilot's `addCrossingSpecialization` creates the implied CrossSubsetting whose second
+    /// chained feature is the owned cross feature. Publishing both identities here preserves that
+    /// transformation result without asking a validation consumer to reconstruct parser syntax.
+    pub(crate) cross_feature_projection: Option<CrossFeatureProjection>,
     /// SysML 7.18.3 shorthand transition source: the preceding state or entry action.
     /// Consumed by transition checks, implied source/succession relationships and role specializations.
     pub(crate) implicit_transition_source: Option<DeclarationId>,
@@ -526,9 +537,6 @@ pub(crate) struct DeclarationFacts {
     pub(crate) succession_guard: Option<SuccessionGuard>,
     /// Authored result expression text for an anonymous required constraint's notation.
     pub(crate) required_constraint_text: Option<Box<str>>,
-    /// On the expression a conditional succession owns as its guard. `GuardedSuccession` is a
-    /// `TransitionUsage`, so this is the same `GuardExpressionMember` a transition owns.
-    pub(crate) is_succession_guard: bool,
 }
 
 /// When a conditional succession is taken (SysML 7.17.5): `first a if g then b;`, and in the
@@ -599,6 +607,34 @@ impl DeclarationFacts {
     /// forms whose parser node carries none of these fields.
     pub(crate) fn none() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn rare(&self) -> &RareDeclarationFacts {
+        static NONE: RareDeclarationFacts = RareDeclarationFacts::NONE;
+        self.rare.as_deref().unwrap_or(&NONE)
+    }
+
+    pub(crate) fn rare_mut(&mut self) -> &mut RareDeclarationFacts {
+        self.rare.get_or_insert_with(Box::default)
+    }
+}
+
+impl RareDeclarationFacts {
+    const NONE: Self = Self {
+        view_rendering_reference: None,
+        trigger_argument_text: None,
+        action_input_parameter_position: None,
+        instantiation_argument: None,
+        payload_feature_count: None,
+        cross_feature_projection: None,
+        implicit_transition_source: None,
+        succession_guard: None,
+        required_constraint_text: None,
+    };
+
+    /// The out-of-line form of these facts: `None` when every fact is absent.
+    pub(crate) fn into_sparse(self) -> Option<Box<Self>> {
+        (self != Self::NONE).then(|| Box::new(self))
     }
 }
 
@@ -750,6 +786,13 @@ pub(crate) struct MetadataAnnotationRecord {
 /// is derived here, once, as the record's `lower`, while `bound_spans.lower` stays `None` so the
 /// authored form remains distinguishable.
 pub(crate) fn multiplicity_facts(
+    multiplicity: Option<&Node<Multiplicity>>,
+) -> Option<Box<MultiplicityRecord>> {
+    multiplicity_record(multiplicity).map(Box::new)
+}
+
+/// [`multiplicity_facts`] for an owner that stores the record inline.
+pub(crate) fn multiplicity_record(
     multiplicity: Option<&Node<Multiplicity>>,
 ) -> Option<MultiplicityRecord> {
     let multiplicity = multiplicity?;

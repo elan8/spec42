@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use crate::expression::ExpressionOperator;
 use crate::index::expressions::{conforms, find_anchor};
 use crate::index::resolved_expressions::{
-    ContextualExpressionResult, RawExpressionNodeKind, ResolvedExpressionRow,
+    ContextualExpressionResult, RawExpressionNode, RawExpressionNodeKind,
 };
 use crate::lower::facts::ParameterDirection;
 use crate::model::resolver::SemanticModel;
@@ -286,11 +286,11 @@ impl<'a, D> Registry<'a, D> {
 
     fn node(
         &mut self,
-        row: &ResolvedExpressionRow,
+        nodes: &[RawExpressionNode],
         index: u32,
         context: ReferenceContext,
     ) -> RawResultTyping {
-        let Some(node) = row.nodes.get(index as usize) else {
+        let Some(node) = nodes.get(index as usize) else {
             return RawResultTyping::Unresolved;
         };
         match &node.kind {
@@ -316,7 +316,7 @@ impl<'a, D> Registry<'a, D> {
                 RawResultTyping::Unresolved
             }
             RawExpressionNodeKind::Invocation { callee, arguments } => {
-                match row.nodes.get(*callee as usize).map(|node| &node.kind) {
+                match nodes.get(*callee as usize).map(|node| &node.kind) {
                     Some(RawExpressionNodeKind::FeatureReference {
                         target: Some(target),
                         ..
@@ -333,7 +333,7 @@ impl<'a, D> Registry<'a, D> {
                                 }),
                             ) = (
                                 self.positive,
-                                row.nodes.get(arguments[0] as usize).map(|node| &node.kind),
+                                nodes.get(arguments[0] as usize).map(|node| &node.kind),
                             ) {
                                 if self.model.storage.references[reference.index()].kind
                                     == ReferenceKind::ExpressionOperand
@@ -361,7 +361,7 @@ impl<'a, D> Registry<'a, D> {
                 let candidates = candidates.clone();
                 let arguments = operands
                     .iter()
-                    .map(|operand| self.node(row, *operand, context))
+                    .map(|operand| self.node(nodes, *operand, context))
                     .collect::<Vec<_>>();
                 if arguments
                     .iter()
@@ -390,7 +390,7 @@ impl<'a, D> Registry<'a, D> {
                             actual.iter().any(|actual| conforms(&self.model.types, *actual, *required))
                                 // A nonnegative integer literal denotes a Natural singleton.
                                 // A computed Integer or a feature merely holding one does not.
-                                || (Some(*required) == self.natural && matches!(row.nodes.get(*operand as usize).map(|node| &node.kind), Some(RawExpressionNodeKind::Literal(EvaluatedScalar::Integer(value))) if *value >= 0))
+                                || (Some(*required) == self.natural && matches!(nodes.get(*operand as usize).map(|node| &node.kind), Some(RawExpressionNodeKind::Literal(EvaluatedScalar::Integer(value))) if *value >= 0))
                         })
                     });
                     if matches {
@@ -428,7 +428,7 @@ impl<'a, D> Registry<'a, D> {
                     if types.as_ref() == [natural] {
                         let is_positive = |(argument, operand): (&RawResultTyping, &u32)| {
                             matches!(argument, RawResultTyping::Resolved(types) if types.iter().any(|actual| conforms(&self.model.types, *actual, positive)))
-                                || matches!(row.nodes.get(*operand as usize).map(|node| &node.kind), Some(RawExpressionNodeKind::Literal(EvaluatedScalar::Integer(value))) if *value > 0)
+                                || matches!(nodes.get(*operand as usize).map(|node| &node.kind), Some(RawExpressionNodeKind::Literal(EvaluatedScalar::Integer(value))) if *value > 0)
                         };
                         let positive_result = match operator {
                             ExpressionOperator::Add => {
@@ -453,9 +453,13 @@ impl<'a, D> Registry<'a, D> {
         }
     }
 
-    fn row(&mut self, row: &ResolvedExpressionRow, context: ReferenceContext) -> RawResultTyping {
-        row.root
-            .map(|root| self.node(row, root, context))
+    fn row(
+        &mut self,
+        nodes: &[RawExpressionNode],
+        root: Option<u32>,
+        context: ReferenceContext,
+    ) -> RawResultTyping {
+        root.map(|root| self.node(nodes, root, context))
             .unwrap_or(RawResultTyping::Unsupported)
     }
 }
@@ -470,7 +474,11 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
         .enumerate()
         .map(|(index, row)| {
             row.as_ref().map(|row| {
-                registry.row(row, ReferenceContext::Authored(DeclarationId(index as u32)))
+                registry.row(
+                    &row.nodes,
+                    row.root,
+                    ReferenceContext::Authored(DeclarationId(index as u32)),
+                )
             })
         })
         .collect::<Vec<_>>();
@@ -479,9 +487,12 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
         .contextual
         .iter()
         .map(|(key, value)| {
-            let ContextualExpressionResult::Resolved(row) = &value.result else {
+            let ContextualExpressionResult::Resolved(tree) = &value.result else {
                 return None;
             };
+            let row = model
+                .resolved_expressions
+                .contextual_tree(value.authored, tree)?;
             // Copy-on-write binding retains the authored arena exactly when no
             // target changed. Static typing is a function of that tree and the
             // same frozen type/signature indexes, so reuse its settled answer.
@@ -497,13 +508,17 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
                     !matches!(&node.kind, RawExpressionNodeKind::FeatureReference { target: Some(target), reference, .. }
                         if context_dependent_reference(model, *target, *reference))
                 });
-                if context_free && row.root == base.root && std::sync::Arc::ptr_eq(&row.nodes, &base.nodes) {
+                if context_free && row.root == base.root && std::sync::Arc::ptr_eq(row.nodes, &base.nodes) {
                     if let Some(typing) = &rows[authored.index()] {
                         return Some(typing.clone());
                     }
                 }
             }
-            Some(registry.row(row, ReferenceContext::Effective(key.0)))
+            Some(registry.row(
+                row.nodes,
+                row.root,
+                ReferenceContext::Effective(key.0),
+            ))
         })
         .collect::<Vec<_>>();
     drop(registry);
@@ -512,16 +527,7 @@ pub(crate) fn settle<D>(model: &mut SemanticModel<D>) {
             row.result_typing = typing;
         }
     }
-    for (value, typing) in model
+    model
         .resolved_expressions
-        .contextual
-        .values_mut()
-        .zip(contextual)
-    {
-        if let (ContextualExpressionResult::Resolved(row), Some(typing)) =
-            (&mut value.result, typing)
-        {
-            row.result_typing = typing;
-        }
-    }
+        .settle_contextual_typing(contextual);
 }

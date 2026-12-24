@@ -918,7 +918,9 @@ impl<D> SemanticModel<D> {
                 .storage
                 .declaration(id)
                 .ok_or(ResolutionError::InvalidStorage)?;
-            let Some(argument) = self.storage.declaration_facts[id.index()].instantiation_argument
+            let Some(argument) = self.storage.declaration_facts[id.index()]
+                .rare()
+                .instantiation_argument
             else {
                 continue;
             };

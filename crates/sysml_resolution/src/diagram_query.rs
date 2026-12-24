@@ -1653,7 +1653,7 @@ impl PublishedResolution {
                         self.model
                             .declaration_of(entry.identity)
                             .and_then(|id| self.model.storage.declaration_facts(id))
-                            .and_then(|facts| facts.required_constraint_text.clone())
+                            .and_then(|facts| facts.rare().required_constraint_text.clone())
                     } else {
                         None
                     },

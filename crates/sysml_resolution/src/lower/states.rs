@@ -597,7 +597,11 @@ impl SemanticModelBuilder {
             // source/target/trigger/guard/effect facts are lowered as references.
             DeclarationFacts {
                 short_name,
-                implicit_transition_source,
+                rare: crate::lower::facts::RareDeclarationFacts {
+                    implicit_transition_source,
+                    ..Default::default()
+                }
+                .into_sparse(),
                 ..DeclarationFacts::none()
             },
         )?;
@@ -627,9 +631,11 @@ impl SemanticModelBuilder {
         if let Some(guard) = &node.value.guard {
             // The guard as written is what a state-transition view prints in its label; the
             // expression below is what evaluation uses.
-            self.declaration_facts[declaration.index()].succession_guard = Some(
-                crate::lower::facts::SuccessionGuard::Condition(self.guard_text(document, guard)),
-            );
+            self.declaration_facts[declaration.index()]
+                .rare_mut()
+                .succession_guard = Some(crate::lower::facts::SuccessionGuard::Condition(
+                self.guard_text(document, guard),
+            ));
             let guard_expression = self.push_typed_declaration(
                 document,
                 Some(declaration),

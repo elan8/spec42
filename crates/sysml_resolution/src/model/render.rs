@@ -148,28 +148,32 @@ pub(crate) fn write_expressions(
             output.write_str(") (element ")?;
             write_node_identity(model, element, output)?;
             match result {
-                crate::index::resolved_expressions::ContextualExpressionResult::Resolved(row) => {
+                crate::index::resolved_expressions::ContextualExpressionResult::Resolved(tree) => {
+                    let row = model
+                        .resolved_expressions
+                        .contextual_tree(*origin, tree)
+                        .ok_or(fmt::Error)?;
                     output.write_str(") (effective-element ")?;
                     write_node_identity(model, contextual.effective, output)?;
                     output.write_str(") (authored-element ")?;
                     write_node_identity(model, *origin, output)?;
                     write!(output, ") (outcome {})", row.outcome.as_str())?;
-                    write_result_typing(model, &row.result_typing, output)?;
-                    write!(output, " (evaluation {})", contextual.evaluation.as_str())?;
-                    if let Some(value) = contextual.evaluation.value() {
+                    write_result_typing(model, row.result_typing, output)?;
+                    write!(output, " (evaluation {})", contextual.evaluation().as_str())?;
+                    if let Some(value) = contextual.evaluation().value() {
                         output.write_char(' ')?;
                         write_evaluated_scalar(value, output)?;
                     }
                     write_unbound_inputs(
                         model,
-                        contextual.unbound_inputs.iter().map(|input| {
+                        contextual.unbound_inputs().iter().map(|input| {
                             (model.storage.symbol(input.authored), Some(input.feature))
                         }),
                         output,
                     )?;
                     if let Some(root) = row.root {
                         output.write_char(' ')?;
-                        write_resolved_expression_node(model, &row.nodes, root, output)?;
+                        write_resolved_expression_node(model, row.nodes, root, output)?;
                     }
                 }
                 crate::index::resolved_expressions::ContextualExpressionResult::Unresolved => {
@@ -1270,7 +1274,7 @@ pub(crate) fn write_declaration_facts(
         && facts.cross_multiplicity.is_none()
         && facts.succession_end_multiplicities.is_none()
         && facts.positional_end.is_none()
-        && facts.cross_feature_projection.is_none()
+        && facts.rare().cross_feature_projection.is_none()
         && facts.expression_result.is_none()
         && facts.trigger_kind.is_none()
         && !facts.is_individual_multiplicity
@@ -1343,7 +1347,7 @@ pub(crate) fn write_declaration_facts(
     if let Some(position) = facts.positional_end {
         write!(output, " (positional-end {position})")?;
     }
-    if let Some(projection) = facts.cross_feature_projection {
+    if let Some(projection) = facts.rare().cross_feature_projection {
         output.write_str(" (cross-feature-projection (cross-feature ")?;
         write_node_identity(model, projection.cross_feature, output)?;
         output.write_str(") (owned-cross-feature ")?;

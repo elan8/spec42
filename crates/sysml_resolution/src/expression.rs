@@ -287,9 +287,88 @@ pub(crate) struct ContextualExpressionRow {
     pub(crate) authored: DeclarationId,
     pub(crate) effective: DeclarationId,
     pub(crate) result: ContextualExpressionResult,
-    pub(crate) evaluation: crate::EvaluationState,
-    pub(crate) resolved_unit: Option<DeclarationId>,
-    pub(crate) unbound_inputs: Box<[UnboundInput]>,
+    evaluation: ContextualEvaluation,
+}
+
+/// A contextual row's settled evaluation. A large workspace holds one row per inherited expression
+/// and context, and most settle `NonConstant` with no unit and no unbound input. Those, and the
+/// unsettled `NotRun`, are stored inline; every other combination is boxed.
+#[derive(Debug)]
+enum ContextualEvaluation {
+    NotRun,
+    NonConstant,
+    State(Box<crate::EvaluationState>),
+    Full(Box<SettledContextualEvaluation>),
+}
+
+#[derive(Debug)]
+struct SettledContextualEvaluation {
+    state: crate::EvaluationState,
+    resolved_unit: Option<DeclarationId>,
+    unbound_inputs: Box<[UnboundInput]>,
+}
+
+static NOT_RUN: crate::EvaluationState = crate::EvaluationState::NotRun;
+static NON_CONSTANT: crate::EvaluationState = crate::EvaluationState::NonConstant;
+
+impl ContextualExpressionRow {
+    /// A row whose evaluation has not been settled yet ([`crate::EvaluationState::NotRun`]).
+    pub(crate) fn unsettled(
+        authored: DeclarationId,
+        effective: DeclarationId,
+        result: ContextualExpressionResult,
+    ) -> Self {
+        Self {
+            authored,
+            effective,
+            result,
+            evaluation: ContextualEvaluation::NotRun,
+        }
+    }
+
+    pub(crate) fn evaluation(&self) -> &crate::EvaluationState {
+        match &self.evaluation {
+            ContextualEvaluation::NotRun => &NOT_RUN,
+            ContextualEvaluation::NonConstant => &NON_CONSTANT,
+            ContextualEvaluation::State(state) => state,
+            ContextualEvaluation::Full(settled) => &settled.state,
+        }
+    }
+
+    pub(crate) fn resolved_unit(&self) -> Option<DeclarationId> {
+        match &self.evaluation {
+            ContextualEvaluation::Full(settled) => settled.resolved_unit,
+            _ => None,
+        }
+    }
+
+    pub(crate) fn unbound_inputs(&self) -> &[UnboundInput] {
+        match &self.evaluation {
+            ContextualEvaluation::Full(settled) => &settled.unbound_inputs,
+            _ => &[],
+        }
+    }
+
+    pub(crate) fn settle_evaluation(
+        &mut self,
+        state: crate::EvaluationState,
+        resolved_unit: Option<DeclarationId>,
+        unbound_inputs: Box<[UnboundInput]>,
+    ) {
+        self.evaluation = if resolved_unit.is_some() || !unbound_inputs.is_empty() {
+            ContextualEvaluation::Full(Box::new(SettledContextualEvaluation {
+                state,
+                resolved_unit,
+                unbound_inputs,
+            }))
+        } else {
+            match state {
+                crate::EvaluationState::NotRun => ContextualEvaluation::NotRun,
+                crate::EvaluationState::NonConstant => ContextualEvaluation::NonConstant,
+                state => ContextualEvaluation::State(Box::new(state)),
+            }
+        };
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -300,9 +379,31 @@ pub(crate) struct UnboundInput {
 
 #[derive(Debug)]
 pub(crate) enum ContextualExpressionResult {
-    Resolved(ResolvedExpressionRow),
+    Resolved(ContextualTree),
     Ambiguous(Box<[DeclarationId]>),
     Unresolved,
+}
+
+/// A contextual row's resolved tree, read through
+/// [`crate::index::resolved_expressions::ResolvedExpressionIndex::contextual_tree`].
+#[derive(Debug)]
+pub(crate) enum ContextualTree {
+    /// Exactly the body row of the contextual row's `authored` element.
+    Authored,
+    /// The authored body row's tree, with this settled typing in place of the body's.
+    Retyped(RawResultTyping),
+    /// A tree whose bound targets differ from the authored body row's.
+    Rebound(Box<ResolvedExpressionRow>),
+}
+
+/// One contextual row's resolved tree and settled typing.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ContextualTreeRef<'a> {
+    pub(crate) result_typing: &'a RawResultTyping,
+    pub(crate) outcome: ExpressionOutcome,
+    pub(crate) document: DocumentIdx,
+    pub(crate) nodes: &'a std::sync::Arc<[RawExpressionNode]>,
+    pub(crate) root: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

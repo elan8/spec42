@@ -175,7 +175,7 @@ where
         for (position, source) in parameters.iter().copied().enumerate() {
             let named_argument = storage
                 .declaration_facts(source)
-                .and_then(|facts| facts.instantiation_argument)
+                .and_then(|facts| facts.rare().instantiation_argument)
                 .is_some_and(|argument| {
                     argument.named && argument.form == InstantiationForm::Invocation
                 });

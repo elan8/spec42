@@ -191,7 +191,7 @@ impl<D> SemanticModel<D> {
             let referenced = match self
                 .storage
                 .declaration_facts(member)
-                .and_then(|facts| facts.view_rendering_reference)
+                .and_then(|facts| facts.rare().view_rendering_reference)
             {
                 None => vec![member],
                 Some(reference) => match self.resolution.outcome(reference) {
