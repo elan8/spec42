@@ -239,7 +239,7 @@ pub(crate) fn resolve_facts(
                     owned_end_features: &storage.owned_end_features,
                     feature_type_dependencies: &feature_type_dependencies,
                     proposed_imports,
-                    inherited_import_scopes: inherited_import_scopes.as_ref(),
+                    inherited_import_scopes: inherited_import_scopes.as_deref(),
                     effective_import_names: effective_import_names.as_deref(),
                 },
             )?;

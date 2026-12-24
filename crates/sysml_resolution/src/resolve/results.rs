@@ -320,7 +320,8 @@ pub(crate) struct ResolutionResults {
     pub(crate) qualifier_paths:
         std::collections::BTreeMap<AuthoredReferenceId, Box<[ResolutionStatus]>>,
     pub(crate) ambiguous_candidates: Box<[DeclarationId]>,
-    pub(crate) inherited_names: InheritedNameIndex,
+    /// Shared, because import feedback keeps the index of an earlier pass for comparison.
+    pub(crate) inherited_names: std::sync::Arc<InheritedNameIndex>,
     pub(crate) effective_names: Box<[EffectiveNameFacts]>,
     pub(crate) solver_status: SolverStatus,
     pub(crate) implied_relationships: Box<[ImpliedRelationship]>,
