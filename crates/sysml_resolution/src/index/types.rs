@@ -103,6 +103,7 @@ pub(crate) enum FactProvenance {
 /// The same shape the element-fact index uses: a per-declaration question reads one slice instead
 /// of scanning a whole table.
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Rows<T> {
     /// `starts[i]..starts[i + 1]` is declaration `i`'s row; empty when no rows were built.
     pub(crate) starts: Box<[u32]>,
@@ -163,6 +164,7 @@ impl<T: Ord> Rows<T> {
 /// is what lets a cyclic declaration be reported as cyclic instead of as conforming to itself
 /// through its cycle.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct SpecializationClosure {
     /// `starts[i]..starts[i + 1]` is declaration `i`'s range into `ancestors`.
     pub(crate) starts: Box<[u32]>,
@@ -317,6 +319,7 @@ impl SpecializationClosure {
 
 /// Every published type fact of one publication.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct TypeIndex {
     pub(crate) specialization: SpecializationClosure,
     /// Resolved `FeatureTyping` targets per feature, with provenance.
@@ -394,6 +397,7 @@ pub(crate) struct TypeIndex {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 struct BinaryLinkAnchor(LibrarySpecializationAnchor);
 
 impl Default for BinaryLinkAnchor {
@@ -403,6 +407,7 @@ impl Default for BinaryLinkAnchor {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 struct UsageTimeVariationAnchors {
     occurrence: LibrarySpecializationAnchor,
     self_link: LibrarySpecializationAnchor,
@@ -442,6 +447,118 @@ pub(crate) enum SetOperator {
 }
 
 impl TypeIndex {
+    /// This index after `resolution` gained implied TypeFeaturing relationships and nothing else.
+    ///
+    /// TypeFeaturing is not a specialization, so it reaches neither the closure nor effective
+    /// typing nor end features: `featuring` is the only fact it can change.
+    pub(crate) fn with_settled_featuring(
+        self,
+        storage: &SemanticModelStorage,
+        resolution: &ResolutionResults,
+    ) -> Result<Self, ResolutionError> {
+        Ok(Self {
+            featuring: Self::derive_featuring(storage, resolution)?,
+            ..self
+        })
+    }
+
+    fn derive_featuring(
+        storage: &SemanticModelStorage,
+        resolution: &ResolutionResults,
+    ) -> Result<Rows<(DeclarationId, FactProvenance)>, ResolutionError> {
+        let count = storage.declarations.len();
+        let mut direct_featuring = Vec::new();
+        let mut chaining = Vec::new();
+        let mut edge = |source: DeclarationId,
+                        target: DeclarationId,
+                        kind: ReferenceKind,
+                        provenance: FactProvenance| match kind {
+            ReferenceKind::TypeFeaturing => direct_featuring.push((source, (target, provenance))),
+            ReferenceKind::FeatureChaining => chaining.push((source, (target, provenance))),
+            _ => {}
+        };
+        for (index, reference) in storage.references.iter().enumerate() {
+            let id =
+                AuthoredReferenceId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+            if let Some(ResolutionStatus::Resolved(target)) = resolution.outcome(id) {
+                edge(
+                    reference.source,
+                    target,
+                    reference.kind,
+                    FactProvenance::Authored,
+                );
+            }
+        }
+        for relationship in resolution.implied_relationships.iter() {
+            edge(
+                relationship.source,
+                relationship.target,
+                relationship.kind,
+                FactProvenance::Implied,
+            );
+        }
+        let direct_featuring = Rows::build(count, direct_featuring)?;
+        let chaining = Rows::build(count, chaining)?;
+
+        // `deriveFeatureFeaturingType` is an owner-side fixed point over canonical facts: direct
+        // TypeFeaturing targets are retained with their provenance, while a chaining feature
+        // contributes the already-derived featuring types of its first/only resolved target. Each
+        // pass reads only the prior vector and applies its changes after the pass completes, so
+        // traversal order cannot affect the answer. A path adds at most one declaration per hop;
+        // `count` passes therefore cover every simple path, including cycles with a reachable
+        // direct fact.
+        let mut featuring_rows = Vec::with_capacity(count);
+        for index in 0..count {
+            let declaration =
+                DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+            featuring_rows.push(
+                direct_featuring
+                    .row(declaration)
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+            );
+        }
+        let mut chained = Vec::new();
+        for index in 0..count {
+            let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+            if !chaining.row(source).is_empty() {
+                chained.push(source);
+            }
+        }
+        for _ in 0..count {
+            let mut updates = Vec::new();
+            for source in chained.iter().copied() {
+                let mut next_row = featuring_rows[source.index()].clone();
+                for (target, _) in chaining.row(source) {
+                    let Some(target_row) = featuring_rows.get(target.index()) else {
+                        return Err(ResolutionError::InvalidStorage);
+                    };
+                    next_row.extend(
+                        target_row
+                            .iter()
+                            .map(|(featuring, _)| (*featuring, FactProvenance::Implied)),
+                    );
+                }
+                if next_row != featuring_rows[source.index()] {
+                    updates.push((source, next_row));
+                }
+            }
+            if updates.is_empty() {
+                break;
+            }
+            for (source, next_row) in updates {
+                featuring_rows[source.index()] = next_row;
+            }
+        }
+        let mut featuring = Vec::new();
+        for (index, targets) in featuring_rows.into_iter().enumerate() {
+            let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
+            featuring.extend(targets.into_iter().map(|target| (source, target)));
+        }
+        Rows::build(count, featuring)
+    }
+
     pub(crate) fn build(
         storage: &SemanticModelStorage,
         resolution: &ResolutionResults,
@@ -450,8 +567,6 @@ impl TypeIndex {
         let specialization = SpecializationClosure::build(storage, resolution)?;
 
         let mut direct_types = Vec::new();
-        let mut direct_featuring = Vec::new();
-        let mut chaining = Vec::new();
         let mut supertypes = Vec::new();
         let mut ordered_edges = Vec::new();
         let mut subtypes = Vec::new();
@@ -466,12 +581,6 @@ impl TypeIndex {
             }
             if kind == ReferenceKind::FeatureTyping {
                 direct_types.push((source, (target, provenance)));
-            }
-            if kind == ReferenceKind::TypeFeaturing {
-                direct_featuring.push((source, (target, provenance)));
-            }
-            if kind == ReferenceKind::FeatureChaining {
-                chaining.push((source, (target, provenance)));
             }
         };
 
@@ -497,8 +606,6 @@ impl TypeIndex {
         }
 
         let direct_types = Rows::build(count, direct_types)?;
-        let direct_featuring = Rows::build(count, direct_featuring)?;
-        let chaining = Rows::build(count, chaining)?;
         let supertypes = Rows::build(count, supertypes)?;
         let ordered_generals =
             crate::resolve::end_features::ordered_direct_generals(count, ordered_edges)?
@@ -578,62 +685,7 @@ impl TypeIndex {
             }
         }
 
-        // `deriveFeatureFeaturingType` is an owner-side fixed point over canonical facts: direct
-        // TypeFeaturing targets are retained with their provenance, while a chaining feature
-        // contributes the already-derived featuring types of its first/only resolved target. Each
-        // pass reads only the prior vector and applies its changes after the pass completes, so
-        // traversal order cannot affect the answer. A path adds at most one declaration per hop; `count` passes therefore
-        // cover every simple path, including cycles with a reachable direct fact.
-        let mut featuring_rows = Vec::with_capacity(count);
-        for index in 0..count {
-            let declaration =
-                DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            featuring_rows.push(
-                direct_featuring
-                    .row(declaration)
-                    .iter()
-                    .copied()
-                    .collect::<std::collections::BTreeSet<_>>(),
-            );
-        }
-        let mut chained = Vec::new();
-        for index in 0..count {
-            let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            if !chaining.row(source).is_empty() {
-                chained.push(source);
-            }
-        }
-        for _ in 0..count {
-            let mut updates = Vec::new();
-            for source in chained.iter().copied() {
-                let mut next_row = featuring_rows[source.index()].clone();
-                for (target, _) in chaining.row(source) {
-                    let Some(target_row) = featuring_rows.get(target.index()) else {
-                        return Err(ResolutionError::InvalidStorage);
-                    };
-                    next_row.extend(
-                        target_row
-                            .iter()
-                            .map(|(featuring, _)| (*featuring, FactProvenance::Implied)),
-                    );
-                }
-                if next_row != featuring_rows[source.index()] {
-                    updates.push((source, next_row));
-                }
-            }
-            if updates.is_empty() {
-                break;
-            }
-            for (source, next_row) in updates {
-                featuring_rows[source.index()] = next_row;
-            }
-        }
-        let mut featuring = Vec::new();
-        for (index, targets) in featuring_rows.into_iter().enumerate() {
-            let source = DeclarationId::from_index(index).map_err(|_| ResolutionError::Capacity)?;
-            featuring.extend(targets.into_iter().map(|target| (source, target)));
-        }
-        let featuring = Rows::build(count, featuring)?;
+        let featuring = Self::derive_featuring(storage, resolution)?;
         let mut variable_featuring_requires_snapshots = vec![false; count];
         for membership in storage.memberships.iter() {
             if membership.kind != MembershipKind::Feature {

@@ -41,6 +41,7 @@ use crate::model::resolver::PublicationMetadata;
 use crate::model::resolver::PublicationPhase;
 use crate::model::resolver::ResolvedSemanticModel;
 use crate::model::resolver::SettledDiagnostics;
+use crate::model::ReferenceKind;
 use crate::pipeline::schedule::BuildSchedule;
 use crate::resolve::effective_types::derive_effective_types;
 use crate::resolve::implied::library_specialization_anchors;
@@ -89,6 +90,8 @@ pub(crate) struct Resolved {
     exported_imports: NameIndex,
     memberships: MembershipIndex,
     resolution: ResolutionResults,
+    /// See [`ResolvedFacts::prerequisite_types`].
+    prerequisite_types: Option<TypeIndex>,
     completeness: PublicationCompleteness,
 }
 
@@ -131,6 +134,10 @@ pub(crate) struct ResolvedFacts {
     pub(crate) exported_imports: NameIndex,
     pub(crate) memberships: MembershipIndex,
     pub(crate) resolution: ResolutionResults,
+    /// The type index the connector step read, when there was one. `resolution` has since gained
+    /// that step's TypeFeaturing relationships, so the featuring rows are out of date until
+    /// [`TypeIndex::with_settled_featuring`].
+    pub(crate) prerequisite_types: Option<TypeIndex>,
 }
 
 pub(crate) fn resolve_facts(
@@ -725,20 +732,22 @@ pub(crate) fn resolve_facts(
     // end features and specialization closure, so it consumes a prerequisite type index at
     // this final sub-barrier; nothing else depends on a Connector's own featuring type.
     let connector_candidates = context_featuring_candidates(storage)?;
-    let resolution = if connector_candidates.is_empty() {
-        resolution
+    let (resolution, prerequisite_types) = if connector_candidates.is_empty() {
+        (resolution, None)
     } else {
-        let prerequisite_types = TypeIndex::build(storage, &resolution)?;
+        let types = TypeIndex::build(storage, &resolution)?;
         let mut implied = resolution.implied_relationships.to_vec();
-        implied.extend(
-            synthesize_connector_context_featurings(
-                storage,
-                &resolution,
-                &prerequisite_types,
-                &connector_candidates,
-            )?
-            .into_vec(),
-        );
+        let featurings = synthesize_connector_context_featurings(
+            storage,
+            &resolution,
+            &types,
+            &connector_candidates,
+        )?;
+        // What lets `Resolved::evaluate` keep every other fact of this index.
+        debug_assert!(featurings
+            .iter()
+            .all(|relationship| relationship.kind == ReferenceKind::TypeFeaturing));
+        implied.extend(featurings.into_vec());
         implied.sort_by_key(|relationship| {
             (
                 relationship.kind,
@@ -748,7 +757,8 @@ pub(crate) fn resolve_facts(
         });
         implied.dedup();
         let library_anchors = resolution.library_specialization_anchors.clone();
-        resolution.settle(implied.into_boxed_slice(), library_anchors)
+        let resolution = resolution.settle(implied.into_boxed_slice(), library_anchors);
+        (resolution, Some(types))
     };
     Ok(ResolvedFacts {
         direct_names,
@@ -756,6 +766,7 @@ pub(crate) fn resolve_facts(
         exported_imports,
         memberships,
         resolution,
+        prerequisite_types,
     })
 }
 
@@ -779,6 +790,7 @@ impl Lowered {
             exported_imports,
             memberships,
             resolution,
+            prerequisite_types,
         } = resolve_facts(&storage, library, &[])?;
         let mut completeness = PublicationCompleteness::Complete;
         if has_recovery {
@@ -799,6 +811,7 @@ impl Lowered {
             exported_imports,
             memberships,
             resolution,
+            prerequisite_types,
             completeness,
         })
     }
@@ -808,7 +821,10 @@ impl Resolved {
     /// Phase 5: the single evaluation writer.
     pub(crate) fn evaluate(self, policy: EvaluationPolicy) -> Result<Evaluated, ResolutionError> {
         // Both facts derive from settled resolution. They feed nothing back into name lookup.
-        let types = TypeIndex::build(&self.storage, &self.resolution)?;
+        let types = match self.prerequisite_types {
+            Some(types) => types.with_settled_featuring(&self.storage, &self.resolution)?,
+            None => TypeIndex::build(&self.storage, &self.resolution)?,
+        };
         let units = SettledUnits::build(&ExpressionInputs {
             storage: &self.storage,
             resolution: &self.resolution,
