@@ -2384,14 +2384,10 @@ impl<D> SemanticModel<D> {
                     | DeclarationKind::AssertConstraintUsage
                     | DeclarationKind::RequireConstraintUsage
             )
-        }) && {
-            // A constraint's body expression is its result expression, which owns the
-            // evaluation; `evaluation_for` reads it through the same bridge.
-            let value = self.value_expression(id);
-            self.storage
-                .evaluation_facts
-                .iter()
-                .any(|fact| fact.declaration == id || Some(fact.declaration) == value)
-        }
+        })
+            // Every declaration that authored an expression has a row, and only those do. A
+            // constraint's body expression is its result expression, which owns the evaluation;
+            // `body` and `evaluation_for` read it through the same bridge.
+            && self.resolved_expressions.body(id).is_some()
     }
 }
