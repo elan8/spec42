@@ -23,6 +23,9 @@ export interface Doc42Installation {
   path: string;
   version: string;
   editorProtocol?: true;
+  documentCatalog?: true;
+  documentSelection?: true;
+  defaultDocumentSelection?: true;
 }
 
 export interface Doc42Document {
@@ -42,6 +45,17 @@ export interface Doc42SourceMapping {
   page: number;
   x: number;
   y: number;
+}
+
+/** Use the closest rendered occurrence, or the document declaration on unmapped pages. */
+export function doc42SourceAt(
+  mappings: readonly Doc42SourceMapping[], position: Pick<Doc42SourceMapping, "page" | "x" | "y">, documentName?: string,
+): Doc42SourceMapping | undefined {
+  const onPage = mappings.filter(mapping => mapping.page === position.page);
+  const distance = (mapping: Doc42SourceMapping) => Math.hypot(mapping.x - position.x, mapping.y - position.y);
+  if (onPage.length) return onPage.sort((a, b) => distance(a) - distance(b))[0];
+  return mappings.find(mapping => mapping.provenance.element.qualified_name === documentName)
+    ?? [...mappings].sort((a, b) => Math.abs(a.page - position.page) - Math.abs(b.page - position.page))[0];
 }
 
 export function doc42DocumentLabel(document: Doc42Document): string {
@@ -166,10 +180,13 @@ export async function findDoc42(storage: string, workspaceRoots: string[], signa
       legacy ??= { path: executable, version };
     } else if (version) {
       try {
-        const protocol = parseDoc42Json<{ contract_version?: number; cli_contract_version?: number }>(
+        const protocol = parseDoc42Json<{ contract_version?: number; cli_contract_version?: number; document_catalog?: boolean; document_selection?: boolean; default_document_selection?: boolean }>(
           await runDoc42(executable, ["watch", "--editor-protocol"], { signal, timeout: 5000 }));
         if (protocol.contract_version === 1 && protocol.cli_contract_version === 1) {
-          return { compatible: { path: executable, version, editorProtocol: true as const }, incompatible };
+          return { compatible: { path: executable, version, editorProtocol: true as const,
+            documentCatalog: protocol.document_catalog === true ? true as const : undefined,
+            documentSelection: protocol.document_selection === true ? true as const : undefined,
+            defaultDocumentSelection: protocol.default_document_selection === true ? true as const : undefined }, incompatible };
         }
       } catch {
         signal.throwIfAborted();

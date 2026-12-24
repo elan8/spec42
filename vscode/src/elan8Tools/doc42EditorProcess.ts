@@ -10,6 +10,7 @@ export interface WatchEvent {
   published_editor_revision?: number;
   state: "building" | "current" | "draft" | "failed" | "superseded";
   documents: (Doc42Document & { file: string })[];
+  document_catalog?: Doc42Document[];
   diagnostics: Doc42Diagnostic[];
 }
 
@@ -18,7 +19,9 @@ export function parseWatchEvent(line: string): WatchEvent {
   if (event.contract_version !== 1 || !Number.isSafeInteger(event.revision)
     || !Number.isSafeInteger(event.editor_revision)
     || !["building", "current", "draft", "failed", "superseded"].includes(event.state)
-    || !Array.isArray(event.documents) || !Array.isArray(event.diagnostics)) {
+    || !Array.isArray(event.documents) || !Array.isArray(event.diagnostics)
+    || (event.document_catalog !== undefined && (!Array.isArray(event.document_catalog)
+      || !event.document_catalog.every(document => typeof document?.qualified_name === "string")))) {
     throw new Error("Doc42 returned an incompatible editor status event.");
   }
   if ((event.state === "current" || event.state === "draft") && event.published_editor_revision !== event.editor_revision) {
@@ -40,6 +43,7 @@ export class Doc42EditorProcess {
 
   constructor(executable: string, args: string[], cwd: string, private readonly callbacks: {
     files(): EditorFile[];
+    document?(): string | undefined;
     updating(): void;
     event(event: WatchEvent, current: () => boolean): void;
     failed(error: unknown): void;
@@ -79,7 +83,8 @@ export class Doc42EditorProcess {
     if (this.disposed || this.blocked || this.sent === this.revision) return;
     this.sent = this.revision;
     try {
-      this.blocked = !this.child.stdin.write(JSON.stringify({ contract_version: 1, revision: this.sent, files: this.callbacks.files() }) + "\n");
+      this.blocked = !this.child.stdin.write(JSON.stringify({ contract_version: 1, revision: this.sent,
+        files: this.callbacks.files(), document: this.callbacks.document?.() }) + "\n");
     } catch (error) { this.fail(error); }
   }
 

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { Doc42LiveBuild } from "../../elan8Tools/doc42LiveBuild";
 import {
-  doc42DocumentLabel, parseDoc42Json, readBuiltPdfs, releaseChecksum, resolveDoc42LibraryPaths, runDoc42,
+  Doc42SourceMapping, doc42DocumentLabel, doc42SourceAt, parseDoc42Json, readBuiltPdfs, releaseChecksum, resolveDoc42LibraryPaths, runDoc42,
 } from "../../elan8Tools/doc42Cli";
 
 test("Doc42 uses the individual document subtitle when documents share a title", () => {
@@ -16,6 +16,22 @@ test("Doc42 uses the individual document subtitle when documents share a title",
     "System Requirements Specification");
   assert.equal(doc42DocumentLabel({ ...document, subtitle: null }), document.title);
   assert.equal(doc42DocumentLabel({ qualified_name: document.qualified_name }), document.qualified_name);
+});
+
+test("Doc42 opens the nearest source occurrence and falls back to the document on unmapped pages", () => {
+  const mapping = (qualified_name: string, page: number, x: number, y: number, path: string): Doc42SourceMapping => ({
+    page, x, y, provenance: { element: { qualified_name }, source: { path, line: 1, column: 1 } },
+  });
+  const declaration = mapping("Docs::overview", 1, 50, 180, "Docs.sysml");
+  const purpose = mapping("Docs::overview::purpose", 3, 50, 55, "Purpose.sysml");
+  const next = mapping("Docs::overview::next", 3, 50, 130, "Next.md");
+  const table = mapping("Docs::overview::table", 3, 250, 130, "Requirements.sysml");
+  const mappings = [declaration, purpose, next, table];
+  assert.equal(doc42SourceAt(mappings, { page: 3, x: 55, y: 58 }, "Docs::overview"), purpose);
+  assert.equal(doc42SourceAt(mappings, { page: 3, x: 60, y: 140 }, "Docs::overview"), next);
+  assert.equal(doc42SourceAt(mappings, { page: 3, x: 260, y: 130 }, "Docs::overview"), table);
+  assert.equal(doc42SourceAt(mappings, { page: 2, x: 150, y: 400 }, "Docs::overview"), declaration);
+  assert.equal(doc42SourceAt([], { page: 2, x: 150, y: 400 }, "Docs::overview"), undefined);
 });
 
 test("Doc42 can omit the editor's library roots while retaining an explicit override", () => {

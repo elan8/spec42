@@ -14,18 +14,22 @@ findInPdf.onclick = () => vscode.postMessage("find-in-pdf");
 const minZoom = 0.15;
 const maxZoom = 4;
 const renderMargin = 200;
-document.getElementById("save").onclick = () => vscode.postMessage("save");
-document.getElementById("open").onclick = () => vscode.postMessage("open");
-document.getElementById("switch-document").onclick = () => vscode.postMessage("switch-document");
-const live = document.getElementById("live");
+const savePdf = document.getElementById("save");
+const openPdf = document.getElementById("open");
+savePdf.onclick = () => vscode.postMessage("save");
+openPdf.onclick = () => vscode.postMessage("open");
+const documentPicker = document.getElementById("switch-document");
+documentPicker.onchange = () => vscode.postMessage({ type: "switch-document", name: documentPicker.value });
+const buildIndicator = document.getElementById("build-indicator");
+const buildMessage = document.getElementById("build-message");
 const liveStatus = document.getElementById("live-status");
-if (live) live.onclick = () => vscode.postMessage("live");
+const buildStatusGroup = document.getElementById("build-status-group");
 let generation = 0;
 let closePreview;
 let loadingUrl;
 let navigate;
 
-async function openPreview(url, revision) {
+async function openPreview(url, revision, resetPage) {
   // VS Code webviews load workers from blob URLs. PDF.js ships a standalone worker module.
   const workerResponse = await fetch(new URL("./pdf.worker.min.mjs", import.meta.url));
   if (!workerResponse.ok) throw new Error("The PDF worker could not be loaded.");
@@ -77,6 +81,7 @@ async function openPreview(url, revision) {
   let nextFrame;
   let saveTimer;
   let deferredAnchor;
+  let clickedSource;
   const rendered = new Map();
 
   function pageIndexAt(top) {
@@ -98,7 +103,27 @@ async function openPreview(url, revision) {
     return { index, offset };
   }
 
-  goToSource.onclick = () => vscode.postMessage({ type: "source-page", page: position().index + 1 });
+  function pdfPosition(index, clientX, clientY) {
+    const page = pages[index];
+    const bounds = page.element.getBoundingClientRect();
+    return {
+      page: index + 1,
+      x: clamp((clientX - bounds.left) / Math.max(bounds.width, 1), 0, 1) * page.width,
+      y: clamp((clientY - bounds.top) / Math.max(bounds.height, 1), 0, 1) * page.height,
+    };
+  }
+
+  function rememberSourcePosition(event) {
+    const element = event.target.closest(".pdf-page");
+    const index = pages.findIndex(page => page.element === element);
+    if (index >= 0) clickedSource = pdfPosition(index, event.clientX, event.clientY);
+  }
+
+  goToSource.onclick = () => {
+    const bounds = scrollView.getBoundingClientRect();
+    const visible = pdfPosition(position().index, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    vscode.postMessage({ type: "source-position", ...(clickedSource ?? visible) });
+  };
   navigate = (page, y) => {
     const index = page - 1;
     if (!Number.isInteger(index) || !pages[index] || !Number.isFinite(y)) return;
@@ -149,8 +174,14 @@ async function openPreview(url, revision) {
     for (let index = first; index <= last; index++) {
       if (!rendered.has(index)) paint(index);
     }
-    const label = `Page ${position().index + 1} of ${pdf.numPages}`;
-    if (status.textContent !== label) status.textContent = label;
+    const page = position().index + 1;
+    const label = `Page ${page} of ${pdf.numPages}`;
+    const compact = `${page}/${pdf.numPages}`;
+    if (status.textContent !== compact) {
+      status.textContent = compact;
+      status.title = label;
+      status.setAttribute("aria-label", label);
+    }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(savePosition, 150);
   }
@@ -208,7 +239,12 @@ async function openPreview(url, revision) {
     manualZoom = null;
     layout({ index, offset: 0.5 }, true);
   };
-  scrollView.addEventListener("scroll", scheduleViewportUpdate, { passive: true });
+  function onScroll() {
+    clickedSource = undefined;
+    scheduleViewportUpdate();
+  }
+  pageStack.addEventListener("click", rememberSourcePosition);
+  scrollView.addEventListener("scroll", onScroll, { passive: true });
   const resize = new ResizeObserver(() => layout(deferredAnchor ?? position()));
   resize.observe(scrollView);
   closePreview = () => {
@@ -217,39 +253,67 @@ async function openPreview(url, revision) {
     if (nextFrame !== undefined) cancelAnimationFrame(nextFrame);
     savePosition();
     resize.disconnect();
-    scrollView.removeEventListener("scroll", scheduleViewportUpdate);
+    pageStack.removeEventListener("click", rememberSourcePosition);
+    scrollView.removeEventListener("scroll", onScroll);
     for (const [index, render] of rendered) release(index, render);
     destroy();
   };
   layout({
-    index: clamp((saved?.page ?? 1) - 1, 0, pages.length - 1),
-    offset: clamp(saved?.offset ?? 0.5, 0, 1),
+    index: resetPage ? 0 : clamp((saved?.page ?? 1) - 1, 0, pages.length - 1),
+    offset: resetPage ? 0.5 : clamp(saved?.offset ?? 0.5, 0, 1),
   });
   vscode.postMessage({ type: "displayed", url });
-  document.getElementById("save").disabled = false;
-  document.getElementById("open").disabled = false;
 }
 
-function load(url) {
+function load(url, resetPage = false) {
   if (loadingUrl === url) return;
   loadingUrl = url;
   const revision = ++generation;
-  void openPreview(url, revision).catch(() => {
+  void openPreview(url, revision, resetPage).catch(() => {
     if (revision !== generation) return;
-    if (!closePreview) status.textContent = "The PDF could not be previewed. You can open it externally.";
+    if (!closePreview) {
+      status.textContent = "!";
+      status.title = "The PDF could not be previewed. You can open it externally.";
+      status.setAttribute("aria-label", status.title);
+      buildIndicator.hidden = false;
+      buildIndicator.dataset.state = "failed";
+      buildMessage.textContent = "PDF could not be displayed";
+    }
     vscode.postMessage({ type: "display-error", url });
   });
 }
 
 window.addEventListener("message", ({ data }) => {
-  if (data.type === "pdf") load(data.url);
+  if (data.type === "pdf") load(data.url, data.resetPage);
   else if (data.type === "navigate") navigate?.(data.page, data.y);
-  else if (data.type === "live-status" && live && liveStatus) {
-    live.setAttribute("aria-pressed", String(data.enabled));
-    liveStatus.textContent = data.status.startsWith("Stale") ? "Stale · update failed" : data.status;
-    liveStatus.title = data.status;
+  else if (data.type === "live-status") {
     goToSource.disabled = !data.navigation;
     findInPdf.disabled = !data.navigation;
+    const updating = data.status.startsWith("Updating") || data.status.startsWith("Displaying");
+    const failed = data.status.startsWith("Stale");
+    const current = data.status.startsWith("Current");
+    buildStatusGroup.hidden = current;
+    liveStatus.dataset.state = failed ? "failed" : updating ? "building" : "waiting";
+    liveStatus.textContent = failed ? "Stale" : updating ? "Building" : "Waiting";
+    liveStatus.title = data.status;
+    liveStatus.setAttribute("aria-label", data.status);
+    savePdf.disabled = !current || !closePreview;
+    openPdf.disabled = savePdf.disabled;
+    savePdf.title = savePdf.disabled ? "Save PDF as… (waiting for a current PDF)" : "Save PDF as…";
+    openPdf.title = openPdf.disabled ? "Open PDF externally (waiting for a current PDF)" : "Open PDF externally";
+    buildIndicator.hidden = !updating && !failed;
+    buildIndicator.dataset.state = failed ? "failed" : "building";
+    buildIndicator.title = failed ? data.status : "";
+    buildMessage.textContent = failed ? (closePreview ? "Update failed · showing last PDF" : "PDF generation failed") : data.status.startsWith("Displaying") ? "Rendering PDF…" : "Building PDF…";
+    scrollView.setAttribute("aria-busy", String(updating));
+    const options = data.documents?.length ? data.documents : [{ name: "", label: data.documentsReady ? "No documents found" : failed ? "Documents unavailable" : "Finding documents…" }];
+    if (JSON.stringify(options) !== documentPicker.dataset.options) {
+      documentPicker.replaceChildren(...options.map(document => new Option(document.label, document.name)));
+      documentPicker.dataset.options = JSON.stringify(options);
+    }
+    documentPicker.value = data.selected ?? "";
+    documentPicker.title = documentPicker.selectedOptions[0]?.textContent || "Switch Doc42 document";
+    documentPicker.disabled = options.length < 2;
   }
 });
 window.addEventListener("pagehide", () => {
