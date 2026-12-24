@@ -58,10 +58,19 @@ function resolveSingleFileGlob(input, cwd) {
 const CODE_CLI_TIMEOUT_MS = 120_000;
 const CODE_CLI_ATTEMPTS = 3;
 
-function runCodeCli(cliPath, args) {
+function runCodeCli(vscodeExecutablePath, args) {
+  const isWindows = process.platform === "win32";
+  const cliPath = isWindows
+    ? vscodeExecutablePath
+    : resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
+  // Match VS Code's code.cmd on Windows without invoking a shell or the GUI.
+  const cliArgs = isWindows
+    ? [path.join(path.dirname(vscodeExecutablePath), "resources", "app", "out", "cli.js"), ...args]
+    : args;
+  const env = isWindows ? { ...process.env, ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: "" } : process.env;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      cp.execFileSync(cliPath, args, { stdio: "inherit", timeout: CODE_CLI_TIMEOUT_MS });
+      cp.execFileSync(cliPath, cliArgs, { env, stdio: "inherit", timeout: CODE_CLI_TIMEOUT_MS });
       return;
     } catch (error) {
       if (attempt >= CODE_CLI_ATTEMPTS) {
@@ -92,15 +101,6 @@ function assertExtensionInstalled(extensionsDir, extensionId) {
     );
   }
   console.log(`Installed extension: ${installed[0]}`);
-}
-
-function resolveCodeCliPath(vscodeExecutablePath) {
-  // On Linux/macOS, use the dedicated CLI entrypoint to avoid launching Electron.
-  if (process.platform !== "win32") {
-    return resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
-  }
-  // On Windows, call Code.exe directly with CLI args.
-  return vscodeExecutablePath;
 }
 
 function resolveVsix(input, cwd) {
@@ -196,9 +196,7 @@ async function main() {
   writeSmokeTestHost(tempDir);
 
   const vscodeExecutablePath = await downloadAndUnzipVSCode(vscodeTestVersion);
-  const codeCliPath = resolveCodeCliPath(vscodeExecutablePath);
-
-  runCodeCli(codeCliPath, [
+  runCodeCli(vscodeExecutablePath, [
     "--user-data-dir",
     tempUserDataDir,
     "--extensions-dir",
