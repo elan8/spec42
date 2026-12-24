@@ -295,6 +295,7 @@ package 'Analysis Case Usage Example' {
 (types
     (declaration (id (node (document "memory://snapshot/33_analysis_case_usage_example.md") (path (named (kind package) (name "Analysis Case Usage Example")) (named (kind part) (name "vehicleFuelEconomyAnalysisContext")) (anonymous (kind satisfy) (ordinal 0)))))
       (featured-by (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext")))
+      (supertype (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext::vehicleFuelEconomyRequirements")) (scopes any feature))
     )
     (declaration (id (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext::cityAnalysis")))
       (featured-by (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext")))
@@ -384,6 +385,7 @@ package 'Analysis Case Usage Example' {
     )
     (declaration (id (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext::vehicleFuelEconomyRequirements")))
       (featured-by (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext")))
+      (subtype (node (document "memory://snapshot/33_analysis_case_usage_example.md") (path (named (kind package) (name "Analysis Case Usage Example")) (named (kind part) (name "vehicleFuelEconomyAnalysisContext")) (anonymous (kind satisfy) (ordinal 0)))) (scopes any feature))
     )
     (declaration (id (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext::vehicleFuelEconomyRequirements::vehicle")))
       (featured-by (node (document "memory://snapshot/33_analysis_case_usage_example.md") (qualified-name "Analysis Case Usage Example::vehicleFuelEconomyAnalysisContext::vehicleFuelEconomyRequirements")))

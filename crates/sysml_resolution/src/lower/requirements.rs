@@ -956,6 +956,11 @@ impl SemanticModelBuilder {
         if let Some(relationship) = &node.value.subsets {
             self.lower_subsetting_relationship(document, declaration, relationship)?;
         }
+        // `requirement massReq :>> massReq { ... }` redefines the requirement the enclosing one
+        // inherits, which is what lets its body name the features that requirement provides.
+        if let Some(relationship) = &node.value.redefines {
+            self.lower_subsetting_relationship(document, declaration, relationship)?;
+        }
         self.lower_single_target_subsettings(
             document,
             declaration,
