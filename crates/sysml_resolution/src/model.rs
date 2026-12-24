@@ -1521,6 +1521,7 @@ impl ReferenceKind {
                 | Self::Redefinition
                 | Self::References
                 | Self::Crosses
+                | Self::SatisfySource
         )
     }
 }

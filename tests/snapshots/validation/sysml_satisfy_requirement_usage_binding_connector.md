@@ -69,9 +69,11 @@ package Requirements {
 (types
     (declaration (id (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (path (named (kind package) (name "Requirements")) (named (kind part-def) (name "Holder")) (anonymous (kind satisfy) (ordinal 0)))))
       (featured-by (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (qualified-name "Requirements::Holder")))
+      (supertype (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (qualified-name "Requirements::Library::limit")) (scopes any feature))
     )
     (declaration (id (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (qualified-name "Requirements::Library::limit")))
       (featured-by (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (qualified-name "Requirements::Library")))
+      (subtype (node (document "memory://snapshot/sysml_satisfy_requirement_usage_binding_connector.md") (path (named (kind package) (name "Requirements")) (named (kind part-def) (name "Holder")) (anonymous (kind satisfy) (ordinal 0)))) (scopes any feature))
     )
 )
 ~~~

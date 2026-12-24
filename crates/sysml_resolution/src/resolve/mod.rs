@@ -406,6 +406,11 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
                     | ReferenceKind::Crosses
                     | ReferenceKind::Intersects
                     | ReferenceKind::FeatureInverting
+                    // A satisfy usage reference-subsets the requirement it satisfies, so its
+                    // members are inherited by the usage's body: `satisfy R by x { requirement
+                    // r :>> r { ... } }` redefines the nested `r` of `R`. The redefinition can
+                    // only resolve once this edge has settled, so it joins this fixed point.
+                    | ReferenceKind::SatisfySource
             ) && !reference.flags().dotted)
                 .then_some(index)
         })
@@ -1766,6 +1771,7 @@ fn build_specialization_ancestor_closures<R: ResolutionReferenceFact>(
                     | ReferenceKind::Redefinition
                     | ReferenceKind::References
                     | ReferenceKind::Crosses
+                    | ReferenceKind::SatisfySource
                     | ReferenceKind::MetadataAnnotation
                     | ReferenceKind::Conjugation
             )
