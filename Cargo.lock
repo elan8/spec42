@@ -2288,6 +2288,7 @@ version = "0.66.0"
 dependencies = [
  "globset",
  "ignore",
+ "rayon",
  "serde",
  "source_identity",
  "sysml_contract",

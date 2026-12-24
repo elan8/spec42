@@ -177,8 +177,8 @@ pub(crate) fn build_workspace_snapshot(
         let workspace = documents
             .iter()
             .filter(|document| !document.kind().is_library())
-            .map(|document| engine.services().syntax.parse(document))
             .collect::<Vec<_>>();
+        let workspace = engine.services().syntax.parse_all(&workspace);
         let roots = library_paths
             .iter()
             .map(|path| sysml_query::library::LibraryRoot {

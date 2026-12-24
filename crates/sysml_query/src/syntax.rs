@@ -10,12 +10,13 @@ use std::sync::Arc;
 
 pub use sysml_resolution::source::ContentDigest;
 pub use sysml_resolution::syntax::{
-    is_reserved_keyword, reserved_keywords, type_slot_before, ImportScope, PackageTargets,
-    ParsedSource, PreparedSyntax, RecoveredShortName, SyntaxClosureFacts, SyntaxDiagnostic,
-    SyntaxDiagnosticCategory, SyntaxDiagnosticSeverity, SyntaxFileImport, SyntaxFoldingKind,
-    SyntaxFoldingRegion, SyntaxImport, SyntaxOutlineKind, SyntaxOutlineNode, SyntaxRange,
-    SyntaxRecoveryProvenance, SyntaxRole, SyntaxToken, SyntaxTypeRelation, SyntaxTypeSlot,
-    SyntaxUnitLiteral, RESERVED_KEYWORDS,
+    install_parser_worker_pool, is_reserved_keyword, reserved_keywords, type_slot_before,
+    ImportScope, PackageTargets, ParsedSource, PreparedSyntax, RecoveredShortName,
+    SyntaxClosureFacts, SyntaxDiagnostic, SyntaxDiagnosticCategory, SyntaxDiagnosticSeverity,
+    SyntaxFileImport, SyntaxFoldingKind, SyntaxFoldingRegion, SyntaxImport, SyntaxOutlineKind,
+    SyntaxOutlineNode, SyntaxRange, SyntaxRecoveryProvenance, SyntaxRole, SyntaxToken,
+    SyntaxTypeRelation, SyntaxTypeSlot, SyntaxUnitLiteral, PARSER_THREAD_STACK_SIZE,
+    RESERVED_KEYWORDS,
 };
 
 use sysml_resolution::syntax::SyntaxAuthority;
@@ -34,6 +35,11 @@ impl SyntaxService {
     /// The parsed tree for an admitted document: a memo hit, or one parse.
     pub fn parse(&self, document: &crate::source::SourceDocument) -> ParsedSource {
         self.inner.parse(document)
+    }
+
+    /// The parsed trees of `documents`, in the same order, parsed in parallel.
+    pub fn parse_all(&self, documents: &[&crate::source::SourceDocument]) -> Vec<ParsedSource> {
+        self.inner.parse_all(documents)
     }
 
     /// Retain prepared source/syntax pairs through a later guarded admission without reparsing.

@@ -12,6 +12,7 @@ sysml_contract = { path = "../sysml_contract" }
 url = "2"
 ignore = "0.4"
 globset = "0.4"
+rayon = "1.12"
 serde = { workspace = true }
 toml = { workspace = true }
 
