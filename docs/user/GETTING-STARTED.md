@@ -17,6 +17,7 @@ The extension includes its own copy of the tool. To use `spec42` in a terminal o
    your platform from the release you want: `spec42-<version>-linux-x64.tar.gz`,
    `spec42-<version>-darwin-x64.tar.gz`, `spec42-<version>-darwin-arm64.tar.gz` or
    `spec42-<version>-win32-x64.zip`.
+   The Linux build runs on systems with glibc 2.35 or newer, such as Ubuntu 22.04 and Debian 12.
 2. Extract it and put the `spec42` executable (`spec42.exe` on Windows) on your `PATH`.
 3. Check the installation with `spec42 --version`. It should match the documentation version you
    are reading.
