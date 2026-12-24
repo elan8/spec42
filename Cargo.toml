@@ -50,7 +50,7 @@ clap = { version = "4", features = ["derive"] }
 petgraph = { version = "0.8", features = ["serde-1"] }
 sha2 = "0.11"
 blake3 = "1"
-sysml-v2-parser = { git = "https://github.com/elan8/sysml-v2-parser.git", rev = "f6b3b9f8a93316af94dd8ed0ead79639cfb8ede3", features = ["serde"] }
+sysml-v2-parser = { git = "https://github.com/elan8/sysml-v2-parser.git", rev = "7f0befa4ada906562de3dd3425561e202222a4f3", features = ["serde"] }
 ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl"] }
 toml = "0.9"
 walkdir = "3"
