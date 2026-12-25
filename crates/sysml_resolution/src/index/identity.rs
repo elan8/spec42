@@ -477,25 +477,35 @@ fn build_partition(
     // The blob is scratch -- dropped into reuse once the chains and the order are settled.
     scratch.suffixes.clear();
     scratch.suffix_bounds.clear();
+    scratch
+        .suffix_bounds
+        .try_reserve(count.checked_add(1).ok_or(ResolutionError::Capacity)?)
+        .map_err(capacity)?;
     scratch.suffix_bounds.push(0);
     for (position, id) in ids.iter().enumerate() {
         let declaration = storage
             .declaration(*id)
             .ok_or(ResolutionError::InvalidStorage)?;
-        if let Some(owner) = local_owner(declaration.owner) {
-            let start = scratch.suffix_bounds[owner] as usize;
-            let end = scratch.suffix_bounds[owner + 1] as usize;
-            scratch.suffixes.extend_from_within(start..end);
-        }
+        let owner = local_owner(declaration.owner).map_or(0..0, |owner| {
+            scratch.suffix_bounds[owner] as usize..scratch.suffix_bounds[owner + 1] as usize
+        });
+        // Reuse the hash buffer to measure the actual encoded segment before growing the blob.
+        scratch.identity.clear();
         push_identity_segment_with_occurrence(
             storage,
             *id,
             occurrences[position],
-            &mut scratch.suffixes,
+            &mut scratch.identity,
         )?;
+        let start = scratch.suffixes.len();
+        let end = suffix_end(start, owner.len(), scratch.identity.len())?;
         scratch
-            .suffix_bounds
-            .push(u32::try_from(scratch.suffixes.len()).map_err(|_| ResolutionError::Capacity)?);
+            .suffixes
+            .try_reserve(end as usize - start)
+            .map_err(capacity)?;
+        scratch.suffixes.extend_from_within(owner);
+        scratch.suffixes.push_str(&scratch.identity);
+        scratch.suffix_bounds.push(end);
     }
     let suffixes = &scratch.suffixes;
     let bounds = &scratch.suffix_bounds;
@@ -509,6 +519,10 @@ fn build_partition(
         .try_reserve(count, |entry| entry.0)
         .map_err(|_| ResolutionError::Capacity)?;
     scratch.identity.clear();
+    scratch
+        .identity
+        .try_reserve(prefix.len())
+        .map_err(capacity)?;
     scratch.identity.push_str(prefix);
     // Reverse order so each chain ends up in ascending `DeclarationId` order, which keeps an
     // ambiguous outcome's candidate list canonically ordered without a later sort.
@@ -521,6 +535,10 @@ fn build_partition(
             .and_then(|length| u32::try_from(length).ok())
             .ok_or(ResolutionError::Capacity)?;
         scratch.identity.truncate(prefix.len());
+        scratch
+            .identity
+            .try_reserve(suffix.len())
+            .map_err(capacity)?;
         scratch.identity.push_str(suffix);
         let hash = hash_builder.hash_one(scratch.identity.as_str());
         match scratch
@@ -563,6 +581,15 @@ fn build_partition(
         heads,
         order,
     })
+}
+
+/// Check the partition offset before allocating or copying the owner's suffix.
+fn suffix_end(start: usize, owner: usize, segment: usize) -> Result<u32, ResolutionError> {
+    start
+        .checked_add(owner)
+        .and_then(|end| end.checked_add(segment))
+        .and_then(|end| u32::try_from(end).ok())
+        .ok_or(ResolutionError::Capacity)
 }
 
 pub(crate) fn push_identity_segment(
@@ -896,6 +923,15 @@ mod tests {
             assert_eq!(index.next[chain[chain.len() - 1].index()], None);
         }
         assert!(index.declarations(storage, "element/v1").is_empty());
+    }
+
+    #[test]
+    fn suffix_offsets_include_the_owner_and_segment_before_growth() {
+        let max = u32::MAX as usize;
+        assert_eq!(suffix_end(max - 3, 2, 1), Ok(u32::MAX));
+        assert_eq!(suffix_end(max - 3, 2, 2), Err(ResolutionError::Capacity));
+        assert_eq!(suffix_end(max, 1, 0), Err(ResolutionError::Capacity));
+        assert_eq!(suffix_end(usize::MAX, 1, 1), Err(ResolutionError::Capacity));
     }
 
     #[test]
