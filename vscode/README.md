@@ -65,9 +65,6 @@ several views each.
   A GitHub Action runs the same checks on pull requests.
 - **AI assistants.** Built-in Copilot tools let an assistant check the model, export its structure
   and explain diagnostics, using the same engine.
-- **ModelApps.** The **ModelApps** section of the Spec42 sidebar installs Doc42, which generates PDFs
-  from document definitions in your model. Doc42 is a paid Elan8 app with a free trial; everything
-  else in Spec42 is free.
 
 ## Get started
 
