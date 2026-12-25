@@ -27,13 +27,7 @@ if ((targetIndex >= 0 || versionIndex >= 0) && (!target || !version)) {
   usage();
 }
 
-const requiredEntries = new Set([
-  "extension/package.json",
-  "extension/media/pdfjs/LICENSE",
-  "extension/media/pdfjs/pdf.min.mjs",
-  "extension/media/pdfjs/pdf.worker.min.mjs",
-  "extension/media/pdfjs/preview.mjs",
-]);
+const requiredEntries = new Set(["extension/package.json"]);
 
 const serverEntry = target && `extension/server/${target}/spec42${target.startsWith("win32-") ? ".exe" : ""}`;
 if (target) {
@@ -48,6 +42,9 @@ yauzl.open(vsixPath, { lazyEntries: true }, (openError, archive) => {
 
   archive.on("entry", (entry) => {
     requiredEntries.delete(entry.fileName);
+    if (entry.fileName.startsWith("extension/media/pdfjs/")) {
+      throw new Error(`Unexpected PDF preview asset: ${entry.fileName}`);
+    }
     if (target && entry.fileName.startsWith("extension/server/") &&
         !entry.fileName.endsWith("/") && entry.fileName !== serverEntry) {
       throw new Error(`Unexpected server entry for ${target}: ${entry.fileName}`);
@@ -55,7 +52,7 @@ yauzl.open(vsixPath, { lazyEntries: true }, (openError, archive) => {
     if (target && entry.fileName === serverEntry && entry.uncompressedSize === 0) {
       throw new Error(`Packaged server is empty: ${serverEntry}`);
     }
-    if (target && (entry.fileName === "extension.vsixmanifest" || entry.fileName === "extension/package.json")) {
+    if (entry.fileName === "extension/package.json" || (target && entry.fileName === "extension.vsixmanifest")) {
       archive.openReadStream(entry, (error, stream) => {
         if (error) throw error;
         const chunks = [];
@@ -68,8 +65,14 @@ yauzl.open(vsixPath, { lazyEntries: true }, (openError, archive) => {
             if (!identity?.includes(`TargetPlatform="${target}"`) || !identity.includes(`Version="${version}"`)) {
               throw new Error(`VSIX manifest does not declare ${target} version ${version}`);
             }
-          } else if (JSON.parse(contents).version !== version) {
-            throw new Error(`VSIX package.json does not declare version ${version}`);
+          } else {
+            const manifest = JSON.parse(contents);
+            if (target && manifest.version !== version) {
+              throw new Error(`VSIX package.json does not declare version ${version}`);
+            }
+            if (/spec42Elan8Tools|spec42\.(doc42|elan8Tools)\./.test(contents)) {
+              throw new Error("VSIX package.json still contributes ModelApps");
+            }
           }
           archive.readEntry();
         });

@@ -7,7 +7,7 @@ testFixture/**
 target/**
 scripts/**
 diagram-renderer/**
-media/doc42-preview.mjs
+media/pdfjs/**
 media/marketplace/**
 tests/**
 out/test/**
