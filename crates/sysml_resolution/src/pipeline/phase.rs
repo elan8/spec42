@@ -869,38 +869,72 @@ impl Evaluated {
         let types = self.types;
         // Every builder below reads only settled inputs and owns a disjoint output, so the
         // independent ones may run concurrently. Errors still surface in this declared order.
-        let ((identities, independent), scoped) = schedule.join(
+        let (
+            (
+                ((identities, facts), ((qualified_names, documents), reverse_references)),
+                (bindings, expressions),
+            ),
+            scoped,
+        ) = schedule.join(
             || {
                 schedule.join(
-                    || IdentityIndex::build(&self.storage),
                     || {
-                        (
-                            QualifiedNameIndex::build(&self.storage),
-                            DocumentIndex::build(&self.storage, &self.sources),
-                            ReverseReferenceIndex::build(
-                                self.storage.declarations.len(),
-                                &self.resolution,
-                            ),
-                            ElementFactIndex::build(
-                                &self.storage,
-                                &self.resolution,
-                                &self.evaluation,
-                            ),
+                        schedule.join(
+                            || {
+                                schedule.join(
+                                    || IdentityIndex::build(&self.storage, schedule),
+                                    || {
+                                        ElementFactIndex::build(
+                                            &self.storage,
+                                            &self.resolution,
+                                            &self.evaluation,
+                                        )
+                                    },
+                                )
+                            },
+                            || {
+                                schedule.join(
+                                    || {
+                                        schedule.join(
+                                            || QualifiedNameIndex::build(&self.storage),
+                                            || DocumentIndex::build(&self.storage, &self.sources),
+                                        )
+                                    },
+                                    || {
+                                        ReverseReferenceIndex::build(
+                                            self.storage.declarations.len(),
+                                            &self.resolution,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    },
+                    || {
+                        schedule.join(
                             // Result binding connectors relate a Function's or Expression's
                             // result, which may be inherited over the settled type closure.
-                            BindingConnectorIndex::build(&self.storage, &self.resolution, &types),
+                            || {
+                                BindingConnectorIndex::build(
+                                    &self.storage,
+                                    &self.resolution,
+                                    &types,
+                                )
+                            },
                             // Expression facts read the type closure and the settled evaluation,
                             // so they name those three inputs rather than borrowing a model that
                             // does not exist yet.
-                            ExpressionIndex::build(
-                                &ExpressionInputs {
-                                    storage: &self.storage,
-                                    resolution: &self.resolution,
-                                    types: &types,
-                                },
-                                self.units,
-                                self.filter_conditions,
-                            ),
+                            || {
+                                ExpressionIndex::build(
+                                    &ExpressionInputs {
+                                        storage: &self.storage,
+                                        resolution: &self.resolution,
+                                        types: &types,
+                                    },
+                                    self.units,
+                                    self.filter_conditions,
+                                )
+                            },
                         )
                     },
                 )
@@ -924,8 +958,6 @@ impl Evaluated {
                 )
             },
         );
-        let (qualified_names, documents, reverse_references, facts, bindings, expressions) =
-            independent;
         let identities = identities?;
         let qualified_names = qualified_names?;
         let documents = documents?;

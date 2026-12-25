@@ -43,7 +43,7 @@ pub(crate) enum ConstructionError {
     InvalidMembership,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum DeclarationKind {
     Namespace,
     Package,
