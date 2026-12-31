@@ -435,6 +435,12 @@ impl<D> SemanticModel<D> {
                 continue;
             }
             let owned = model.child_declarations(owner);
+            // Every report names an owned member: a pair of two inherited memberships is never
+            // reported, and value pairs start from an owned member. Without one there is nothing
+            // to report, so the inherited closure is not needed.
+            if owned.is_empty() {
+                continue;
+            }
             let inherited = queries.members(owner);
             named.clear();
             for (position, child) in owned.iter().chain(inherited.iter()).enumerate() {
