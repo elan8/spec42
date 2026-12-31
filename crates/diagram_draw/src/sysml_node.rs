@@ -656,7 +656,7 @@ pub fn layout_node_header(
         )
     });
 
-    let disclosure_target = has_disclosure.then(|| Region {
+    let disclosure_target = has_disclosure.then_some(Region {
         x: CONTROL_EDGE_INSET,
         y: (height - DISCLOSURE_TARGET_SIZE) / 2.0,
         width: DISCLOSURE_TARGET_SIZE,
@@ -768,7 +768,7 @@ pub fn layout_compartment_blocks(
         };
         let label_top = cursor + COMPARTMENT_PADDING;
         let label_baseline = label_top + COMPARTMENT_LABEL_HEIGHT - 5.0;
-        let disclosure_box = section.collapsible.then(|| Region {
+        let disclosure_box = section.collapsible.then_some(Region {
             x: PADDING,
             y: label_top + (COMPARTMENT_LABEL_HEIGHT - DISCLOSURE_BOX_SIZE) / 2.0 - 1.0,
             width: DISCLOSURE_BOX_SIZE,
