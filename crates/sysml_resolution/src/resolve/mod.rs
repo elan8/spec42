@@ -1048,6 +1048,12 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
                     aliases_to_resolve.push(index);
                 }
             }
+            // Release the previous index before building its replacement, so the two never
+            // coexist.
+            drop(std::mem::replace(
+                &mut inherited_names,
+                InheritedNameIndex::empty()?,
+            ));
             inherited_names = build_inherited_name_index_for_scopes(
                 declarations,
                 &direct_names,
@@ -1190,6 +1196,12 @@ pub(crate) fn resolve_dense_with_limit<R: ResolutionReferenceFact>(
             let specialization_closures = settled_specialization_closures
                 .as_deref()
                 .ok_or(ResolutionError::InvalidStorage)?;
+            // Release the previous index before building its replacement, so the two never
+            // coexist.
+            drop(std::mem::replace(
+                &mut inherited_names,
+                InheritedNameIndex::empty()?,
+            ));
             inherited_names =
                 build_inherited_name_index(declarations, &direct_names, specialization_closures)?;
             // Non-ancestry type relationships use ordinary KerML local resolution. A Feature is a

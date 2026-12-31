@@ -256,50 +256,16 @@ impl NameIndex {
         let slots = entries
             .last()
             .map_or(0, |(key, _)| owner_slot(key.owner).saturating_add(1));
-        let mut owner_starts = Vec::new();
-        let mut names = Vec::new();
-        let mut candidate_starts = Vec::new();
-        let mut candidates = Vec::new();
-        owner_starts
-            .try_reserve(slots.saturating_add(1))
-            .map_err(|_| ResolutionError::Capacity)?;
-        names
-            .try_reserve(entries.len())
-            .map_err(|_| ResolutionError::Capacity)?;
-        candidate_starts
-            .try_reserve(entries.len().saturating_add(1))
-            .map_err(|_| ResolutionError::Capacity)?;
-        candidates
-            .try_reserve(entries.len())
-            .map_err(|_| ResolutionError::Capacity)?;
-
-        let mut cursor = 0;
-        for slot in 0..slots {
-            owner_starts.push(u32::try_from(names.len()).map_err(|_| ResolutionError::Capacity)?);
-            while cursor < entries.len() && owner_slot(entries[cursor].0.owner) == slot {
-                let key = entries[cursor].0;
-                candidate_starts
-                    .push(u32::try_from(candidates.len()).map_err(|_| ResolutionError::Capacity)?);
-                while cursor < entries.len() && entries[cursor].0 == key {
-                    candidates.push(entries[cursor].1);
-                    cursor += 1;
-                }
-                names.push(key.name);
+        let mut rows = NameRowWriter::new();
+        rows.reserve(slots, entries.len(), entries.len())?;
+        for row in entries.chunk_by(|left, right| left.0 == right.0) {
+            let key = row[0].0;
+            rows.begin_key(owner_slot(key.owner), key.name)?;
+            for &(_, candidate) in row {
+                rows.push_candidate(candidate)?;
             }
         }
-        if cursor != entries.len() {
-            return Err(ResolutionError::InvalidStorage);
-        }
-        owner_starts.push(u32::try_from(names.len()).map_err(|_| ResolutionError::Capacity)?);
-        candidate_starts
-            .push(u32::try_from(candidates.len()).map_err(|_| ResolutionError::Capacity)?);
-
-        Ok(Self {
-            owner_starts: owner_starts.into_boxed_slice(),
-            names: names.into_boxed_slice(),
-            candidate_starts: candidate_starts.into_boxed_slice(),
-            candidates: candidates.into_boxed_slice(),
-        })
+        rows.finish()
     }
 
     fn keys_for_slot(&self, slot: usize) -> std::ops::Range<usize> {
@@ -350,6 +316,115 @@ pub(crate) fn row_bounds(starts: &[u32], row: usize) -> Option<std::ops::Range<u
 
 fn owner_slot(owner: Option<DeclarationId>) -> usize {
     owner.map_or(0, |owner| owner.index().saturating_add(1))
+}
+
+/// Writes a [`NameIndex`]'s compressed rows from keys given in the index's own order.
+///
+/// Every growth is fallible, so an index too large for memory or for its `u32` offsets is a
+/// [`ResolutionError::Capacity`], and a key out of order is [`ResolutionError::InvalidStorage`]
+/// rather than a malformed index.
+#[derive(Debug)]
+struct NameRowWriter {
+    owner_starts: Vec<u32>,
+    names: Vec<NameId>,
+    candidate_starts: Vec<u32>,
+    candidates: Vec<DeclarationId>,
+    last: Option<(usize, NameId)>,
+    /// The largest row offset the index may store: `u32::MAX`, lowered only by tests.
+    limit: u32,
+}
+
+impl NameRowWriter {
+    fn new() -> Self {
+        Self {
+            owner_starts: Vec::new(),
+            names: Vec::new(),
+            candidate_starts: Vec::new(),
+            candidates: Vec::new(),
+            last: None,
+            limit: u32::MAX,
+        }
+    }
+
+    fn reserve(
+        &mut self,
+        slots: usize,
+        keys: usize,
+        candidates: usize,
+    ) -> Result<(), ResolutionError> {
+        let capacity = |_| ResolutionError::Capacity;
+        self.owner_starts
+            .try_reserve(slots.saturating_add(1))
+            .map_err(capacity)?;
+        self.names.try_reserve(keys).map_err(capacity)?;
+        self.candidate_starts
+            .try_reserve(keys.saturating_add(1))
+            .map_err(capacity)?;
+        self.candidates.try_reserve(candidates).map_err(capacity)
+    }
+
+    fn offset(&self, len: usize) -> Result<u32, ResolutionError> {
+        u32::try_from(len)
+            .ok()
+            .filter(|&offset| offset <= self.limit)
+            .ok_or(ResolutionError::Capacity)
+    }
+
+    /// Starts the row of `name` under owner `slot`; keys must strictly ascend.
+    fn begin_key(&mut self, slot: usize, name: NameId) -> Result<(), ResolutionError> {
+        if self.last.is_some_and(|last| last >= (slot, name)) {
+            return Err(ResolutionError::InvalidStorage);
+        }
+        let key = self.offset(self.names.len())?;
+        let start = self.offset(self.candidates.len())?;
+        let rows = slot.checked_add(1).ok_or(ResolutionError::Capacity)?;
+        if let Some(gap) = rows.checked_sub(self.owner_starts.len()) {
+            self.owner_starts
+                .try_reserve(gap)
+                .map_err(|_| ResolutionError::Capacity)?;
+            self.owner_starts.resize(rows, key);
+        }
+        self.names
+            .try_reserve(1)
+            .map_err(|_| ResolutionError::Capacity)?;
+        self.candidate_starts
+            .try_reserve(1)
+            .map_err(|_| ResolutionError::Capacity)?;
+        self.names.push(name);
+        self.candidate_starts.push(start);
+        self.last = Some((slot, name));
+        Ok(())
+    }
+
+    fn push_candidate(&mut self, candidate: DeclarationId) -> Result<(), ResolutionError> {
+        if self.last.is_none() {
+            return Err(ResolutionError::InvalidStorage);
+        }
+        self.candidates
+            .try_reserve(1)
+            .map_err(|_| ResolutionError::Capacity)?;
+        self.candidates.push(candidate);
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<NameIndex, ResolutionError> {
+        let keys = self.offset(self.names.len())?;
+        let candidates = self.offset(self.candidates.len())?;
+        self.owner_starts
+            .try_reserve(1)
+            .map_err(|_| ResolutionError::Capacity)?;
+        self.candidate_starts
+            .try_reserve(1)
+            .map_err(|_| ResolutionError::Capacity)?;
+        self.owner_starts.push(keys);
+        self.candidate_starts.push(candidates);
+        Ok(NameIndex {
+            owner_starts: self.owner_starts.into_boxed_slice(),
+            names: self.names.into_boxed_slice(),
+            candidate_starts: self.candidate_starts.into_boxed_slice(),
+            candidates: self.candidates.into_boxed_slice(),
+        })
+    }
 }
 
 fn owner_for_slot(slot: usize) -> Result<Option<DeclarationId>, ResolutionError> {
@@ -418,7 +493,7 @@ impl InheritedNameIndex {
 
 /// Builds the ancestor-scoped inherited-member lookup index: for each non-cyclic declaration with
 /// a non-empty ancestor closure, every name directly owned by any ancestor becomes a candidate for
-/// that declaration. `NameIndex::build` sorts and dedups `(owner, name, candidate)` triples, so a
+/// that declaration. Each declaration's `(name, candidate)` pairs are sorted and deduplicated, so a
 /// member reached through two different ancestor paths to the same target (the diamond case)
 /// collapses to one candidate. When multiple ancestors contribute same-named members, the member
 /// owned by the most-specific ancestor shadows members owned by its ancestors; members from
@@ -445,11 +520,14 @@ pub(crate) fn build_inherited_name_index_for_scopes(
     // the lowest-indexed such child as its representative.
     //
     // Children are visited in ascending order and each child's names are sorted on their own, so
-    // `visible` is in index order without holding or sorting every ancestor's candidates at once.
+    // the visible entries arrive in the index's own key order. They are written straight into the
+    // compressed rows -- exactly what `NameIndex::build` would make of them -- without collecting
+    // or re-sorting every representative's entries at once.
     let mut representative = vec![None; ancestor_closures.len()];
     let mut representatives: HashMap<&[DeclarationId], DeclarationId> = HashMap::new();
-    let mut visible = Vec::new();
+    let mut rows = NameRowWriter::new();
     let mut inherited = Vec::new();
+    let mut visible = Vec::new();
     for (index, ancestors) in ancestor_closures.iter().enumerate() {
         if ancestors.is_empty() {
             continue;
@@ -476,8 +554,10 @@ pub(crate) fn build_inherited_name_index_for_scopes(
         }
         inherited.sort_unstable();
         inherited.dedup();
+        let slot = owner_slot(Some(child));
         for candidates in inherited.chunk_by(|left, right| left.0 == right.0) {
-            for &(name, candidate) in candidates {
+            visible.clear();
+            for &(_, candidate) in candidates {
                 let candidate_owner = declarations
                     .get(candidate.index())
                     .ok_or(ResolutionError::InvalidStorage)?
@@ -499,20 +579,21 @@ pub(crate) fn build_inherited_name_index_for_scopes(
                         }
                     });
                 if !shadowed_by_more_specific_owner {
-                    visible.push((
-                        NameKey {
-                            owner: Some(child),
-                            name,
-                        },
-                        candidate,
-                    ));
+                    visible.push(candidate);
                 }
+            }
+            if visible.is_empty() {
+                continue;
+            }
+            rows.begin_key(slot, candidates[0].0)?;
+            for &candidate in &visible {
+                rows.push_candidate(candidate)?;
             }
         }
     }
     Ok(InheritedNameIndex {
         representative: representative.into_boxed_slice(),
-        names: NameIndex::build(visible)?,
+        names: rows.finish()?,
     })
 }
 
@@ -1113,5 +1194,220 @@ pub(crate) fn lookup_lexical_into(
             .ok_or(ResolutionError::InvalidStorage)?
             .owner;
         is_first_scope = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        build_inherited_name_index, build_inherited_name_index_for_scopes, InheritedNameIndex,
+        NameIndex, NameKey, NameRowWriter,
+    };
+    use crate::lower::facts::Declaration;
+    use crate::model::{DeclarationId, DeclarationKind, DocumentIdx, NameId};
+    use crate::resolve::results::ResolutionError;
+    use sysml_v2_parser::ast::Span;
+
+    fn key(owner: u32, name: u32) -> NameKey {
+        NameKey {
+            owner: Some(DeclarationId(owner)),
+            name: NameId(name),
+        }
+    }
+
+    fn declaration(owner: Option<u32>, name: Option<u32>) -> Declaration {
+        Declaration {
+            document: DocumentIdx(0),
+            owner: owner.map(DeclarationId),
+            name: name.map(NameId).into(),
+            anonymous_ordinal: name.is_none().then_some(0),
+            kind: DeclarationKind::PartDefinition,
+            span: Span::dummy(),
+        }
+    }
+
+    /// The streamed index must be the one the canonical builder makes from the visible entries:
+    /// shared closures map to one representative, a more specific owner shadows, and owners past
+    /// the last one with entries take no row.
+    #[test]
+    fn inherited_names_match_the_canonical_index_of_the_visible_entries() {
+        let (x, y) = (1, 2);
+        let declarations = vec![
+            declaration(None, Some(10)),   // 0: A
+            declaration(Some(0), Some(x)), // 1: A::x
+            declaration(None, Some(11)),   // 2: B :> A
+            declaration(Some(2), Some(x)), // 3: B::x
+            declaration(None, Some(12)),   // 4: C :> A, B
+            declaration(None, Some(13)),   // 5: D :> A, B
+            declaration(None, Some(14)),   // 6: E :> A
+            declaration(Some(0), Some(y)), // 7: A::y
+            declaration(None, None),       // 8: no ancestors
+        ];
+        let key = |owner: u32, name: u32| NameKey {
+            owner: Some(DeclarationId(owner)),
+            name: NameId(name),
+        };
+        let direct_names = NameIndex::build(vec![
+            (key(0, x), DeclarationId(1)),
+            (key(0, y), DeclarationId(7)),
+            (key(2, x), DeclarationId(3)),
+        ])
+        .unwrap();
+        let closures: Vec<Box<[DeclarationId]>> =
+            [&[][..], &[], &[0], &[], &[0, 2], &[0, 2], &[0], &[], &[]]
+                .iter()
+                .map(|ancestors| ancestors.iter().copied().map(DeclarationId).collect())
+                .collect();
+
+        let index = build_inherited_name_index(&declarations, &direct_names, &closures).unwrap();
+
+        let expected = InheritedNameIndex {
+            representative: [
+                None,
+                None,
+                Some(2),
+                None,
+                Some(4),
+                Some(4),
+                Some(2),
+                None,
+                None,
+            ]
+            .map(|representative: Option<u32>| representative.map(DeclarationId))
+            .into(),
+            names: NameIndex::build(vec![
+                (key(2, x), DeclarationId(1)),
+                (key(2, y), DeclarationId(7)),
+                (key(4, x), DeclarationId(3)),
+                (key(4, y), DeclarationId(7)),
+            ])
+            .unwrap(),
+        };
+        assert_eq!(index, expected);
+    }
+
+    /// The rows of a known index, written out: one sparse high owner after the unowned slot,
+    /// several candidates on one name.
+    #[test]
+    fn the_index_has_exact_rows_for_sparse_owners_and_shared_names() {
+        let entries = vec![
+            (
+                NameKey {
+                    owner: None,
+                    name: NameId(4),
+                },
+                DeclarationId(0),
+            ),
+            (key(5, 2), DeclarationId(8)),
+            (key(5, 2), DeclarationId(7)),
+            (key(5, 3), DeclarationId(9)),
+            (key(5, 2), DeclarationId(7)),
+        ];
+        let index = NameIndex::build(entries).unwrap();
+        assert_eq!(index.owner_starts.as_ref(), [0, 1, 1, 1, 1, 1, 1, 3]);
+        assert_eq!(index.names.as_ref(), [NameId(4), NameId(2), NameId(3)]);
+        assert_eq!(index.candidate_starts.as_ref(), [0, 1, 3, 4]);
+        assert_eq!(
+            index.candidates(Some(DeclarationId(5)), NameId(2)),
+            [DeclarationId(7), DeclarationId(8)]
+        );
+        assert!(index
+            .candidates(Some(DeclarationId(6)), NameId(2))
+            .is_empty());
+
+        let empty = NameIndex::build(Vec::new()).unwrap();
+        assert_eq!(empty.owner_starts.as_ref(), [0]);
+        assert_eq!(empty.candidate_starts.as_ref(), [0]);
+        assert!(empty.names.is_empty() && empty.candidates.is_empty());
+    }
+
+    /// Members of incomparable ancestors stay distinct candidates, and a scope filter only
+    /// materializes the children it names, with a sparse owner row for the one that is kept.
+    #[test]
+    fn scoped_inherited_names_keep_incomparable_candidates() {
+        let x = 1;
+        let declarations = vec![
+            declaration(None, Some(10)),   // 0: A
+            declaration(Some(0), Some(x)), // 1: A::x
+            declaration(None, Some(11)),   // 2: B
+            declaration(Some(2), Some(x)), // 3: B::x
+            declaration(None, Some(12)),   // 4: C :> A, B (filtered out)
+            declaration(None, Some(13)),   // 5: D :> A, B, kept
+        ];
+        let direct_names = NameIndex::build(vec![
+            (key(0, x), DeclarationId(1)),
+            (key(2, x), DeclarationId(3)),
+        ])
+        .unwrap();
+        let closures: Vec<Box<[DeclarationId]>> = [&[][..], &[], &[], &[], &[0, 2], &[0, 2]]
+            .iter()
+            .map(|ancestors| ancestors.iter().copied().map(DeclarationId).collect())
+            .collect();
+        let filter = std::collections::BTreeSet::from([DeclarationId(5)]);
+
+        let index = build_inherited_name_index_for_scopes(
+            &declarations,
+            &direct_names,
+            &closures,
+            Some(&filter),
+        )
+        .unwrap();
+
+        assert_eq!(
+            index.representative.as_ref(),
+            [None, None, None, None, None, Some(DeclarationId(5))]
+        );
+        assert_eq!(
+            index.names,
+            NameIndex::build(vec![
+                (key(5, x), DeclarationId(1)),
+                (key(5, x), DeclarationId(3)),
+            ])
+            .unwrap()
+        );
+        assert_eq!(
+            index.candidates(Some(DeclarationId(5)), NameId(x)),
+            [DeclarationId(1), DeclarationId(3)]
+        );
+        assert!(index
+            .candidates(Some(DeclarationId(4)), NameId(x))
+            .is_empty());
+    }
+
+    #[test]
+    fn rows_past_the_offset_limit_or_out_of_order_fail_without_a_malformed_index() {
+        let mut rows = NameRowWriter::new();
+        rows.limit = 1;
+        rows.begin_key(1, NameId(0)).unwrap();
+        rows.push_candidate(DeclarationId(0)).unwrap();
+        assert_eq!(
+            rows.begin_key(1, NameId(1)),
+            Ok(()),
+            "offsets up to the limit fit"
+        );
+        rows.push_candidate(DeclarationId(1)).unwrap();
+        assert_eq!(rows.begin_key(2, NameId(0)), Err(ResolutionError::Capacity));
+
+        let mut rows = NameRowWriter::new();
+        rows.limit = 1;
+        rows.begin_key(0, NameId(0)).unwrap();
+        rows.push_candidate(DeclarationId(0)).unwrap();
+        rows.push_candidate(DeclarationId(1)).unwrap();
+        assert_eq!(rows.finish(), Err(ResolutionError::Capacity));
+
+        let mut rows = NameRowWriter::new();
+        rows.begin_key(3, NameId(2)).unwrap();
+        assert_eq!(
+            rows.begin_key(3, NameId(2)),
+            Err(ResolutionError::InvalidStorage)
+        );
+        assert_eq!(
+            rows.begin_key(2, NameId(9)),
+            Err(ResolutionError::InvalidStorage)
+        );
+        assert_eq!(
+            NameRowWriter::new().push_candidate(DeclarationId(0)),
+            Err(ResolutionError::InvalidStorage)
+        );
     }
 }
