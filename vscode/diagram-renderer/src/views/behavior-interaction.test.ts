@@ -79,7 +79,10 @@ describe("behavior interaction", () => {
 
     expect(onNodeClick).toHaveBeenCalledTimes(1);
     expect(nodeGroup.classed("highlighted-element")).toBe(true);
-    expect(nodeGroup.select(".node-background").style("stroke")).toBe(theme.highlight);
+    // The DOM may serialize a colour differently from how the theme writes it.
+    const expected = svg.append("rect").style("stroke", theme.highlight).style("stroke");
+    expect(expected).not.toBe("");
+    expect(nodeGroup.select(".node-background").style("stroke")).toBe(expected);
 
     clearBehaviorHighlights(root);
     expect(nodeGroup.classed("highlighted-element")).toBe(false);
