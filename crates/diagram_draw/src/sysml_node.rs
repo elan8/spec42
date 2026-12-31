@@ -47,6 +47,8 @@ pub const MAX_LINES_PER_COMPARTMENT: usize = 8;
 pub struct DetailItem {
     pub display_text: String,
     pub declared_in: Option<String>,
+    /// The whole text this item is one line of, for a compartment of wrapped text.
+    pub full_text: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -67,6 +69,8 @@ struct DetailItemWire {
     display_text: String,
     #[serde(rename = "declaredIn", default)]
     declared_in: Option<String>,
+    #[serde(rename = "fullText", default)]
+    full_text: Option<String>,
 }
 
 impl From<DetailItemWire> for DetailItem {
@@ -74,6 +78,7 @@ impl From<DetailItemWire> for DetailItem {
         DetailItem {
             display_text: wire.display_text,
             declared_in: wire.declared_in.filter(|s| !s.is_empty()),
+            full_text: wire.full_text,
         }
     }
 }
@@ -189,6 +194,7 @@ fn normalize_detail_item(value: &Value) -> Option<DetailItem> {
                 Some(DetailItem {
                     display_text: text,
                     declared_in: None,
+                    full_text: None,
                 })
             }
         }
@@ -216,6 +222,7 @@ fn normalize_detail_item(value: &Value) -> Option<DetailItem> {
             Some(DetailItem {
                 display_text,
                 declared_in,
+                full_text: None,
             })
         }
         _ => None,
@@ -229,6 +236,38 @@ fn detail_items(attributes: &BTreeMap<String, Value>, key: &str) -> Vec<DetailIt
         .into_iter()
         .flatten()
         .filter_map(normalize_detail_item)
+        .collect()
+}
+
+/// The most characters on one line of a compartment of wrapped text.
+const TEXT_LINE_CHARACTERS: usize = 48;
+
+/// The lines of a compartment of text: each authored line, wrapped between words. Every line
+/// carries the whole text for its tooltip, since the compartment shows a limited number of them.
+fn text_items(text: &str) -> Vec<DetailItem> {
+    let text = text.trim();
+    let mut lines: Vec<String> = Vec::new();
+    for authored in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let mut line = String::new();
+        for word in authored.split_whitespace() {
+            let length = line.chars().count();
+            if length > 0 && length + 1 + word.chars().count() > TEXT_LINE_CHARACTERS {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines
+        .into_iter()
+        .map(|line| DetailItem {
+            display_text: line,
+            declared_in: None,
+            full_text: Some(text.to_owned()),
+        })
         .collect()
 }
 
@@ -280,18 +319,21 @@ pub fn collect_compartments(
     imports.extend(detail_items(attributes, "imports"));
 
     let mut collapsible_sections = Vec::new();
-    // A use case's objective compartment (SysML Table 23): its documentation, one line each.
-    if let Some(objective) = attributes.get("objective").and_then(Value::as_str) {
-        let items: Vec<DetailItem> = objective
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .filter_map(|line| normalize_detail_item(&Value::String(line.to_owned())))
-            .collect();
+    // The documentation of an element (SysML 8.2.3.4 `documentation-compartment`), and a use
+    // case's objective compartment (SysML Table 23): text, wrapped.
+    for (attribute, key, title) in [
+        ("documentation", "documentation", "doc"),
+        ("objective", "objective", "objective"),
+    ] {
+        let items = attributes
+            .get(attribute)
+            .and_then(Value::as_str)
+            .map(text_items)
+            .unwrap_or_default();
         if !items.is_empty() {
             collapsible_sections.push(Section {
-                key: "objective".into(),
-                title: "objective".into(),
+                key: key.into(),
+                title: title.into(),
                 items,
                 collapsed: false,
             });
@@ -927,6 +969,9 @@ pub fn compartments_to_value(compartments: &Compartments) -> Value {
         if let Some(declared_in) = &item.declared_in {
             map.insert("declaredIn".into(), Value::String(declared_in.clone()));
         }
+        if let Some(full_text) = &item.full_text {
+            map.insert("fullText".into(), Value::String(full_text.clone()));
+        }
         Value::Object(map)
     };
     let section = |section: &Section| {
@@ -1457,10 +1502,15 @@ pub fn render_node(compartments: &Compartments, options: RenderNodeOptions<'_>) 
                 .text(truncate_to_chars(&item.display_text, item_chars))
                 .style("font-size", format!("{}px", n(COMPARTMENT_FONT_SIZE)))
                 .style("fill", theme.text_secondary)
-                .child(Element::new("title").text(match &item.declared_in {
-                    Some(declared_in) => format!("{} (from {})", item.display_text, declared_in),
-                    None => item.display_text.clone(),
-                }));
+                .child(
+                    Element::new("title").text(match (&item.full_text, &item.declared_in) {
+                        (Some(full_text), _) => full_text.clone(),
+                        (None, Some(declared_in)) => {
+                            format!("{} (from {})", item.display_text, declared_in)
+                        }
+                        (None, None) => item.display_text.clone(),
+                    }),
+                );
             node = node.child(text_el);
         }
         if block.overflow_count > 0 {
@@ -1476,11 +1526,21 @@ pub fn render_node(compartments: &Compartments, options: RenderNodeOptions<'_>) 
                         .style("font-size", format!("{}px", n(COMPARTMENT_FONT_SIZE)))
                         .style("font-style", "italic")
                         .style("fill", theme.text_secondary)
-                        .child(Element::new("title").text(format!(
-                            "{} further {} not shown",
-                            block.overflow_count,
-                            block.title.to_lowercase()
-                        ))),
+                        .child(
+                            Element::new("title").text(
+                                block
+                                    .shown_items
+                                    .first()
+                                    .and_then(|item| item.full_text.clone())
+                                    .unwrap_or_else(|| {
+                                        format!(
+                                            "{} further {} not shown",
+                                            block.overflow_count,
+                                            block.title.to_lowercase()
+                                        )
+                                    }),
+                            ),
+                        ),
                 );
             }
         }

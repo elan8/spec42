@@ -1464,6 +1464,7 @@ package NamedNodes {
         }
       },
       {
+        "actionText": "assign count := count + 1",
         "compartments": [
           {
             "kind": "attributes",

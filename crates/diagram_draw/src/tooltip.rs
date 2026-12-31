@@ -158,6 +158,8 @@ pub fn behavior_edge_tooltip_descriptor(
             let flow_kind = attr_text(attrs, "flowKind").to_lowercase();
             if succession_flag || flow_kind == "succession" {
                 "succession".to_string()
+            } else if matches!(attrs.get("binding"), Some(Value::Bool(true))) {
+                "binding".to_string()
             } else {
                 "flow".to_string()
             }

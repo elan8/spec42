@@ -80,6 +80,14 @@ fn apply_edge_marker(edge_kind: &str) -> MarkerStyle {
             false,
             vec![("marker-end", marker_url("general-d3-arrow-open"))],
         ),
+        // The order of two steps, as an action flow view draws it.
+        "succession" => ms(
+            false,
+            vec![
+                ("marker-end", marker_url("general-d3-arrow-open")),
+                ("stroke-dasharray", "7,4"),
+            ],
+        ),
         "dependency" | "usage" => ms(
             false,
             vec![

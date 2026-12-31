@@ -534,7 +534,7 @@ pub use nesting::Nesting;
 pub use pipeline::{
     draw_input_from_payload, draw_input_from_payload_with_disclosure, render_svg_from_payload,
     render_svg_from_payload_str, render_svg_from_payload_with_options,
-    render_svg_from_payload_with_theme, PipelineError,
+    render_svg_from_payload_with_theme, LayoutDirection, PipelineError, Presentation,
 };
 
 #[cfg(test)]

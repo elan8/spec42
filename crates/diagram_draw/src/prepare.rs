@@ -2915,12 +2915,21 @@ fn prepare_typed_action_flow(
                 "PerformActionUsage" | "PerformUsage" => "perform",
                 _ => "",
             };
+            // What an accept, send or assignment action does, as authored (`accept Press`). It
+            // names an unnamed action and stands below the name of a named one.
+            let action_text = as_string(field(element, "actionText"), "");
+            let name = as_string(field(element, "name"), "");
+            let action_text_is_label = name.is_empty() && !action_text.is_empty();
             json!({
                 "id": format!("n:{index}"),
                 "label": if library_node.is_some() {
                     String::new()
+                } else if action_text_is_label {
+                    action_text.clone()
+                } else if name.is_empty() {
+                    unnamed.to_owned()
                 } else {
-                    as_string(field(element, "name"), unnamed)
+                    name
                 },
                 "kind": library_node.map_or(metaclass, str::to_owned),
                 "uri": field(&source, "uri"),
@@ -2932,6 +2941,9 @@ fn prepare_typed_action_flow(
                     "containerId": container_of(index).map(|owner| format!("n:{owner}")),
                     "inputs": parameters(index, &["in", "inout"]),
                     "outputs": parameters(index, &["out"]),
+                    "actionText": field(element, "actionText"),
+                    "actionTextIsLabel": action_text_is_label,
+                    "documentation": field(element, "documentation"),
                 },
             })
         })
@@ -2941,12 +2953,24 @@ fn prepare_typed_action_flow(
         .enumerate()
         .filter_map(|(index, edge)| {
             let kind = field(edge, "kind").as_str()?;
-            if kind != "succession" && kind != "flow" {
+            if !matches!(kind, "succession" | "flow" | "bind") {
                 return None;
             }
-            let source = field(edge, "source").as_u64()? as usize;
-            let target = field(edge, "target").as_u64()? as usize;
-            let ((source, source_parameter), (target, target_parameter)) = if kind == "flow" {
+            let mut source = field(edge, "source").as_u64()? as usize;
+            let mut target = field(edge, "target").as_u64()? as usize;
+            // A binding has no direction of its own (SysML 7.13.3) and is drawn without an arrow.
+            // Written from an input to the output that supplies it, it is laid out from the
+            // output, so that the way it was written does not turn the flow around.
+            let direction = |index: usize| {
+                raw_nodes
+                    .get(index)
+                    .and_then(|n| field(n, "direction").as_str())
+            };
+            if kind == "bind" && direction(source) == Some("in") && direction(target) == Some("out")
+            {
+                std::mem::swap(&mut source, &mut target);
+            }
+            let ((source, source_parameter), (target, target_parameter)) = if kind != "succession" {
                 (flow_end(source)?, flow_end(target)?)
             } else {
                 ((source, None), (target, None))
@@ -2969,6 +2993,7 @@ fn prepare_typed_action_flow(
                 "attributes": {
                     "succession": kind == "succession",
                     "streamingFlow": kind == "flow",
+                    "binding": kind == "bind",
                     "sourceParameter": parameter(source_parameter),
                     "targetParameter": parameter(target_parameter),
                     "typedProjection": true,
@@ -3173,6 +3198,8 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                         .and_then(|typed| field(typed, "label").as_str())
                         .map(str::to_owned)
                 })
+                // An action with neither is shown by what it does (`assign level := 0`).
+                .or_else(|| field(action, "actionText").as_str().map(str::to_owned))
                 .or_else(|| {
                     let binding = match role {
                         "entry" => "entryActionBinding",
@@ -3435,6 +3462,7 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
                     "typedByName": typed_by_name,
                     "requiredConstraint": field(element, "requiredConstraintText").is_string(),
                     "objective": field(element, "objective"),
+                    "documentation": field(element, "documentation"),
                     "multiplicity": field(element, "multiplicity"),
                     // A port's aggregate flow direction supplies IBD arrows, not an
                     // authored `in`/`out` prefix on the port itself. Directed members
@@ -3576,6 +3604,23 @@ fn prepare_typed_diagram_product(input: &Value) -> Option<Result<Value, String>>
         meta["sequenceDiagram"] = sequence_diagram;
     }
     let mut edges = edges;
+    if selected_kind == "general-view" {
+        // An unnamed succession is a line between the steps it orders, never a box: the view
+        // draws the line where it shows both steps, and nothing where one lies outside it.
+        let unnamed_successions: HashSet<String> = nodes
+            .iter()
+            .filter(|node| {
+                field(node, "kind").as_str() == Some("SuccessionAsUsage")
+                    && as_string(field(node, "label"), "").is_empty()
+            })
+            .map(|node| as_string(field(node, "id"), ""))
+            .collect();
+        nodes.retain(|node| !unnamed_successions.contains(&as_string(field(node, "id"), "")));
+        edges.retain(|edge| {
+            !unnamed_successions.contains(&as_string(field(edge, "source"), ""))
+                && !unnamed_successions.contains(&as_string(field(edge, "target"), ""))
+        });
+    }
     if tree {
         meta["treeDiagram"] = json!(true);
         nodes.retain(|node| !tree_relationship_nodes.contains(&as_string(field(node, "id"), "")));

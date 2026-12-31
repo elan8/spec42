@@ -2378,6 +2378,7 @@ package Flow {
         }
       },
       {
+        "actionText": "accept receipt : Paid",
         "compartments": [],
         "conjugated": false,
         "direction": null,
@@ -2397,6 +2398,7 @@ package Flow {
         }
       },
       {
+        "actionText": "accept payment : Paid",
         "compartments": [],
         "conjugated": false,
         "direction": null,

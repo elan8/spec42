@@ -17,7 +17,17 @@ requiredConstraintText?: string,
  * A use case's objective for its `objective` compartment: the objective's documentation,
  * else its name.
  */
-objective?: string, typing: NodeTyping, owner: number | null, source: number, compartments: Array<Compartment>,
+objective?: string,
+/**
+ * The `doc` text of a requirement or an action, for its compartment or tooltip. A
+ * requirement usage that documents nothing itself has the text of its definitions.
+ */
+documentation?: string,
+/**
+ * What an accept, send or assignment action does, as written: `accept Press`,
+ * `assign level := 0`.
+ */
+actionText?: string, typing: NodeTyping, owner: number | null, source: number, compartments: Array<Compartment>,
 /**
  * The authored multiplicity as written in a label (`"[6]"`, `"[0..*]"`), or `null` when none
  * was authored or a bound is an expression.

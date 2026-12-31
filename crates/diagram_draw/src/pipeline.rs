@@ -2,6 +2,7 @@
 //! (spec42 #176 / #181): QuickJS is not involved. Headless export omits disclosure so nested
 //! membership stays visible; `spec42/draw` supplies renderer-owned expansion state.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::disclosure::{apply_general_disclosure, DisclosureState};
@@ -54,37 +55,64 @@ pub fn draw_input_from_payload_with_disclosure(
     payload: &Value,
     disclosure: Option<&DisclosureState>,
 ) -> Result<Value, PipelineError> {
-    draw_input_from_payload_with_presentation(payload, disclosure, Nesting::All)
+    draw_input_from_payload_with_presentation(
+        payload,
+        &Presentation {
+            disclosure,
+            ..Presentation::default()
+        },
+    )
 }
 
-/// Prepare + layout with the renderer-owned presentation choices: which nested nodes a general
-/// view discloses, and how many levels below its exposed elements a view draws.
-/// Explicit disclosure takes precedence over the nesting default.
+/// The main direction a view is laid out in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutDirection {
+    Right,
+    Down,
+}
+
+/// The renderer-owned choices about how a view is drawn. None of them changes what the view
+/// shows according to the model.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Presentation<'a> {
+    /// Which nested nodes a general or interconnection view discloses. It takes precedence over
+    /// `nesting` in those views.
+    pub disclosure: Option<&'a DisclosureState>,
+    /// How many levels below its exposed elements a view draws.
+    pub nesting: Nesting,
+    /// `None` leaves the choice to the layout of the view's kind.
+    pub direction: Option<LayoutDirection>,
+}
+
+/// Prepare + layout with the renderer-owned presentation choices.
 pub fn draw_input_from_payload_with_presentation(
     payload: &Value,
-    disclosure: Option<&DisclosureState>,
-    nesting: Nesting,
+    presentation: &Presentation<'_>,
 ) -> Result<Value, PipelineError> {
     let mut prepared = prepare_view_data(payload).map_err(PipelineError::InvalidPayload)?;
     // Disclosure names the reader's choices for individual occurrences. A depth
     // default must not clip that projection again or reopen a deliberately closed
-    // definition next to an expanded usage.
-    if let Some(state) = disclosure {
-        apply_general_disclosure(&mut prepared, state);
-    } else {
-        apply_nesting(&mut prepared, nesting);
+    // definition next to an expanded usage. An action flow has no disclosure.
+    let discloses = prepared["view"].as_str() != Some("action-flow-view");
+    match presentation.disclosure {
+        Some(state) if discloses => apply_general_disclosure(&mut prepared, state),
+        _ => apply_nesting(&mut prepared, presentation.nesting),
+    }
+    if let Some(direction) = presentation.direction {
+        crate::layout::request_direction(&mut prepared, direction);
     }
     Ok(layout_to_draw_input(&prepared)?)
 }
 
-/// Renders a payload for a document or a file: the light theme and a nesting limit.
-pub fn render_svg_from_payload_str_nested(
+/// Renders a payload for a document or a file: the light theme, as large as its content.
+pub fn render_svg_from_payload_str_presented(
     payload_json: &str,
-    nesting: Nesting,
+    presentation: &Presentation<'_>,
 ) -> Result<String, PipelineError> {
     let payload: Value = serde_json::from_str(payload_json)
         .map_err(|err| PipelineError::InvalidPayload(err.to_string()))?;
-    let draw_input = draw_input_from_payload_with_presentation(&payload, None, nesting)?;
+    let draw_input = draw_input_from_payload_with_presentation(&payload, presentation)?;
     Ok(crate::draw_input::render_svg_from_json_with_theme(
         &draw_input,
         &LIGHT,
@@ -126,25 +154,29 @@ pub struct ManualLayoutDrawing {
     pub svg: String,
     /// Empty for a view kind that does not take manual positions.
     pub frames: std::collections::BTreeMap<String, crate::manual_layout::NodeFrame>,
+    /// The pairs of placed nodes that overlap each other. They are drawn where they were put.
+    pub overlaps: Vec<(String, String)>,
 }
 
 /// Draw with `positions`, keyed by presentation key and relative to each node's drawn parent.
-/// Only a general view takes manual positions; other kinds draw as laid out.
+/// General, interconnection, action flow and state transition views take manual positions; other
+/// kinds draw as laid out.
 pub fn render_svg_with_manual_layout(
     payload: &Value,
     theme: &Theme,
     width: f64,
     height: f64,
-    disclosure: Option<&DisclosureState>,
+    presentation: &Presentation<'_>,
     positions: &std::collections::BTreeMap<String, crate::manual_layout::ManualPosition>,
 ) -> Result<ManualLayoutDrawing, PipelineError> {
-    let draw_input = draw_input_from_payload_with_disclosure(payload, disclosure)?;
+    let draw_input = draw_input_from_payload_with_presentation(payload, presentation)?;
     let Some(arranged) = arrange(payload, &draw_input, positions)? else {
         let svg =
             crate::draw_input::render_svg_from_json_with_theme(&draw_input, theme, width, height)?;
         return Ok(ManualLayoutDrawing {
             svg,
             frames: std::collections::BTreeMap::new(),
+            overlaps: Vec::new(),
         });
     };
     let scene = &arranged.scene;
@@ -165,6 +197,7 @@ pub fn render_svg_with_manual_layout(
     Ok(ManualLayoutDrawing {
         svg,
         frames: arranged.frames,
+        overlaps: arranged.overlaps,
     })
 }
 
@@ -173,6 +206,8 @@ pub fn render_svg_with_manual_layout(
 pub struct ArrangedScene {
     pub scene: crate::types::LaidOutScene,
     pub frames: std::collections::BTreeMap<String, crate::manual_layout::NodeFrame>,
+    /// The pairs of placed nodes that overlap each other, by presentation key.
+    pub overlaps: Vec<(String, String)>,
 }
 
 /// Lay out `payload` and apply `positions`, keyed by presentation key and relative to each
@@ -228,7 +263,10 @@ fn arrange(
         .iter()
         .filter_map(|(key, position)| Some((ids.get(key.as_str())?.clone(), *position)))
         .collect();
-    crate::manual_layout::apply_manual_positions(&mut scene, &by_id);
+    let overlaps = crate::manual_layout::apply_manual_positions(&mut scene, &by_id)
+        .into_iter()
+        .filter_map(|(first, second)| Some((keys.get(&first)?.clone(), keys.get(&second)?.clone())))
+        .collect();
     // An action flow's parameter flows and successions are routed between parameter boxes.
     if view == "action-flow-view" && !by_id.is_empty() {
         crate::layout::reroute_action_flow_scene(&mut scene);
@@ -240,7 +278,11 @@ fn arrange(
             Some((keys.get(&id)?.clone(), frame))
         })
         .collect();
-    Ok(Some(ArrangedScene { scene, frames }))
+    Ok(Some(ArrangedScene {
+        scene,
+        frames,
+        overlaps,
+    }))
 }
 
 pub fn render_svg_from_payload_with_options(

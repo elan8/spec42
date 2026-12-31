@@ -623,6 +623,7 @@ package RequirementsTable {
         "compartments": [],
         "conjugated": false,
         "direction": null,
+        "documentation": "The controller shall measure temperature.",
         "featureDirection": null,
         "metaclass": "RequirementDefinition",
         "multiplicity": null,

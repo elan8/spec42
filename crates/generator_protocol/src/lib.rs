@@ -1336,6 +1336,16 @@ pub struct DiagramElement {
     /// else its name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_text: Option<String>,
+    /// The `doc` text of a requirement in a general view, and of an action in a general or
+    /// action flow view. A requirement usage that documents nothing itself has the text of the
+    /// definitions that type it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub documentation: Option<String>,
+    /// What an accept, send or assignment action does, as written (`accept Press`,
+    /// `assign level := 0`). For a state's entry, do or exit action that only holds other
+    /// actions: what those do, joined by `; `.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_text: Option<String>,
     /// Authored FeatureTyping for compact labels; not the effective-type closure.
     pub typing: DiagramElementTyping,
     pub owner: Option<DiagramOccurrenceIdentity>,
@@ -1892,7 +1902,7 @@ mod tests {
     #[test]
     fn the_wire_schema_fingerprint_is_pinned() {
         assert_eq!(
-            SCHEMA_FINGERPRINT, 0x1b1098f7493f40a4,
+            SCHEMA_FINGERPRINT, 0x9f207fd86b83e75e,
             "the generator wire schema changed; every guest must be rebuilt"
         );
     }
@@ -1900,7 +1910,7 @@ mod tests {
     #[test]
     fn the_compatibility_token_is_pinned() {
         assert_eq!(
-            COMPATIBILITY_TOKEN, 0x9dda519780e072d4,
+            COMPATIBILITY_TOKEN, 0x6e9b7c2a7d04ed53,
             "the generator ABI contract changed; every guest must be rebuilt"
         );
     }

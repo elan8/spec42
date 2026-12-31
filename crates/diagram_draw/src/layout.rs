@@ -19,6 +19,24 @@ use crate::types::{LaidOutEdge, LaidOutNode, Point, IBD_NODE_HEIGHT, IBD_NODE_WI
 
 const IBD_PORT_LABEL_HEIGHT: f64 = 10.0;
 
+/// Asks for a prepared view to be laid out in `direction` instead of the one its kind chooses.
+pub(crate) fn request_direction(prepared: &mut Value, direction: crate::pipeline::LayoutDirection) {
+    let horizontal = direction == crate::pipeline::LayoutDirection::Right;
+    prepared["meta"]["requestedDirection"] = json!(if horizontal { "RIGHT" } else { "DOWN" });
+    if matches!(
+        field(prepared, "view").as_str(),
+        Some("action-flow-view" | "state-transition-view")
+    ) {
+        prepared["meta"]["layoutDirection"] =
+            json!(if horizontal { "horizontal" } else { "vertical" });
+    }
+}
+
+/// The direction the reader asked for, as the layout engine names it.
+fn requested_direction(prepared: &Value) -> Option<&str> {
+    field(field(prepared, "meta"), "requestedDirection").as_str()
+}
+
 pub fn layout_to_draw_input(prepared: &Value) -> Result<Value, diagram_layout::LayoutError> {
     let view = as_string(field(prepared, "view"), "general-view");
     match view.as_str() {
@@ -517,7 +535,9 @@ fn build_general_elk_graph(prepared: &Value) -> Option<GeneralElkGraphBuild> {
         "edges": edges,
     });
     // A tree drawing hangs its decomposition down from the root.
-    if field(field(prepared, "meta"), "treeDiagram") == &Value::Bool(true) {
+    if let Some(direction) = requested_direction(prepared) {
+        graph["layoutOptions"]["elk.direction"] = json!(direction);
+    } else if field(field(prepared, "meta"), "treeDiagram") == &Value::Bool(true) {
         graph["layoutOptions"]["elk.direction"] = json!("DOWN");
     }
     Some(GeneralElkGraphBuild {
@@ -697,10 +717,53 @@ fn pack_general_members(
     })
 }
 
+/// Puts steps that a succession orders in that order among their siblings, so that packing them
+/// row by row reads as the sequence they run in. Other members keep their place in node order.
+fn order_by_succession(
+    nodes: &[Value],
+    edges: &[Value],
+    children_of: &mut HashMap<String, Vec<usize>>,
+) {
+    let index_of: HashMap<&str, usize> = nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| Some((field(node, "id").as_str()?, index)))
+        .collect();
+    let mut before: HashMap<usize, Vec<usize>> = HashMap::new();
+    for edge in edges {
+        if field(edge, "edgeKind").as_str() != Some("succession") {
+            continue;
+        }
+        let end = |name: &str| index_of.get(field(edge, name).as_str()?).copied();
+        if let (Some(source), Some(target)) = (end("source"), end("target")) {
+            before.entry(target).or_default().push(source);
+        }
+    }
+    if before.is_empty() {
+        return;
+    }
+    for siblings in children_of.values_mut() {
+        let mut waiting = std::mem::take(siblings);
+        while !waiting.is_empty() {
+            // The first member that no waiting member precedes; in a loop, the first one.
+            let next = waiting
+                .iter()
+                .position(|member| {
+                    before
+                        .get(member)
+                        .is_none_or(|earlier| !earlier.iter().any(|step| waiting.contains(step)))
+                })
+                .unwrap_or(0);
+            siblings.push(waiting.remove(next));
+        }
+    }
+}
+
 fn layout_nested_general(
     nodes: &[Value],
     edges: &[Value],
     parents: &HashMap<String, String>,
+    direction: Option<&str>,
 ) -> Result<Value, diagram_layout::LayoutError> {
     let root_of = |id: &str| {
         let mut current = id.to_owned();
@@ -719,6 +782,7 @@ fn layout_nested_general(
             children_of.entry(parent.clone()).or_default().push(index);
         }
     }
+    order_by_succession(nodes, edges, &mut children_of);
     let mut packed_roots = Vec::new();
     for root in nodes
         .iter()
@@ -753,14 +817,19 @@ fn layout_nested_general(
         .collect();
     let mut graph = json!({ "id": "root", "children": children, "edges": root_edges,
         "layoutOptions": build_elk_layout_options(ElkViewKind::General, &[("elk.direction", Some("RIGHT"))]) });
-    let across = diagram_layout::layout_value(&graph)?;
-    graph["layoutOptions"]["elk.direction"] = json!("DOWN");
-    let down = diagram_layout::layout_value(&graph)?;
-    let extent = |layout: &Value| (num(&layout["width"]), num(&layout["height"]));
-    let laid_out = if reference_page_scale(extent(&across)) > reference_page_scale(extent(&down)) {
-        across
+    let laid_out = if let Some(direction) = direction {
+        graph["layoutOptions"]["elk.direction"] = json!(direction);
+        diagram_layout::layout_value(&graph)?
     } else {
-        down
+        let across = diagram_layout::layout_value(&graph)?;
+        graph["layoutOptions"]["elk.direction"] = json!("DOWN");
+        let down = diagram_layout::layout_value(&graph)?;
+        let extent = |layout: &Value| (num(&layout["width"]), num(&layout["height"]));
+        if reference_page_scale(extent(&across)) > reference_page_scale(extent(&down)) {
+            across
+        } else {
+            down
+        }
     };
     let mut drawn = Vec::new();
     for root in packed_roots {
@@ -880,7 +949,8 @@ fn layout_general_prepared(prepared: &Value) -> Result<Value, diagram_layout::La
     let (nodes, edges) = general_diagram_elements(prepared);
     let parents = compute_containment_parent(&edges);
     if !parents.is_empty() {
-        let nested = layout_nested_general(&nodes, &edges, &parents)?;
+        let nested =
+            layout_nested_general(&nodes, &edges, &parents, requested_direction(prepared))?;
         return Ok(
             json!({ "title": prepared["title"], "view": prepared["view"], "meta": prepared["meta"], "nodes": nested["nodes"], "edges": nested["edges"] }),
         );
@@ -959,14 +1029,26 @@ fn node_dimensions(node: &Value, mode: BehaviorMode) -> (f64, f64) {
             } else if kind.contains("fork") || kind.contains("join") {
                 (220.0, 14.0)
             } else {
+                // An unnamed accept, send or assignment action is labelled by its text, which is
+                // longer than most names: the box gives it room, up to twice the usual width.
+                let text_width =
+                    if field(field(node, "attributes"), "actionTextIsLabel") == &json!(true) {
+                        let characters = as_string(field(node, "label"), "").chars().count() as f64;
+                        (characters * ACTION_LABEL_CHARACTER + 26.0).clamp(220.0, 440.0)
+                    } else {
+                        220.0
+                    };
                 if field(field(node, "attributes"), "pinsTopAndBottom") == &json!(true) {
                     // An action is wide enough for its parameters side by side on its top and
                     // bottom edges.
-                    ((220.0_f64).max(top_and_bottom_width(node)).ceil(), 68.0)
+                    (text_width.max(top_and_bottom_width(node)).ceil(), 68.0)
                 } else {
                     // An action is high enough for the parameters on its fuller side.
                     let rows = parameter_rows(node);
-                    (220.0, (68.0_f64).max(20.0 + rows as f64 * PARAMETER_PITCH))
+                    (
+                        text_width,
+                        (68.0_f64).max(20.0 + rows as f64 * PARAMETER_PITCH),
+                    )
                 }
             }
         }
@@ -987,14 +1069,14 @@ fn state_box(node: &Value) -> (f64, f64) {
     let mut width = characters(&name) * NAME_CHARACTER + 32.0;
     let mut actions = 0.0;
     for (prefix, keys) in [
-        ("entry ", ["entry", "entryAction"]),
-        ("do ", ["do", "doAction"]),
-        ("exit ", ["exit", "exitAction"]),
+        ("entry", ["entry", "entryAction"]),
+        ("do", ["do", "doAction"]),
+        ("exit", ["exit", "exitAction"]),
     ] {
         let action = as_string(first_nonempty(keys.map(|key| field(attributes, key))), "");
         if !action.is_empty() {
             actions += 1.0;
-            let line = format!("{prefix}{action}");
+            let line = crate::state_transition::state_action_line(prefix, &action);
             width = width.max(characters(&line) * ACTION_CHARACTER + 24.0);
         }
     }
@@ -1032,6 +1114,9 @@ fn parameter_label_room(node: &Value, keys: [&str; 2]) -> f64 {
             characters as f64 * 4.6 + PARAMETER_SIZE + 6.0
         })
 }
+
+/// The advance of one character of an action's name: 12 px semi-bold text.
+pub(crate) const ACTION_LABEL_CHARACTER: f64 = 7.2;
 
 /// Space inside an action container: the name compartment on top, then padding around the flow.
 pub(crate) const ACTION_CONTAINER_HEADER: f64 = 44.0;
@@ -1944,7 +2029,9 @@ fn layout_nested_behavior(
 /// A simple authored succession chain is easier to read in short alternating rows than in a
 /// single, very tall ELK column. Other action graphs keep ELK's branching and cycle layout.
 fn layout_simple_action_chain(prepared: &Value) -> Option<Value> {
-    if field(field(prepared, "meta"), "typedProjection") != &json!(true) {
+    if field(field(prepared, "meta"), "typedProjection") != &json!(true)
+        || requested_direction(prepared).is_some()
+    {
         return None;
     }
     let nodes = as_array(field(prepared, "nodes"));
@@ -2493,6 +2580,17 @@ fn js_hash_stable_side(key: &str) -> &'static str {
 struct PortUsage {
     source_count: i32,
     target_count: i32,
+}
+
+/// Lays out every graph that runs left to right in `direction` instead. A package that stacks
+/// its roots keeps doing so.
+fn turn_layers(graph: &mut Value, direction: &str) {
+    if graph["layoutOptions"]["elk.direction"] == json!("RIGHT") {
+        graph["layoutOptions"]["elk.direction"] = json!(direction);
+    }
+    for child in graph["children"].as_array_mut().into_iter().flatten() {
+        turn_layers(child, direction);
+    }
 }
 
 /// Spreads the children of every container of an ELK graph over several layers when too many of
@@ -3266,6 +3364,9 @@ fn layout_interconnection_prepared(prepared: &Value) -> Result<Value, diagram_la
                 "targets": field(edge, "targets"),
             })).collect::<Vec<_>>(),
         });
+        if let Some(direction) = requested_direction(prepared) {
+            turn_layers(&mut graph, direction);
+        }
         spread_crowded_layers(&mut graph);
         graph
     };

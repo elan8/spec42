@@ -1082,11 +1082,14 @@ impl Backend {
             color_scheme,
             disclosure,
             positions,
+            depth,
+            direction,
         } = params;
         let width = canvas_size(width, 960.0);
         let height = canvas_size(height, 640.0);
         let scheme = color_scheme.unwrap_or_else(|| "light".into());
-        let disclosure = disclosure.unwrap_or_default();
+        // Without either choice, a view with expand controls starts closed.
+        let disclosure = disclosure.or_else(|| depth.is_none().then(Default::default));
         let positions = positions.unwrap_or_default();
         let drawing = tokio::task::spawn_blocking(move || {
             let theme = diagram_draw::theme::theme_for_scheme(&scheme);
@@ -1095,7 +1098,12 @@ impl Backend {
                 theme,
                 width,
                 height,
-                Some(&disclosure),
+                &diagram_draw::Presentation {
+                    disclosure: disclosure.as_ref(),
+                    nesting: depth
+                        .map_or(diagram_draw::Nesting::All, diagram_draw::Nesting::Levels),
+                    direction,
+                },
                 &positions,
             )
         })
@@ -1112,6 +1120,7 @@ impl Backend {
             presentation_revision,
             svg: drawing.svg,
             frames: drawing.frames,
+            overlaps: drawing.overlaps,
             engine: DrawEngine::Native,
         })
     }

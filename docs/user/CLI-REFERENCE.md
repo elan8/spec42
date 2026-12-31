@@ -165,7 +165,9 @@ With `--view`, renders that view.
 | `--document <DOC>` | The document that declares the view, as listed or as a path suffix such as `views/Views.sysml`, when a qualified name is declared in more than one document. |
 | `--format <FORMAT>` | `svg` (default) renders the view. `json` writes its diagram product, or lists the views as JSON when no view is given. |
 | `-o`, `--output <FILE>` | Write to this file instead of standard output. |
-| `--depth <N>` | For general and interconnection views: how many levels of members to draw below the exposed elements (default `1`; `all` draws every level). |
+| `--depth <N>` | For general, interconnection and action flow views: how many levels of members or steps to draw below the exposed elements (default `1`; `all` draws every level). Deeper content is drawn closed: a step with steps of its own is a box with its parameters and `...`. |
+| `--direction <DIRECTION>` | Lay the view out `right` (left to right) or `down` (top to bottom). Omitted, the layout chooses. For general, interconnection, action flow and state transition views. |
+| `--positions <FILE>` | Place nodes where a [positions file](#positions-file) says. For the same view kinds as `--direction`. |
 | `--stats` | Report the size of the view's diagram product instead of rendering it. |
 
 ```text
@@ -173,6 +175,38 @@ $ spec42 diagram model
 state-transition-view  Views::timerStateMachine
 $ spec42 diagram model --view Views::timerStateMachine -o timer.svg
 ```
+
+### Positions file
+
+`--positions` reads the format in which the editor saves moved nodes under `.spec42/layout/`, so
+one of those files works as it is. Two drawings with the same `--direction` and the same positions
+for paired elements can be compared side by side.
+
+```json
+{
+  "version": 1,
+  "views": {
+    "Vehicle::structure": {
+      "nodes": {
+        "Vehicle::Car": { "x": 40, "y": 120 },
+        "Vehicle::Car/engine": { "x": 24, "y": 90 }
+      }
+    }
+  }
+}
+```
+
+- A view is named by its qualified name, or by `default:` and its kind for a default view.
+- A node is named by the qualified name of the exposed element it belongs to, then the name of each
+  member down to it, separated by `/`.
+- `x` and `y` are the node's top-left corner in pixels, relative to the top-left corner of the node
+  it is drawn inside. For a node that is inside no other, they are relative to the drawing.
+- A node that is not in the file is laid out as usual, and moves aside if a placed node would cover
+  it.
+
+Standard error reports `warning[overlapping_positions]` for two placed nodes that cover each other,
+which are drawn where the file puts them, `warning[unknown_position]` for a name that is not a node
+of the view, and `warning[position_not_drawn]` for a node that `--depth` leaves out.
 
 A selected view with no exposed roots produces a `warning[empty_diagram]` on standard error. See
 [Diagram views](DIAGRAM-VIEW.md) for the view kinds.

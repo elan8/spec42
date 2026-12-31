@@ -211,7 +211,11 @@ pub fn render_sequence_view(
         }
     }
     let limitation_text = limitation_codes.join(", ");
-    if lifelines.is_empty() || messages.is_empty() {
+    // Lifelines without messages are drawn: a scenario whose steps are not written as messages
+    // still says who takes part. What the view leaves out is listed below them.
+    let undrawable_messages =
+        messages.is_empty() && as_f64(get(&diagram, "sourceMessageCount"), 0.0) > 0.0;
+    if lifelines.is_empty() || undrawable_messages {
         let text = if !limitations.is_empty() {
             format!("Sequence projection incomplete: {limitation_text}. Inspect the projection details.")
         } else if as_f64(get(&diagram, "sourceMessageCount"), 0.0) > 0.0 {

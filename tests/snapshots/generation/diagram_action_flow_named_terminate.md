@@ -1841,6 +1841,7 @@ package Control {
         }
       },
       {
+        "actionText": "assign count := count + 1",
         "compartments": [
           {
             "kind": "attributes",

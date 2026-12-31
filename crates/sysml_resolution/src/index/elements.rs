@@ -37,6 +37,7 @@ use crate::StateSubactionKind;
 use crate::SymbolId;
 use crate::TextPosition;
 use source_identity::SourceRole;
+use std::collections::HashMap;
 
 use crate::inspection::{
     AnnotationForm, AuthoredValue, Documentation, ElementInspection, ElementInspectionAt,
@@ -930,6 +931,100 @@ impl<D> SemanticModel<D> {
                 SuccessionGuard::Else => DiagramSuccessionGuard::Else,
             },
         )
+    }
+
+    /// What an accept, send or assignment action does, as written (`accept Press`,
+    /// `assign level := 0`). The entry, do or exit action of a state that only holds other
+    /// actions (`entry action { assign level := 0; }`) does what those do, in declaration order.
+    /// `None` for every other element.
+    pub(crate) fn action_text(&self, symbol: SymbolId) -> Option<Box<str>> {
+        let action = self.declaration_of(symbol)?;
+        let own = self
+            .storage
+            .declaration_facts(action)?
+            .rare()
+            .action_text
+            .clone();
+        own.or_else(|| {
+            matches!(
+                self.effective_membership_role(action)?,
+                MembershipRole::StateSubaction(_)
+            )
+            .then(|| self.owned_actions_text(action))
+            .flatten()
+        })
+    }
+
+    /// The texts of the actions `action` owns, joined in declaration order. An owned action
+    /// with neither a text nor a name is marked by an ellipsis rather than left out silently.
+    fn owned_actions_text(&self, action: DeclarationId) -> Option<Box<str>> {
+        let texts = self
+            .child_declarations(action)
+            .iter()
+            .filter_map(|child| {
+                let symbol = self.symbol_id(*child)?;
+                let kind = element_kind::element_kind(self.storage.declaration(*child)?.kind);
+                if !kind.conforms_to(ElementKind::ActionUsage) {
+                    return None;
+                }
+                let facts = self.storage.declaration_facts(*child)?;
+                Some(
+                    facts
+                        .rare()
+                        .action_text
+                        .clone()
+                        .or_else(|| {
+                            self.symbol_name(symbol)
+                                .map(|name| format!("action {name}").into())
+                        })
+                        .or_else(|| self.owned_actions_text(*child))
+                        .unwrap_or_else(|| "\u{2026}".into()),
+                )
+            })
+            .collect::<Vec<_>>();
+        (!texts.is_empty()).then(|| texts.join("; ").into())
+    }
+
+    /// Every workspace feature bound to another feature by its value (`in :>> level = s.level;`),
+    /// with the feature it is bound to and that feature's authored path. A default value binds
+    /// nothing yet, an initial value (`:=`) binds only at the start, and a computed value has no
+    /// feature at its other end; none of these is listed.
+    pub(crate) fn feature_value_bindings(&self) -> HashMap<SymbolId, (SymbolId, Box<str>)> {
+        use crate::lower::facts::FeatureValueKind;
+        let referents = self
+            .resolution
+            .feature_reference_expression_projections
+            .iter()
+            .map(|projection| (projection.expression, projection.referent))
+            .chain(
+                self.resolution
+                    .feature_chain_expression_projections
+                    .iter()
+                    .map(|projection| (projection.expression, projection.target_feature)),
+            )
+            .collect::<HashMap<_, _>>();
+        self.storage
+            .feature_values
+            .iter()
+            .filter(|value| !value.is_default && value.kind == FeatureValueKind::Bind)
+            .filter_map(|value| {
+                let referent = *referents.get(&value.value)?;
+                let authored = self
+                    .outgoing_reference_ids(value.value)
+                    .iter()
+                    .find(|reference| {
+                        self.resolution.outcome(**reference)
+                            == Some(ResolutionStatus::Resolved(referent))
+                    })
+                    .and_then(|reference| self.storage.references.get(reference.index()))
+                    .map(|reference| self.authored_path(reference.path).into())
+                    .unwrap_or_default();
+                Some((
+                    self.symbol_id(value.declaration)?,
+                    (self.symbol_id(referent)?, authored),
+                ))
+            })
+            .collect()
     }
 
     /// Where the succession of a `then` shorthand starts, keyed by the [`SymbolId`] of what the

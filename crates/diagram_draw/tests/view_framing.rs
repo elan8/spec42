@@ -164,9 +164,14 @@ fn all_five_standard_views_share_one_selected_view_frame() {
         product["selectedView"]["name"] =
             json!("視圖::ArchitectureReview_WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW");
         for nesting in [diagram_draw::Nesting::All, diagram_draw::Nesting::Levels(0)] {
-            let input =
-                pipeline::draw_input_from_payload_with_presentation(&product, None, nesting)
-                    .unwrap();
+            let input = pipeline::draw_input_from_payload_with_presentation(
+                &product,
+                &diagram_draw::Presentation {
+                    nesting,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
             for theme in [&LIGHT, &DARK] {
                 let svg =
                     diagram_draw::render_svg_from_json_with_theme(&input, theme, 0.0, 0.0).unwrap();

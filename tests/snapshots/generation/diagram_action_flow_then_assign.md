@@ -2048,6 +2048,7 @@ package Counting {
         }
       },
       {
+        "actionText": "assign count := count + 1",
         "compartments": [
           {
             "kind": "attributes",
@@ -2140,6 +2141,7 @@ package Counting {
         }
       },
       {
+        "actionText": "assign count := 0",
         "compartments": [
           {
             "kind": "attributes",
@@ -2232,6 +2234,7 @@ package Counting {
         }
       },
       {
+        "actionText": "assign count := 5",
         "compartments": [
           {
             "kind": "attributes",

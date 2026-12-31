@@ -257,6 +257,8 @@ fn the_diagram_command_lists_views_and_renders_one_by_qualified_name() {
                     document: None,
                     format,
                     depth: diagram_draw::Nesting::Levels(1),
+                    direction: None,
+                    positions: None,
                     output: Some(path.clone()),
                     stats: false,
                 },
@@ -297,6 +299,8 @@ fn the_diagram_command_lists_views_and_renders_one_by_qualified_name() {
                 document: None,
                 format: DiagramFormat::Svg,
                 depth: diagram_draw::Nesting::Levels(1),
+                direction: None,
+                positions: None,
                 output: None,
                 stats: false,
             },
@@ -335,6 +339,8 @@ fn the_diagram_command_selects_each_kind_of_a_view_typed_by_several_view_definit
                     document: document.map(str::to_owned),
                     format: DiagramFormat::Json,
                     depth: diagram_draw::Nesting::Levels(1),
+                    direction: None,
+                    positions: None,
                     output: Some(path.clone()),
                     stats: false,
                 },
@@ -600,6 +606,8 @@ fn the_diagram_command_lists_and_renders_the_default_view_of_a_document_without_
                     document: None,
                     format,
                     depth: diagram_draw::Nesting::Levels(1),
+                    direction: None,
+                    positions: None,
                     output: Some(path.clone()),
                     stats: false,
                 },
@@ -704,6 +712,8 @@ fn the_diagram_command_explains_a_view_no_standard_view_definition_types() {
                     document: None,
                     format,
                     depth: diagram_draw::Nesting::Levels(1),
+                    direction: None,
+                    positions: None,
                     output: Some(path.clone()),
                     stats: false,
                 },
@@ -732,5 +742,80 @@ fn the_diagram_command_explains_a_view_no_standard_view_definition_types() {
             error.contains("cannot be drawn") && error.contains("Views::TreeView"),
             "{error}"
         );
+    });
+}
+
+#[test]
+fn the_diagram_command_draws_a_depth_and_a_direction_and_places_nodes_from_a_file() {
+    with_isolated_data_dir(|| {
+        let workspace = tempfile::tempdir().expect("workspace");
+        std::fs::write(
+            workspace.path().join("Steps.sysml"),
+            "package Steps {
+                private import StandardViewDefinitions::*;
+                action def Inner { action a1; then action a2; }
+                action def Chain { action s1 : Inner; then action s2 : Inner; then action s3; }
+                view overview : ActionFlowView { expose Chain; }
+            }",
+        )
+        .expect("model");
+        let output = tempfile::tempdir().expect("output directory");
+        let positions = output.path().join("positions.json");
+        let svg = output.path().join("flow.svg");
+        let run = |depth, direction, positions: Option<&std::path::Path>| {
+            spec42::diagram::run_diagram(
+                &stdlib_cli(),
+                &DiagramArgs {
+                    path: workspace.path().to_path_buf(),
+                    workspace_root: Some(workspace.path().to_path_buf()),
+                    view: Some("Steps::overview".to_owned()),
+                    default: false,
+                    kind: None,
+                    document: None,
+                    format: DiagramFormat::Svg,
+                    depth,
+                    direction,
+                    positions: positions.map(std::path::Path::to_path_buf),
+                    output: Some(svg.clone()),
+                    stats: false,
+                },
+            )
+            .map(|_| std::fs::read_to_string(&svg).expect("command output"))
+        };
+        use diagram_draw::Nesting;
+        use spec42::cli::DiagramDirection;
+
+        let all = run(Nesting::All, None, None).expect("every level");
+        assert!(all.contains(">a1<"));
+        let one = run(Nesting::Levels(1), None, None).expect("one level");
+        assert!(one.contains(">s1<") && !one.contains(">a1<"));
+
+        let right = run(Nesting::Levels(1), Some(DiagramDirection::Right), None).expect("right");
+        let down = run(Nesting::Levels(1), Some(DiagramDirection::Down), None).expect("down");
+        assert_ne!(right, down);
+
+        std::fs::write(
+            &positions,
+            r#"{"version":1,"views":{"Steps::overview":{"nodes":{
+                "Steps::Chain":{"x":300,"y":200},
+                "Steps::Chain/s1":{"x":400,"y":300}
+            }}}}"#,
+        )
+        .expect("positions");
+        let placed = run(Nesting::Levels(1), None, Some(&positions)).expect("placed");
+        assert!(placed.contains("translate(300,200)"), "{placed}");
+        assert!(placed.contains("translate(700,500)"), "{placed}");
+
+        std::fs::write(&positions, r#"{"version":1,"views":{"Steps::other":{}}}"#)
+            .expect("positions");
+        let error = run(Nesting::Levels(1), None, Some(&positions)).expect_err("another view");
+        assert!(
+            error.contains("no positions for the view `Steps::overview`")
+                && error.contains("Steps::other"),
+            "{error}"
+        );
+        std::fs::write(&positions, r#"{"version":9}"#).expect("positions");
+        let error = run(Nesting::Levels(1), None, Some(&positions)).expect_err("a later format");
+        assert!(error.contains("layout version 9"), "{error}");
     });
 }

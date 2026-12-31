@@ -10,9 +10,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected exactly two paths".into());
     }
     let payload = fs::read_to_string(input)?;
-    let svg = diagram_draw::pipeline::render_svg_from_payload_str_nested(
+    let svg = diagram_draw::pipeline::render_svg_from_payload_str_presented(
         &payload,
-        diagram_draw::nesting::Nesting::Levels(1),
+        &diagram_draw::Presentation {
+            nesting: diagram_draw::nesting::Nesting::Levels(1),
+            ..Default::default()
+        },
     )?;
     fs::write(output, svg)?;
     Ok(())

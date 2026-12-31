@@ -434,10 +434,12 @@ mod tests {
                     DetailItem {
                         display_text: "x".to_string(),
                         declared_in: None,
+                        full_text: None,
                     },
                     DetailItem {
                         display_text: "y".to_string(),
                         declared_in: None,
+                        full_text: None,
                     },
                 ],
                 collapsed: false,
