@@ -83,29 +83,6 @@ impl std::fmt::Debug for PublicationCompleteness {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{PublicationCompleteness, PublicationObstacle};
-
-    #[test]
-    fn completeness_retains_every_obstacle_in_canonical_order() {
-        let completeness = PublicationCompleteness::Complete
-            .with(PublicationObstacle::NonConverged)
-            .with(PublicationObstacle::ParseRecovery)
-            .with(PublicationObstacle::UnsupportedSyntax);
-
-        assert_eq!(
-            completeness.obstacles().collect::<Vec<_>>(),
-            vec![
-                PublicationObstacle::ParseRecovery,
-                PublicationObstacle::UnsupportedSyntax,
-                PublicationObstacle::NonConverged,
-            ]
-        );
-        assert!(!completeness.is_complete());
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueryOutcome<T> {
     pub completeness: PublicationCompleteness,
@@ -183,4 +160,27 @@ impl EvaluationFailure {
 pub enum VerificationOutcome {
     /// Execution/evaluation of verification cases is not owned by the immutable model yet.
     Unsupported,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PublicationCompleteness, PublicationObstacle};
+
+    #[test]
+    fn completeness_retains_every_obstacle_in_canonical_order() {
+        let completeness = PublicationCompleteness::Complete
+            .with(PublicationObstacle::NonConverged)
+            .with(PublicationObstacle::ParseRecovery)
+            .with(PublicationObstacle::UnsupportedSyntax);
+
+        assert_eq!(
+            completeness.obstacles().collect::<Vec<_>>(),
+            vec![
+                PublicationObstacle::ParseRecovery,
+                PublicationObstacle::UnsupportedSyntax,
+                PublicationObstacle::NonConverged,
+            ]
+        );
+        assert!(!completeness.is_complete());
+    }
 }
