@@ -872,7 +872,7 @@ impl Evaluated {
         let ((identities, independent), scoped) = schedule.join(
             || {
                 schedule.join(
-                    || IdentityIndex::build(&self.storage),
+                    || IdentityIndex::build(&self.storage, schedule),
                     || {
                         (
                             QualifiedNameIndex::build(&self.storage),
