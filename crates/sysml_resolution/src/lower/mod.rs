@@ -2453,11 +2453,29 @@ impl SemanticModelBuilder {
         &mut self,
         document: DocumentIdx,
     ) -> Result<(), ConstructionError> {
+        // Lowering a bound can itself declare features that author a multiplicity (an expression
+        // body's parameters), so passes repeat over the declarations the previous one added.
+        let mut first = 0;
+        while first < self.declarations.len() {
+            let end = self.declarations.len();
+            self.synthesize_multiplicities_from(document, first)?;
+            first = end;
+        }
+        Ok(())
+    }
+
+    /// One pass of [`Self::synthesize_multiplicities`], over the declarations from `first` on.
+    fn synthesize_multiplicities_from(
+        &mut self,
+        document: DocumentIdx,
+        first: usize,
+    ) -> Result<(), ConstructionError> {
         let owners = self
             .declarations
             .iter()
             .zip(self.declaration_facts.iter())
             .enumerate()
+            .skip(first)
             .filter(|(_, (declaration, facts))| {
                 declaration.document == document && facts.multiplicity.is_some()
             })
@@ -2510,10 +2528,13 @@ impl SemanticModelBuilder {
             // `MultiplicityRange::bound`: each authored bound is an owned Expression, in source
             // order. Only its identity, ownership and result are minted here; the bound's value
             // stays the owner's `multiplicity` fact; an unbounded `*` is a `LiteralInfinity` bound.
-            // Its feature-reference operands are lowered as `FeatureReferenceExpression` operands
-            // of the bound, so its result type can be derived from their referents.
+            // The feature-reference operands of a reference or integer-arithmetic bound are lowered
+            // as `FeatureReferenceExpression` operands of the bound, so its result type can be
+            // derived from their referents. Any other shape is lowered as a feature value's
+            // expression is: evaluation and the published expression tree read the operands that
+            // lowering records, whatever the shape.
             for site in bounds.into_iter().flatten() {
-                let (expression, _) =
+                let (expression, result) =
                     self.push_owned_expression(document, range, site.kind, None, site.span)?;
                 self.declaration_facts[expression.index()].multiplicity_bound_form =
                     Some(site.form);
@@ -2531,6 +2552,15 @@ impl SemanticModelBuilder {
                             expression,
                             self.calc_expression_site(document, &bound.value),
                         );
+                    }
+                    if site.form == crate::lower::facts::MultiplicityBoundForm::Unsupported {
+                        self.record_value_expression_shape(document, expression, result, bound)?;
+                        self.lower_calc_expression(
+                            document,
+                            expression,
+                            UnsupportedFamily::AttributeMember,
+                            bound,
+                        )?;
                     }
                 }
             }
