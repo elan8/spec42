@@ -74,19 +74,6 @@ After opening a SysML workspace, the **Spec42** sidebar includes these sections.
 - **Examples** for opening bundled sample workspaces.
 - **Help** for quick reference links and the quick-reference panel.
 - **Library** for searching the bundled standard/domain libraries and any custom libraries you add.
-- **ModelApps** for installing and running apps such as Doc42. **Plans and trials**
-  opens Elan8’s current offers and availability.
-
-## Doc42
-
-**ModelApps** installs and starts Doc42, which generates PDF documents from your model. Doc42 has
-its own documentation, at <https://elan8.github.io/doc42-release/>, for installing it, licensing,
-writing documents and previewing them. This guide covers only what Spec42 itself does.
-
-Under **ModelApps → Elan8 API token**, choose **Check token…** to check the workstation's token
-online, or **Enter token…** to verify and save a token for Elan8 tools on this workstation. Both
-actions work before you install any Elan8 tool. Get a token from
-[your Elan8 account](https://www.elan8.com/account?section=tokens).
 
 ## Opening the Views panel
 
