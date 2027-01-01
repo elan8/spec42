@@ -168,7 +168,8 @@ pub(crate) struct MultiplicityBoundSpans {
 
 /// One authored bound expression of a multiplicity: where its `bound` Expression is minted, its
 /// metaclass, the form its result type is derived from, and the feature-reference operands
-/// lowering resolves for it (in source order).
+/// lowering resolves for it (in source order). An `Unsupported` form lists none: that bound is
+/// lowered as a general expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MultiplicityBoundSite {
     pub(crate) span: Span,
@@ -803,6 +804,10 @@ pub(crate) fn multiplicity_record(
     let site = |bound: &Node<Expression>| {
         let mut operands = Vec::new();
         let form = multiplicity_bound_form(&bound.value, &mut operands);
+        // The walk stops at the first unsupported node, so what it collected is partial.
+        if form == MultiplicityBoundForm::Unsupported {
+            operands.clear();
+        }
         MultiplicityBoundSite {
             span: bound.span,
             kind: leaf_expression_kind(&bound.value).unwrap_or(DeclarationKind::KermlExpression),

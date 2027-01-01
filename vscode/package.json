@@ -884,8 +884,8 @@
     "vscode-languageserver-protocol": "^3.17.0"
   },
   "overrides": {
-    "glob": "^14.0.3",
-    "minimatch": "^11.0.8",
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.31",
     "mocha": {
       "diff": "^8.0.4",
       "serialize-javascript": "^7.1.3"
