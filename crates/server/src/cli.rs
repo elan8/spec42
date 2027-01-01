@@ -143,10 +143,18 @@ pub struct DiagramArgs {
     /// as JSON when no view is given.
     #[arg(long = "format", value_enum, default_value_t = DiagramFormat::Svg)]
     pub format: DiagramFormat,
-    /// For general and interconnection views: how many levels of members to draw below the
-    /// exposed elements. Deeper content is drawn closed. `all` draws every level.
+    /// For general, interconnection and action flow views: how many levels of members or steps to
+    /// draw below the exposed elements. Deeper content is drawn closed. `all` draws every level.
     #[arg(long = "depth", default_value = "1", value_parser = parse_depth)]
     pub depth: diagram_draw::Nesting,
+    /// The main direction to lay the view out in. Omitted, the layout chooses. For general,
+    /// interconnection, action flow and state transition views.
+    #[arg(long = "direction", value_enum, requires = "target")]
+    pub direction: Option<DiagramDirection>,
+    /// A JSON file that says where nodes go, in the format of the editor's saved layouts under
+    /// `.spec42/layout/`. A node the file does not name is laid out around the ones it does.
+    #[arg(long = "positions", requires = "target")]
+    pub positions: Option<PathBuf>,
     /// Write to this file instead of standard output.
     #[arg(long = "output", short = 'o')]
     pub output: Option<PathBuf>,
@@ -170,6 +178,23 @@ fn parse_depth(value: &str) -> Result<diagram_draw::Nesting, String> {
 pub enum DiagramFormat {
     Svg,
     Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DiagramDirection {
+    /// Left to right.
+    Right,
+    /// Top to bottom.
+    Down,
+}
+
+impl From<DiagramDirection> for diagram_draw::LayoutDirection {
+    fn from(direction: DiagramDirection) -> Self {
+        match direction {
+            DiagramDirection::Right => Self::Right,
+            DiagramDirection::Down => Self::Down,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Args)]

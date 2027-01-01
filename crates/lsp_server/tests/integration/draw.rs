@@ -106,3 +106,61 @@ fn spec42_draw_renders_browser_view() {
         "{svg}"
     );
 }
+
+#[test]
+fn spec42_draw_takes_depth_direction_and_positions_and_reports_overlaps() {
+    let snapshot = include_str!(
+        "../../../../tests/snapshots/generation/diagram_action_flow_steps_with_steps.md"
+    )
+    .replace("\r\n", "\n");
+    let json = snapshot
+        .split_once("## diagram.json\n~~~json\n")
+        .and_then(|(_, json)| json.split_once("\n~~~"))
+        .expect("snapshot contains diagram.json")
+        .0;
+    let product: serde_json::Value = serde_json::from_str(json).expect("product");
+    let key = |name: &str| {
+        product["projection"]["nodes"]
+            .as_array()
+            .expect("nodes")
+            .iter()
+            .find(|node| node["name"] == name)
+            .and_then(|node| node["presentationKey"].as_str())
+            .unwrap_or_else(|| panic!("no presentation key for {name}"))
+            .to_owned()
+    };
+    let (first, second, third, inner) = (key("s1"), key("s2"), key("s3"), key("a1"));
+
+    let mut session = TestSession::new();
+    session.initialize_default("draw-presentation-test");
+    let mut params = draw_params(product);
+    params["depth"] = serde_json::json!(1);
+    params["direction"] = serde_json::json!("right");
+    let response = session.request("spec42/draw", params.clone());
+    assert!(response.get("error").is_none(), "LSP response: {response}");
+    let frames = &response["result"]["frames"];
+    assert!(frames[&inner].is_null(), "inner steps are closed: {frames}");
+    let x = |key: &str| frames[key]["x"].as_f64().expect("frame");
+    assert!(x(&first) < x(&second) && x(&second) < x(&third));
+    assert!(response["result"].get("overlaps").is_none());
+
+    params["positions"] = serde_json::json!({
+        &first: { "x": 60.0, "y": 100.0 },
+        &second: { "x": 80.0, "y": 110.0 },
+    });
+    let response = session.request("spec42/draw", params.clone());
+    let overlaps = response["result"]["overlaps"].as_array().expect("overlaps");
+    assert_eq!(overlaps.len(), 1, "{overlaps:?}");
+    let mut pair = [
+        overlaps[0][0].as_str().unwrap(),
+        overlaps[0][1].as_str().unwrap(),
+    ];
+    pair.sort_unstable();
+    let mut placed = [first.as_str(), second.as_str()];
+    placed.sort_unstable();
+    assert_eq!(pair, placed);
+
+    params["direction"] = serde_json::json!("sideways");
+    let response = session.request("spec42/draw", params);
+    assert!(response.get("error").is_some(), "{response}");
+}

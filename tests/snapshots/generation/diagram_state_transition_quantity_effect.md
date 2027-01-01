@@ -2306,6 +2306,7 @@ package Timer {
         }
       },
       {
+        "actionText": "assign remaining := remaining + 60 [s]",
         "compartments": [
           {
             "kind": "attributes",

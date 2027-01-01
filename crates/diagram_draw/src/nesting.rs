@@ -1,4 +1,4 @@
-//! Renderer-owned nesting limit for interconnection and general views.
+//! Renderer-owned nesting limit for interconnection, general and action flow views.
 //!
 //! An interconnection view projects every part below its exposed roots. Drawn in full, a root with
 //! a few levels of parts cannot be read at any size a page or a screen offers. A nesting limit
@@ -45,8 +45,92 @@ pub fn apply_nesting(prepared: &mut Value, nesting: Nesting) {
     match as_string(field(prepared, "view"), "").as_str() {
         "interconnection-view" => apply_interconnection_nesting(prepared, nesting),
         "general-view" => apply_general_nesting(prepared, nesting),
+        "action-flow-view" => apply_action_flow_nesting(prepared, nesting),
         _ => {}
     }
+}
+
+/// Draws the exposed actions of an action flow view and `levels` of steps below them. A step
+/// with steps of its own beyond that is drawn closed, with its parameters. A line that ends on a
+/// step inside a closed one ends on the closed one; a line wholly inside it is not drawn.
+fn apply_action_flow_nesting(prepared: &mut Value, nesting: Nesting) {
+    let Nesting::Levels(levels) = nesting else {
+        return;
+    };
+    let nodes = as_array(field(prepared, "nodes")).to_vec();
+    let containers: HashMap<String, Option<String>> = nodes
+        .iter()
+        .map(|node| (as_string(field(node, "id"), ""), container_of(node)))
+        .collect();
+    // The actions around an action, from the outermost one to itself.
+    let path = |id: &str| -> Vec<String> {
+        let mut path = vec![id.to_owned()];
+        while let Some(above) = containers
+            .get(path.last().expect("a path is never empty"))
+            .cloned()
+            .flatten()
+            .filter(|above| containers.contains_key(above) && !path.contains(above))
+        {
+            path.push(above);
+        }
+        path.reverse();
+        path
+    };
+    // An action is drawn itself, or stands inside the closed action at the last level drawn.
+    let drawn_as: HashMap<String, String> = containers
+        .keys()
+        .map(|id| {
+            let path = path(id);
+            (id.clone(), path[levels.min(path.len() - 1)].clone())
+        })
+        .collect();
+    let mut closed: HashMap<&str, usize> = HashMap::new();
+    for (id, drawn) in &drawn_as {
+        if id != drawn {
+            *closed.entry(drawn).or_default() += 1;
+        }
+    }
+    let edges: Vec<Value> = as_array(field(prepared, "edges"))
+        .iter()
+        .filter_map(|edge| {
+            let mut edge = edge.clone();
+            let ends = ["source", "target"].map(|end| as_string(field(&edge, end), ""));
+            let drawn = [drawn_as.get(&ends[0])?, drawn_as.get(&ends[1])?];
+            let hidden = [drawn[0] != &ends[0], drawn[1] != &ends[1]];
+            if drawn[0] == drawn[1] && (hidden[0] || hidden[1]) {
+                return None;
+            }
+            for (index, (end, parameter)) in
+                [("source", "sourceParameter"), ("target", "targetParameter")]
+                    .into_iter()
+                    .enumerate()
+            {
+                if hidden[index] {
+                    edge[end] = json!(drawn[index]);
+                    edge["attributes"][parameter] = Value::Null;
+                }
+            }
+            Some(edge)
+        })
+        .collect();
+    let kept: Vec<Value> = nodes
+        .iter()
+        .filter(|node| {
+            let id = as_string(field(node, "id"), "");
+            drawn_as.get(&id) == Some(&id)
+        })
+        .map(|node| {
+            let mut node = node.clone();
+            if let Some(count) = closed.get(as_string(field(&node, "id"), "").as_str()) {
+                node["attributes"]["closedParts"] = json!(count);
+            }
+            node
+        })
+        .collect();
+    prepared["nodes"] = Value::Array(kept);
+    prepared["edges"] = Value::Array(edges);
+    prepared["meta"]["nestingLevels"] = json!(levels);
+    prepared["meta"]["closedPartCount"] = json!(closed.len());
 }
 
 /// Draws the exposed elements of a general view and `levels` of members below them as boxes.

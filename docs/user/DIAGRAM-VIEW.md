@@ -111,11 +111,11 @@ standard SysML view kinds:
 
 | View kind | Shows |
 | --- | --- |
-| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Packages and library packages are drawn as folders containing their owned members; a closed package lists its members. Anonymous required constraints display their authored expression. |
+| **General View** | Exposed elements with containment and the authored subclassification, subsetting, redefinition and typing between them. Packages and library packages are drawn as folders containing their owned members; a closed package lists its members. Anonymous required constraints display their authored expression. A requirement shows its text, and an action its documentation, in a `doc` compartment. The steps of a use case or action are joined by dashed arrows in the order they run. |
 | **Interconnection View** | Nested parts, their ports on the node boundary, and connections as edges. Port tooltips show declared multiplicities. |
-| **Action Flow View** | Actions and control nodes joined by ordered flows. Action inputs and outputs appear as small squares on the action boundary: inputs on the left, outputs on the right. |
-| **State Transition View** | States and control nodes, with transitions labelled by their trigger, guard and effect. |
-| **Sequence View** | Lifelines and the messages sent between them. |
+| **Action Flow View** | Actions and control nodes joined by ordered flows. Action inputs and outputs appear as small squares on the action boundary: inputs on the left, outputs on the right. A dotted line without an arrow is a binding: the two parameters are equal. An accept, send or assignment action without a name shows what it does (`accept Press`, `assign level := 0`), and a state among the steps is one box. A step's documentation is in its tooltip. |
+| **State Transition View** | States and control nodes, with transitions labelled by their trigger, guard and effect. A state lists its entry, do and exit actions by name, or by what they do (`entry assign level := 0`). |
+| **Sequence View** | Lifelines and the messages sent between them. A use case has its subject and actors as lifelines; its steps are not messages, so the view reports them as left out. |
 | **Browser View** | The ownership tree of the exposed scope, collapsible. |
 | **Grid View** | Rows, columns and cells built from exposed elements and their relationships. |
 | **Geometry View** | Partial: only 2D shapes with authored coordinates. Other exposed elements are reported as incomplete. |

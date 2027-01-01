@@ -538,6 +538,9 @@ pub(crate) struct RareDeclarationFacts {
     pub(crate) succession_guard: Option<SuccessionGuard>,
     /// Authored result expression text for an anonymous required constraint's notation.
     pub(crate) required_constraint_text: Option<Box<str>>,
+    /// What an accept, send or assignment action does, as written after its declaration:
+    /// `accept Press`, `assign level := 0`. White space is collapsed.
+    pub(crate) action_text: Option<Box<str>>,
 }
 
 /// When a conditional succession is taken (SysML 7.17.5): `first a if g then b;`, and in the
@@ -631,6 +634,7 @@ impl RareDeclarationFacts {
         implicit_transition_source: None,
         succession_guard: None,
         required_constraint_text: None,
+        action_text: None,
     };
 
     /// The out-of-line form of these facts: `None` when every fact is absent.

@@ -289,6 +289,16 @@ pub struct DiagramNode {
     #[serde(default)]
     #[ts(optional)]
     pub objective: Option<String>,
+    /// The `doc` text of a requirement or an action, for its compartment or tooltip. A
+    /// requirement usage that documents nothing itself has the text of its definitions.
+    #[serde(default)]
+    #[ts(optional)]
+    pub documentation: Option<String>,
+    /// What an accept, send or assignment action does, as written: `accept Press`,
+    /// `assign level := 0`.
+    #[serde(default)]
+    #[ts(optional)]
+    pub action_text: Option<String>,
     pub typing: NodeTyping,
     pub owner: Option<usize>,
     pub source: usize,

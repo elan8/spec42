@@ -2,19 +2,20 @@
 //! projection normalized by `diagram_product` and drawn by `diagram_draw`, the same path the LSP
 //! serves to the editor.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use diagram_draw::manual_layout::ManualPosition;
 use generator_api::{
     DiagramSemanticReference, DiagramViewSummary, GeneratorModelView, NonstandardViewSummary,
     QueryLimits,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cli::{Cli, DiagramArgs, DiagramFormat};
-use crate::headless_renderer::render_nested_svg;
+use crate::headless_renderer::{render_arranged_svg, render_presented_svg};
 use crate::host_snapshot::load_snapshot_for_paths;
 
 #[derive(Serialize)]
@@ -117,7 +118,7 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
             } else {
                 match args.format {
                     DiagramFormat::Json => product,
-                    DiagramFormat::Svg => render_nested_svg(&product, args.depth)?,
+                    DiagramFormat::Svg => draw_view(&model, summary, &product, args)?,
                 }
             }
         }
@@ -130,10 +131,107 @@ pub fn run_diagram(cli: &Cli, args: &DiagramArgs) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// A layout file: the positions of the nodes of one or more views, by the view's key and each
+/// node's layout key. The editor writes the same format under `.spec42/layout/`.
+#[derive(Deserialize)]
+struct LayoutFile {
+    version: u32,
+    #[serde(default)]
+    views: BTreeMap<String, ViewPositions>,
+}
+
+#[derive(Deserialize)]
+struct ViewPositions {
+    #[serde(default)]
+    nodes: BTreeMap<String, ManualPosition>,
+}
+
+/// The version of the layout file format this command reads.
+const LAYOUT_FILE_VERSION: u32 = 1;
+
+fn draw_view(
+    model: &GeneratorModelView,
+    summary: &DiagramViewSummary,
+    product: &str,
+    args: &DiagramArgs,
+) -> Result<String, String> {
+    let presentation = diagram_draw::Presentation {
+        disclosure: None,
+        nesting: args.depth,
+        direction: args.direction.map(Into::into),
+    };
+    let Some(path) = &args.positions else {
+        return render_presented_svg(product, &presentation);
+    };
+    let text = fs::read_to_string(path)
+        .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    let file: LayoutFile = serde_json::from_str(&text)
+        .map_err(|error| format!("{} is not a layout file: {error}", path.display()))?;
+    if file.version != LAYOUT_FILE_VERSION {
+        return Err(format!(
+            "{} has layout version {}; this version of Spec42 reads version {LAYOUT_FILE_VERSION}",
+            path.display(),
+            file.version
+        ));
+    }
+    let failed = |error| format!("the layout keys of the view could not be read: {error}");
+    let (_, view_key) = model
+        .diagram_view_layout_source(&summary.handle)
+        .map_err(failed)?;
+    let placed = file.views.get(&view_key).ok_or_else(|| {
+        format!(
+            "{} has no positions for the view `{view_key}`; it has: {}",
+            path.display(),
+            if file.views.is_empty() {
+                "none".to_owned()
+            } else {
+                file.views.keys().cloned().collect::<Vec<_>>().join(", ")
+            }
+        )
+    })?;
+    let layout_keys = model.diagram_layout_keys(&summary.handle).map_err(failed)?;
+    let presentation_keys = layout_keys
+        .iter()
+        .map(|(presentation, layout)| (layout.as_str(), presentation))
+        .collect::<BTreeMap<_, _>>();
+    let mut positions = BTreeMap::new();
+    for (key, position) in &placed.nodes {
+        match presentation_keys.get(key.as_str()) {
+            Some(presentation) => {
+                positions.insert((*presentation).clone(), *position);
+            }
+            None => eprintln!("warning[unknown_position]: `{key}` is not a node of `{view_key}`."),
+        }
+    }
+    let drawing = render_arranged_svg(product, &presentation, &positions)?;
+    if drawing.frames.is_empty() && !positions.is_empty() {
+        eprintln!(
+            "warning[positions_ignored]: a {} is drawn as laid out; it takes no positions.",
+            diagram_product::kind_id(summary.kind)
+        );
+    } else {
+        for key in positions
+            .keys()
+            .filter(|key| !drawing.frames.contains_key(*key))
+        {
+            eprintln!(
+                "warning[position_not_drawn]: `{}` is not drawn in this view at this depth.",
+                layout_keys[key]
+            );
+        }
+    }
+    for (first, second) in &drawing.overlaps {
+        eprintln!(
+            "warning[overlapping_positions]: `{}` and `{}` are placed on top of each other.",
+            layout_keys[first], layout_keys[second]
+        );
+    }
+    Ok(drawing.svg)
+}
+
 /// Where a diagram product's bytes go. Sizes are of compact JSON, the form the language server
 /// sends; the pretty form is what `--format json` writes.
 fn product_stats(product: &str) -> Result<String, String> {
-    use std::collections::BTreeMap;
     use std::fmt::Write as _;
 
     let value: serde_json::Value =

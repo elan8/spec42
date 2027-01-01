@@ -3,8 +3,8 @@
 //! Layout places every node; a reader may then move some. A moved node keeps its saved position
 //! relative to the node it is drawn inside (the canvas for a top-level node), so moving a
 //! container keeps the arrangement of what it holds. Nodes no one moved keep the layout's
-//! place, so an element added to the model is still placed automatically. Only the lines that
-//! touch a moved node are routed again.
+//! place, so an element added to the model is still placed automatically; one that a placed node
+//! would cover gives way to it. Only the lines that touch a moved node are routed again.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -43,13 +43,67 @@ const PORT_HALF_SIZE: f64 = 5.0;
 /// clearance kept from its part.
 const PORT_STUB: f64 = 20.0;
 
-/// Apply `positions`, keyed by node id, to a laid-out scene in place.
+/// Room kept between a placed node and the nodes that give way to it.
+const GIVE_WAY_GAP: f64 = 24.0;
+
+/// Whether two boxes share some area; boxes that only touch do not.
+fn overlap(a: Rect, b: Rect) -> bool {
+    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+}
+
+/// The nearest place to the right of or below `rect` where it is clear of `others`.
+fn clear_place(rect: Rect, others: &[Rect]) -> (f64, f64) {
+    let grown = |other: &Rect| {
+        (
+            other.0 - GIVE_WAY_GAP,
+            other.1 - GIVE_WAY_GAP,
+            other.2 + 2.0 * GIVE_WAY_GAP,
+            other.3 + 2.0 * GIVE_WAY_GAP,
+        )
+    };
+    let blocked = others.iter().map(grown).collect::<Vec<_>>();
+    let xs = std::iter::once(rect.0)
+        .chain(blocked.iter().map(|b| b.0 + b.2))
+        .filter(|x| *x >= rect.0)
+        .collect::<Vec<_>>();
+    let ys = std::iter::once(rect.1)
+        .chain(blocked.iter().map(|b| b.1 + b.3))
+        .filter(|y| *y >= rect.1)
+        .collect::<Vec<_>>();
+    // Right of every other box is always clear, so there is a place.
+    xs.iter()
+        .flat_map(|x| ys.iter().map(move |y| (*x, *y)))
+        .filter(|(x, y)| {
+            !blocked
+                .iter()
+                .any(|b| overlap((*x, *y, rect.2, rect.3), *b))
+        })
+        .min_by(|a, b| {
+            let distance = |p: &(f64, f64)| (p.0 - rect.0) + (p.1 - rect.1);
+            distance(a)
+                .total_cmp(&distance(b))
+                .then(a.1.total_cmp(&b.1))
+        })
+        .unwrap_or((rect.0, rect.1))
+}
+
+/// What a node no one placed gives way to, in the order the passes run.
+#[derive(Clone, Copy)]
+enum GiveWay {
+    ToPlaced,
+    ToGrown,
+    GrownToGrown,
+}
+
+/// Apply `positions`, keyed by node id, to a laid-out scene in place. A node no one placed gives
+/// way to a placed one it would overlap. Returns the pairs of placed nodes that overlap each
+/// other, which stay where they were put.
 pub fn apply_manual_positions(
     scene: &mut LaidOutScene,
     positions: &HashMap<String, ManualPosition>,
-) {
+) -> Vec<(String, String)> {
     if positions.is_empty() {
-        return;
+        return Vec::new();
     }
     let parents = parents(scene);
     let mut boxes = scene
@@ -116,8 +170,72 @@ pub fn apply_manual_positions(
             subtree.extend(children.get(&node).into_iter().flatten().cloned());
         }
     }
-    // Bottom-up, so a container holds what moved inside it, growing right and down.
+    // Bottom-up, so a container holds what moved inside it, growing right and down. The nodes
+    // inside a container make room for each other first, when their own sizes are final.
+    let mut overlaps = Vec::new();
+    let laid_out_size = scene
+        .nodes
+        .iter()
+        .map(|node| (node.id.as_str(), (node.width, node.height)))
+        .collect::<HashMap<_, _>>();
+    let mut make_room =
+        |siblings: &[String], boxes: &mut BTreeMap<String, Rect>, moved: &mut Vec<String>| {
+            let placed = |id: &String| positions.contains_key(id);
+            for (index, first) in siblings.iter().enumerate().filter(|(_, id)| placed(id)) {
+                for second in siblings[index + 1..].iter().filter(|id| placed(id)) {
+                    if overlap(boxes[first], boxes[second]) {
+                        overlaps.push((first.clone(), second.clone()));
+                    }
+                }
+            }
+            // First the nodes a placed one covers, then those a container grew over, and last
+            // the containers that grew over each other.
+            for pass in [GiveWay::ToPlaced, GiveWay::ToGrown, GiveWay::GrownToGrown] {
+                for id in siblings.iter().filter(|id| !placed(id)) {
+                    let grew = |id: &String| {
+                        let (_, _, width, height) = boxes[id];
+                        laid_out_size.get(id.as_str()) != Some(&(width, height))
+                    };
+                    // Of two containers that grew, the one further right and down gives way.
+                    let after = |other: &String| {
+                        let corner = |id: &String| boxes[id].0 + boxes[id].1;
+                        (corner(other), other) < (corner(id), id)
+                    };
+                    let covered = siblings.iter().any(|other| {
+                        other != id
+                            && match pass {
+                                GiveWay::ToPlaced => placed(other),
+                                GiveWay::ToGrown => grew(other) && !grew(id),
+                                GiveWay::GrownToGrown => grew(other) && grew(id) && after(other),
+                            }
+                            && overlap(boxes[id], boxes[other])
+                    });
+                    if !covered {
+                        continue;
+                    }
+                    let others = siblings
+                        .iter()
+                        .filter(|other| *other != id)
+                        .map(|other| boxes[other])
+                        .collect::<Vec<_>>();
+                    let current = boxes[id];
+                    let (x, y) = clear_place(current, &others);
+                    let mut subtree = vec![id.clone()];
+                    while let Some(node) = subtree.pop() {
+                        if let Some(rect) = boxes.get_mut(&node) {
+                            rect.0 += x - current.0;
+                            rect.1 += y - current.1;
+                        }
+                        subtree.extend(children.get(&node).into_iter().flatten().cloned());
+                        moved.push(node);
+                    }
+                }
+            }
+        };
     for id in order.iter().rev() {
+        if let Some(kids) = children.get(id) {
+            make_room(kids, &mut boxes, &mut moved);
+        }
         let (Some(kids), Some(mut rect)) = (children.get(id), boxes.get(id).copied()) else {
             continue;
         };
@@ -132,6 +250,12 @@ pub fn apply_manual_positions(
             boxes.insert(id.clone(), rect);
         }
     }
+    let roots = boxes
+        .keys()
+        .filter(|id| !parents.contains_key(*id))
+        .cloned()
+        .collect::<Vec<_>>();
+    make_room(&roots, &mut boxes, &mut moved);
     // A grown part keeps its east and south ports, and their labels, on its sides.
     for port in &mut scene.ports {
         let (Some(node), Some(anchor)) = (
@@ -161,6 +285,7 @@ pub fn apply_manual_positions(
         }
     }
     reroute(scene, &boxes, &parents, &moved);
+    overlaps
 }
 
 /// Every laid-out node's frame, keyed by node id.
@@ -336,5 +461,99 @@ fn reroute(
                 });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn scene(nodes: &[(&str, Option<&str>, Rect)]) -> LaidOutScene {
+        serde_json::from_value(json!({
+            "title": "", "view": "general-view", "meta": {}, "edges": [],
+            "nodes": nodes.iter().map(|(id, parent, (x, y, width, height))| json!({
+                "id": id, "label": id, "kind": "part", "attributes": {}, "parent": parent,
+                "x": x, "y": y, "width": width, "height": height,
+            })).collect::<Vec<_>>(),
+        }))
+        .expect("scene")
+    }
+
+    fn place(scene: &mut LaidOutScene, at: &[(&str, f64, f64)]) -> Vec<(String, String)> {
+        let positions = at
+            .iter()
+            .map(|&(id, x, y)| (id.to_owned(), ManualPosition { x, y }))
+            .collect();
+        apply_manual_positions(scene, &positions)
+    }
+
+    fn rect(scene: &LaidOutScene, id: &str) -> Rect {
+        let node = scene.nodes.iter().find(|node| node.id == id).unwrap();
+        (node.x, node.y, node.width, node.height)
+    }
+
+    #[test]
+    fn a_node_no_one_placed_gives_way_to_a_placed_one() {
+        let mut scene = scene(&[
+            ("a", None, (0.0, 0.0, 100.0, 50.0)),
+            ("b", None, (200.0, 0.0, 100.0, 50.0)),
+            ("c", None, (400.0, 0.0, 100.0, 50.0)),
+        ]);
+        assert!(place(&mut scene, &[("a", 210.0, 10.0)]).is_empty());
+        assert_eq!(rect(&scene, "a"), (210.0, 10.0, 100.0, 50.0));
+        assert_eq!(rect(&scene, "c"), (400.0, 0.0, 100.0, 50.0));
+        // Below `a` is nearer than right of `c`.
+        assert_eq!(rect(&scene, "b"), (200.0, 60.0 + GIVE_WAY_GAP, 100.0, 50.0));
+    }
+
+    #[test]
+    fn placed_nodes_that_cover_each_other_stay_and_are_reported() {
+        let mut scene = scene(&[
+            ("a", None, (0.0, 0.0, 100.0, 50.0)),
+            ("b", None, (200.0, 0.0, 100.0, 50.0)),
+            ("c", None, (400.0, 0.0, 100.0, 50.0)),
+        ]);
+        let overlaps = place(
+            &mut scene,
+            &[("a", 0.0, 0.0), ("b", 50.0, 20.0), ("c", 100.0, 70.0)],
+        );
+        // `c` only touches `b`.
+        assert_eq!(overlaps, [("a".to_owned(), "b".to_owned())]);
+        assert_eq!(rect(&scene, "b"), (50.0, 20.0, 100.0, 50.0));
+    }
+
+    #[test]
+    fn a_container_that_grows_pushes_its_neighbour_with_what_it_holds() {
+        let mut scene = scene(&[
+            ("box", None, (0.0, 0.0, 200.0, 100.0)),
+            ("kid", Some("box"), (20.0, 40.0, 60.0, 40.0)),
+            ("next", None, (240.0, 0.0, 100.0, 100.0)),
+            ("inner", Some("next"), (260.0, 40.0, 40.0, 40.0)),
+        ]);
+        place(&mut scene, &[("kid", 300.0, 40.0)]);
+        let grown = rect(&scene, "box");
+        let next = rect(&scene, "next");
+        assert!(grown.2 >= 360.0);
+        assert!(!overlap(grown, next), "{grown:?} {next:?}");
+        let inner = rect(&scene, "inner");
+        assert_eq!((inner.0 - next.0, inner.1 - next.1), (20.0, 40.0));
+    }
+
+    #[test]
+    fn two_containers_that_both_grow_do_not_cover_each_other() {
+        let mut scene = scene(&[
+            ("left", None, (0.0, 0.0, 200.0, 100.0)),
+            ("a", Some("left"), (20.0, 40.0, 60.0, 40.0)),
+            ("right", None, (240.0, 0.0, 200.0, 100.0)),
+            ("b", Some("right"), (260.0, 40.0, 60.0, 40.0)),
+        ]);
+        let overlaps = place(&mut scene, &[("a", 300.0, 40.0), ("b", 300.0, 40.0)]);
+        assert!(overlaps.is_empty());
+        let (left, right) = (rect(&scene, "left"), rect(&scene, "right"));
+        assert!(!overlap(left, right), "{left:?} {right:?}");
+        assert_eq!((left.0, left.1), (0.0, 0.0));
+        let b = rect(&scene, "b");
+        assert_eq!((b.0 - right.0, b.1 - right.1), (300.0, 40.0));
     }
 }

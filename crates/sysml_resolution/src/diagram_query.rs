@@ -130,6 +130,14 @@ pub struct DiagramElement {
     /// A use case's objective, as its `objective` compartment shows it in a General View
     /// (SysML Table 23): the objective's documentation, else its name.
     pub objective_text: Option<Box<str>>,
+    /// The `doc` text of a requirement in a General View, and of an action in a General or
+    /// Action Flow View. A requirement usage that documents nothing itself has the text of the
+    /// definitions that type it, as its row in a requirement table does.
+    pub documentation: Option<Box<str>>,
+    /// What an accept, send or assignment action does, as written (`accept Press`,
+    /// `assign level := 0`). For a state's entry, do or exit action that only holds other
+    /// actions: what those do, joined by `; `.
+    pub action_text: Option<Box<str>>,
     /// Authored FeatureTyping for compact labels; not the effective-type closure.
     pub typing: DiagramElementTyping,
     pub owner: Option<DiagramOccurrenceIdentity>,
@@ -1261,6 +1269,14 @@ impl PublishedResolution {
             {
                 continue;
             }
+            // A state usage in an action flow is one node with its parameters. What its machine
+            // contains -- states, transitions and their trigger and effect actions -- is the
+            // content of a State Transition View, not steps of the flow around it.
+            let closed_state = view_entry.kind() == DiagramViewKind::ActionFlow
+                && owner_occurrence.semantic_path.len() > 1
+                && all
+                    .get(&owner)
+                    .is_some_and(|entry| entry.kind.conforms_to(ElementKind::StateUsage));
             // Owned and inherited members: a usage also has the features of its types. A browser
             // presents that membership hierarchy, but only as far as it has been opened -- every
             // branch at once repeated each type's members under every usage, thousands of rows
@@ -1345,6 +1361,14 @@ impl PublishedResolution {
                             })
                         })
                     };
+                if closed_state
+                    && self
+                        .model
+                        .port_direction_and_conjugation(child.identity)
+                        .is_none_or(|(direction, _)| direction.is_none())
+                {
+                    continue;
+                }
                 if !workspace.contains(&child.identity)
                     && !library_ends.contains(&child.identity)
                     && !inherited_port
@@ -1649,6 +1673,12 @@ impl PublishedResolution {
                     } else {
                         None
                     },
+                    documentation: self.diagram_documentation(
+                        view_entry.kind(),
+                        entry,
+                        workspace.contains(&entry.identity),
+                    ),
+                    action_text: self.model.action_text(entry.identity),
                     required_constraint_text: if view_entry.kind() == DiagramViewKind::General {
                         self.model
                             .declaration_of(entry.identity)
@@ -1973,6 +2003,12 @@ impl PublishedResolution {
                 source_location: Some(edge.location),
             });
         }
+        // An action flow draws the bindings its parameters' values make.
+        let value_bindings = if view_entry.kind() == DiagramViewKind::ActionFlow {
+            self.model.feature_value_bindings()
+        } else {
+            HashMap::new()
+        };
         // Each occurrence's outgoing relationships, in relationship order.
         let mut outgoing_of = HashMap::<&DiagramOccurrenceIdentity, Vec<_>>::new();
         for relationship in &relationships {
@@ -2093,7 +2129,13 @@ impl PublishedResolution {
             // A `bind a = b.c` usage publishes `bindSource` plus one `memberAccessOperand` for the
             // dotted side. Those are the binding's two ends. Counting only the member-access
             // operand makes a delegation look like an unresolved `connectorEnd`.
-            if interconnection_presentation && is_binding_connector(element.kind) {
+            let action_flow = view_entry.kind() == DiagramViewKind::ActionFlow;
+            if (interconnection_presentation || action_flow) && is_binding_connector(element.kind) {
+                let kind = if action_flow {
+                    DiagramEdgeKind::Relationship(BINDING_EDGE.into())
+                } else {
+                    DiagramEdgeKind::Connector
+                };
                 let mut ends = outgoing
                     .iter()
                     .filter(|relationship| {
@@ -2135,12 +2177,22 @@ impl PublishedResolution {
                                     origin as u32,
                                     source,
                                     target,
-                                    DiagramEdgeKind::Connector,
+                                    kind,
                                     &ends,
                                 ));
                             }
                             _ => {
                                 for end in &ends {
+                                    // An action flow draws the bindings between its parameters;
+                                    // one that ends at a feature it does not show is no gap.
+                                    if action_flow
+                                        && matches!(
+                                            end.target,
+                                            DiagramRelationshipTarget::Resolved(_)
+                                        )
+                                    {
+                                        continue;
+                                    }
                                     if resolved_target(&end.target).is_none() {
                                         reasons
                                             .insert(connector_end_incomplete_reason(&end.target));
@@ -2229,11 +2281,37 @@ impl PublishedResolution {
                     ));
                 }
             }
+            // A parameter's value binds it to the parameter it names (KerML 8.3.4.10.2
+            // `checkFeatureValueBindingConnector`): the same connector `bind` declares, but
+            // implied by the value rather than authored.
+            if let Some((source, authored)) = value_bindings.get(&element.semantic_id) {
+                let endpoint = contextual_endpoint(
+                    &element.occurrence_id,
+                    *source,
+                    drawn_occurrences(*source),
+                    Some(authored),
+                    |id| self.symbol_name(id),
+                );
+                if let (DiagramEndpointOccurrence::Resolved(source), Some(_)) =
+                    (endpoint.occurrence, element.direction)
+                {
+                    edges.push(DiagramEdge {
+                        origin: origin as u32,
+                        source_semantic_id: source.semantic_id(),
+                        source,
+                        target_semantic_id: element.semantic_id,
+                        target: element.occurrence_id.clone(),
+                        kind: DiagramEdgeKind::Relationship(BINDING_EDGE.into()),
+                        provenance: RelationshipProvenance::Implied,
+                        source_location: Some(element.source),
+                    });
+                }
+            }
             // A `then` shorthand declares a succession from the source the lowering settled
             // for it (SysML 7.17.4) to the feature it names, or to the node written after it.
             if matches!(
                 view_entry.kind(),
-                DiagramViewKind::ActionFlow | DiagramViewKind::Sequence
+                DiagramViewKind::ActionFlow | DiagramViewKind::Sequence | DiagramViewKind::General
             ) {
                 let source = self
                     .model
@@ -3299,6 +3377,54 @@ impl PublishedResolution {
         }
     }
 
+    /// See [`DiagramElement::documentation`].
+    fn diagram_documentation(
+        &self,
+        view: DiagramViewKind,
+        entry: &SymbolEntry,
+        in_workspace: bool,
+    ) -> Option<Box<str>> {
+        let requirement = [
+            ElementKind::RequirementDefinition,
+            ElementKind::RequirementUsage,
+        ]
+        .into_iter()
+        .any(|kind| entry.kind.conforms_to(kind));
+        // The `start` and `done` every action inherits say nothing about the model.
+        let action = in_workspace
+            && [ElementKind::ActionDefinition, ElementKind::ActionUsage]
+                .into_iter()
+                .any(|kind| entry.kind.conforms_to(kind));
+        let shown = match view {
+            DiagramViewKind::General => requirement || action,
+            DiagramViewKind::ActionFlow => action,
+            _ => false,
+        };
+        if !shown {
+            return None;
+        }
+        let documented = |inspection: &crate::ElementInspection| {
+            inspection
+                .documentation
+                .iter()
+                .filter(|doc| doc.form == crate::AnnotationForm::Documentation)
+                .filter_map(|doc| self.text(doc.text))
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let own = usable_value(self.inspect(entry.identity))
+            .map(|inspection| documented(&inspection))
+            .unwrap_or_default();
+        let text = if own.is_empty() && requirement {
+            self.requirement_definition_documentation(entry.identity, &documented)
+        } else {
+            own
+        };
+        (!text.is_empty()).then(|| text.into_boxed_str())
+    }
+
     fn case_parameter_edge(&self, symbol: SymbolId) -> Option<&'static str> {
         let declaration = self.model.declaration_of(symbol)?;
         match self.model.effective_membership_role(declaration)? {
@@ -3682,6 +3808,15 @@ fn diagram_scene(
             elements,
             relationships,
             edges,
+            &elements
+                .iter()
+                .filter(|element| {
+                    resolution
+                        .case_parameter_edge(element.semantic_id)
+                        .is_some()
+                })
+                .map(|element| element.semantic_id)
+                .collect(),
             reasons,
         )),
         DiagramViewKind::Browser => DiagramScene::Browser,
@@ -3811,6 +3946,7 @@ fn sequence_scene(
     elements: &[DiagramElement],
     relationships: &[DiagramRelationship],
     edges: &[DiagramEdge],
+    case_parameters: &BTreeSet<SymbolId>,
     reasons: &mut BTreeSet<DiagramIncompleteReason>,
 ) -> DiagramSequenceScene {
     let is_direct_member = |element: &&DiagramElement| {
@@ -3829,7 +3965,7 @@ fn sequence_scene(
             matches!(
                 element.kind,
                 ElementKind::PartUsage | ElementKind::PortUsage
-            )
+            ) || case_parameters.contains(&element.semantic_id)
         })
         .collect::<Vec<_>>();
     lifeline_elements.sort_by_key(|element| (element.source.document, element.source.range));
@@ -3879,11 +4015,24 @@ fn sequence_scene(
         }
         false
     };
+    // The steps of a use case say what happens in which order, but not which participant does
+    // them, so there is no lifeline to draw them on.
+    let omitted_steps = elements.iter().filter(|element| {
+        element.kind.conforms_to(ElementKind::ActionUsage)
+            && !element.kind.conforms_to(ElementKind::FlowConnectionUsage)
+            && element
+                .owner
+                .as_ref()
+                .and_then(|owner| by_occurrence.get(owner))
+                .is_some_and(|owner| is_use_case(owner.kind))
+            && is_direct_member(element)
+    });
     let omitted = elements
         .iter()
         .filter(|element| element.kind.conforms_to(ElementKind::FlowConnectionUsage))
         .filter(|element| !is_direct_member(element))
         .filter(|element| !in_structure(element))
+        .chain(omitted_steps)
         .map(|element| element.occurrence_id.clone())
         .collect::<BTreeSet<_>>();
     if !omitted.is_empty() {
@@ -4534,6 +4683,9 @@ fn general_specialization_edge_kind(kind: DiagramRelationshipKind) -> Option<&'s
     }
 }
 
+/// The edge kind of a binding between two features.
+const BINDING_EDGE: &str = "bind";
+
 /// Directional end roles are semantic facts; the drawing never infers them from labels.
 fn general_binary_relationship(
     kind: ElementKind,
@@ -4547,7 +4699,7 @@ fn general_binary_relationship(
         ElementKind::AllocationUsage => Some((R::AllocateSource, R::AllocateTarget, "allocate")),
         ElementKind::Dependency => Some((R::DependencyClient, R::DependencySupplier, "dependency")),
         ElementKind::BindingConnectorAsUsage | ElementKind::BindingConnector => {
-            Some((R::BindSource, R::BindTarget, "bind"))
+            Some((R::BindSource, R::BindTarget, BINDING_EDGE))
         }
         _ => None,
     }

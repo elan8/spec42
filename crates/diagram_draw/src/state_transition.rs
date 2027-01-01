@@ -55,6 +55,18 @@ fn drawn_regions(node: &PreparedNode) -> Vec<String> {
 /// Baseline area of the state actions compartment: its label ends here and its lines follow.
 pub(crate) const STATE_ACTIONS_TOP: f64 = 52.0;
 
+/// The most characters of an action a state shows; the whole text is in the line's tooltip.
+const STATE_ACTION_CHARACTERS: usize = 64;
+
+/// One line of the state actions compartment: the role of the action, then its name or text.
+pub(crate) fn state_action_line(role: &str, action: &str) -> String {
+    let action = action.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "{role} {}",
+        truncate_label(&action, STATE_ACTION_CHARACTERS)
+    )
+}
+
 fn draw_state_node(
     node: &PreparedNode,
     layout: &LaidOutRect,
@@ -158,13 +170,13 @@ fn draw_state_node(
         // SysML 8.2.3.18: the state actions compartment lists the entry, do and exit actions
         // as they are declared.
         if let Some(entry) = &entry {
-            action_lines.push(format!("entry {entry}"));
+            action_lines.push(("entry", entry));
         }
         if let Some(do_action) = &do_action {
-            action_lines.push(format!("do {do_action}"));
+            action_lines.push(("do", do_action));
         }
         if let Some(exit) = &exit {
-            action_lines.push(format!("exit {exit}"));
+            action_lines.push(("exit", exit));
         }
         // SysML 8.2.3.18: the name compartment of a state is its keyword, then its name. A state
         // with no other compartment has only that one, centred in its box.
@@ -218,16 +230,20 @@ fn draw_state_node(
                     .text("state actions"),
             );
         }
-        for (index, line) in action_lines.iter().enumerate() {
-            g = g.child(
-                Element::new("text")
-                    .attr("class", "state-action-compartment")
-                    .attr_f("x", 12.0)
-                    .attr_f("y", STATE_ACTIONS_TOP + 14.0 + index as f64 * 16.0)
-                    .style("font-size", "10px")
-                    .style("fill", theme.text_secondary)
-                    .text(line),
-            );
+        for (index, (role, action)) in action_lines.iter().enumerate() {
+            let line = state_action_line(role, action);
+            let whole = format!("{role} {action}");
+            let mut text = Element::new("text")
+                .attr("class", "state-action-compartment")
+                .attr_f("x", 12.0)
+                .attr_f("y", STATE_ACTIONS_TOP + 14.0 + index as f64 * 16.0)
+                .style("font-size", "10px")
+                .style("fill", theme.text_secondary)
+                .text(&line);
+            if line != whole {
+                text = text.child(Element::new("title").text(whole));
+            }
+            g = g.child(text);
         }
         if is_composite {
             let action_count = action_lines.len() as f64;

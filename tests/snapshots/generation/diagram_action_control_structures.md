@@ -1897,19 +1897,19 @@ package Controls {
     },
     {
       "kind": "relationship",
-      "ordinal": 26,
+      "ordinal": 27,
       "relationshipKind": "containment",
       "source": 0
     },
     {
       "kind": "relationship",
-      "ordinal": 28,
+      "ordinal": 29,
       "relationshipKind": "containment",
       "source": 1
     },
     {
       "kind": "relationship",
-      "ordinal": 29,
+      "ordinal": 30,
       "relationshipKind": "containment",
       "source": 1
     },
@@ -2017,7 +2017,7 @@ package Controls {
     },
     {
       "kind": "relationship",
-      "ordinal": 25,
+      "ordinal": 26,
       "relationshipKind": "containment",
       "source": 7
     },
@@ -2047,6 +2047,12 @@ package Controls {
     },
     {
       "kind": "relationship",
+      "ordinal": 25,
+      "relationshipKind": "bind",
+      "source": 10
+    },
+    {
+      "kind": "relationship",
       "ordinal": 62,
       "relationshipKind": "typing",
       "source": 10
@@ -2059,7 +2065,7 @@ package Controls {
     },
     {
       "kind": "relationship",
-      "ordinal": 27,
+      "ordinal": 28,
       "relationshipKind": "succession",
       "source": 11
     },
@@ -2237,7 +2243,7 @@ package Controls {
         "navigation": 29,
         "origin": 8,
         "provenance": "authored",
-        "reference": 61,
+        "reference": 62,
         "source": 7,
         "target": 8
       },
@@ -2264,7 +2270,7 @@ package Controls {
         "navigation": 24,
         "origin": 10,
         "provenance": "authored",
-        "reference": 59,
+        "reference": 60,
         "source": 9,
         "target": 10
       },
@@ -2350,6 +2356,15 @@ package Controls {
         "target": 24
       },
       {
+        "kind": "bind",
+        "navigation": 22,
+        "origin": 24,
+        "provenance": "implied",
+        "reference": 58,
+        "source": 21,
+        "target": 24
+      },
+      {
         "kind": "containment",
         "navigation": 18,
         "origin": 21,
@@ -2372,7 +2387,7 @@ package Controls {
         "navigation": 25,
         "origin": 4,
         "provenance": "authored",
-        "reference": 60,
+        "reference": 61,
         "source": 9,
         "target": 4
       },
@@ -3071,7 +3086,7 @@ package Controls {
         "kind": "typing",
         "navigation": 1,
         "provenance": "authored",
-        "reference": 66,
+        "reference": 67,
         "source": 12,
         "target": {
           "reference": 19,
@@ -3082,7 +3097,7 @@ package Controls {
         "kind": "typing",
         "navigation": 3,
         "provenance": "authored",
-        "reference": 62,
+        "reference": 63,
         "source": 13,
         "target": {
           "reference": 19,
@@ -3104,7 +3119,7 @@ package Controls {
         "kind": "typing",
         "navigation": 1,
         "provenance": "authored",
-        "reference": 67,
+        "reference": 68,
         "source": 15,
         "target": {
           "reference": 19,
@@ -3115,7 +3130,7 @@ package Controls {
         "kind": "typing",
         "navigation": 3,
         "provenance": "authored",
-        "reference": 63,
+        "reference": 64,
         "source": 16,
         "target": {
           "reference": 19,
@@ -3137,7 +3152,7 @@ package Controls {
         "kind": "typing",
         "navigation": 1,
         "provenance": "authored",
-        "reference": 68,
+        "reference": 69,
         "source": 18,
         "target": {
           "reference": 19,
@@ -3148,7 +3163,7 @@ package Controls {
         "kind": "typing",
         "navigation": 3,
         "provenance": "authored",
-        "reference": 64,
+        "reference": 65,
         "source": 19,
         "target": {
           "reference": 19,
@@ -3203,7 +3218,7 @@ package Controls {
         "kind": "typing",
         "navigation": 3,
         "provenance": "authored",
-        "reference": 65,
+        "reference": 66,
         "source": 23,
         "target": {
           "reference": 19,
@@ -3214,7 +3229,7 @@ package Controls {
         "kind": "typing",
         "navigation": 19,
         "provenance": "authored",
-        "reference": 58,
+        "reference": 59,
         "source": 21,
         "target": {
           "reference": 19,

@@ -520,9 +520,23 @@ impl SemanticModelBuilder {
     ) -> Result<(), ConstructionError> {
         let family = UnsupportedFamily::ActionUsageMember;
         if let Some(accept) = &node.value.accept {
+            let text = self.accept_text(document, accept);
+            self.record_action_text(declaration, text);
             self.lower_accept_trigger(document, declaration, family, accept, node.span)?;
         }
         if let Some(send) = &node.value.send {
+            let payload = match send {
+                SendPayload::Typed(clause) => self.payload_clause_text(document, clause),
+                SendPayload::Expression(expr) => self.guard_text(document, expr).into(),
+            };
+            let text = self.transfer_text(
+                document,
+                "send",
+                &payload,
+                node.value.via.as_ref(),
+                node.value.to.as_ref(),
+            );
+            self.record_action_text(declaration, text);
             match send {
                 SendPayload::Typed(clause) => {
                     self.lower_payload_clause_type(document, declaration, clause)?;
@@ -1331,6 +1345,108 @@ impl SemanticModelBuilder {
             .into()
     }
 
+    /// Records what an accept, send or assignment action does, for its notation.
+    pub(super) fn record_action_text(&mut self, action: DeclarationId, text: String) {
+        self.declaration_facts[action.index()]
+            .rare_mut()
+            .action_text = Some(text.into());
+    }
+
+    /// `accept <payload> (via <port>)?` as written.
+    fn accept_text(&self, document: DocumentIdx, accept: &TransitionAccept) -> String {
+        use sysml_v2_parser::ast::TriggerKind;
+        let trigger = |kind: &TriggerKind, argument: &Node<Expression>| {
+            let keyword = match kind {
+                TriggerKind::When => "when",
+                TriggerKind::At => "at",
+                TriggerKind::After => "after",
+            };
+            format!("{keyword} {}", self.guard_text(document, argument))
+        };
+        let (payload, via) = match accept {
+            TransitionAccept::Shorthand(payload, via) => {
+                (self.guard_text(document, payload).into(), via.as_ref())
+            }
+            TransitionAccept::TimeTrigger(kind, argument) => (trigger(kind, argument), None),
+            TransitionAccept::NamedTimeTrigger(name, kind, argument) => (
+                format!(
+                    "{} {}",
+                    self.declared_name_text(document, *name),
+                    trigger(kind, argument)
+                ),
+                None,
+            ),
+            TransitionAccept::Payload(clause, via) => {
+                (self.payload_clause_text(document, clause), via.as_ref())
+            }
+        };
+        self.transfer_text(document, "accept", &payload, via, None)
+    }
+
+    /// `<keyword> <payload> (via <port>)? (to <receiver>)?` as written.
+    pub(super) fn transfer_text(
+        &self,
+        document: DocumentIdx,
+        keyword: &str,
+        payload: &str,
+        via: Option<&Node<Expression>>,
+        to: Option<&Node<Expression>>,
+    ) -> String {
+        let mut text = format!("{keyword} {payload}").trim_end().to_owned();
+        for (keyword, operand) in [("via", via), ("to", to)] {
+            if let Some(operand) = operand {
+                text.push_str(&format!(
+                    " {keyword} {}",
+                    self.guard_text(document, operand)
+                ));
+            }
+        }
+        text
+    }
+
+    /// An accept or send payload written `payload (: Type)?`, whose first part is an expression.
+    pub(super) fn typed_payload_text(
+        &self,
+        document: DocumentIdx,
+        payload: &str,
+        type_name: Option<sysml_v2_parser::QualifiedReferenceId>,
+    ) -> String {
+        let type_name = type_name.and_then(|type_name| {
+            let parsed = &self.documents[document.index()].parsed;
+            let span = parsed.qualified_reference(type_name)?.metadata.span;
+            parsed
+                .source
+                .as_str()
+                .get(span.offset..span.offset + span.len)
+        });
+        match type_name {
+            Some(type_name) if payload.is_empty() => format!(": {type_name}"),
+            Some(type_name) => format!("{payload} : {type_name}"),
+            None => payload.to_owned(),
+        }
+    }
+
+    fn payload_clause_text(
+        &self,
+        document: DocumentIdx,
+        clause: &sysml_v2_parser::ast::PayloadClause,
+    ) -> String {
+        let name = self.declared_name_text(document, clause.name);
+        self.typed_payload_text(document, &name, clause.type_name)
+    }
+
+    fn declared_name_text(
+        &self,
+        document: DocumentIdx,
+        name: sysml_v2_parser::ast::DeclarationName,
+    ) -> String {
+        self.documents[document.index()]
+            .parsed
+            .decoded_declaration_name(name)
+            .map(|name| name.to_string())
+            .unwrap_or_default()
+    }
+
     /// The target of a brace-less `then <feature>;` branch of an `if`, when the branch is one.
     fn conditional_succession_branch(body: &ActionBranchBody) -> Option<&Node<ThenAction>> {
         match body {
@@ -1586,6 +1702,12 @@ impl SemanticModelBuilder {
         lhs: &Node<Expression>,
         rhs: &Node<Expression>,
     ) -> Result<(), ConstructionError> {
+        let text = format!(
+            "assign {} := {}",
+            self.guard_text(document, lhs),
+            self.guard_text(document, rhs)
+        );
+        self.record_action_text(declaration, text);
         let referent = self.lower_succession_end_reference(
             document,
             declaration,
@@ -2029,6 +2151,8 @@ impl SemanticModelBuilder {
             Visibility::Default,
             accept.span,
         )?;
+        let text = self.accept_text(document, &accept.value);
+        self.record_action_text(declaration, text);
         self.lower_accept_trigger(document, declaration, family, &accept.value, accept.span)
     }
 

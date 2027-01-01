@@ -671,8 +671,11 @@ fn explicit_expansion_keeps_usage_and_definition_independent_of_depth_default() 
         for depth in [diagram_draw::Nesting::Levels(0), diagram_draw::Nesting::All] {
             let input = diagram_draw::pipeline::draw_input_from_payload_with_presentation(
                 &payload,
-                Some(&state),
-                depth,
+                &diagram_draw::Presentation {
+                    disclosure: Some(&state),
+                    nesting: depth,
+                    direction: None,
+                },
             )
             .expect("independent expansion");
             let ids: Vec<&str> = input["nodes"]
@@ -698,8 +701,10 @@ fn multiple_exposed_modules_use_the_view_title_for_the_frame() {
     ));
     let input = diagram_draw::pipeline::draw_input_from_payload_with_presentation(
         &payload,
-        None,
-        diagram_draw::Nesting::Levels(0),
+        &diagram_draw::Presentation {
+            nesting: diagram_draw::Nesting::Levels(0),
+            ..Default::default()
+        },
     )
     .expect("closed modules");
     let svg = diagram_draw::render_svg_from_json(&input, 1280.0, 900.0).expect("module frame");
@@ -1062,8 +1067,8 @@ fn an_action_flow_written_with_then_draws_its_whole_flow() {
         id_of("choice", "DecisionNode"),
     );
     let accept = id_of("waitForPayment", "AcceptActionUsage");
-    // `then accept ...;` declares an accept action without a name of its own.
-    let then_accept = id_of("accept", "AcceptActionUsage");
+    // `then accept ...;` declares an accept action without a name of its own: it says what it does.
+    let then_accept = id_of("accept receipt : Paid", "AcceptActionUsage");
     let edges = input["edges"].as_array().expect("edges");
     let has = |source: &str, target: &str, flow: bool| {
         edges.iter().any(|edge| {
@@ -1524,8 +1529,7 @@ fn general_view_lines_are_drawn_when_they_cannot_be_routed() {
     for (name, payload, lines) in [("recursive", recursive, 1), ("large", large, 90)] {
         let input = diagram_draw::pipeline::draw_input_from_payload_with_presentation(
             &payload,
-            None,
-            diagram_draw::Nesting::All,
+            &diagram_draw::Presentation::default(),
         )
         .unwrap_or_else(|error| panic!("{name} general view lays out: {error:?}"));
         let drawn = input["edges"]
@@ -1619,8 +1623,10 @@ fn nested_parts_stay_inside_their_item_containers() {
     // Closing their containing part hides the complete item subtree, never loose child boxes.
     let closed = diagram_draw::pipeline::draw_input_from_payload_with_presentation(
         &payload,
-        None,
-        diagram_draw::Nesting::Levels(1),
+        &diagram_draw::Presentation {
+            nesting: diagram_draw::Nesting::Levels(1),
+            ..Default::default()
+        },
     )
     .expect("closed item subtree");
     let mut labels = closed["nodes"]
@@ -1944,8 +1950,15 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
     ));
     let theme = diagram_draw::theme::theme_for_scheme("light");
     let draw = |positions: &BTreeMap<String, ManualPosition>| {
-        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
-            .expect("drawing")
+        render_svg_with_manual_layout(
+            &product,
+            theme,
+            800.0,
+            600.0,
+            &Default::default(),
+            positions,
+        )
+        .expect("drawing")
     };
     let laid_out = draw(&BTreeMap::new());
     let (container, frame) = laid_out
@@ -1962,8 +1975,9 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
     let moved = draw(&BTreeMap::from([(
         container.clone(),
         ManualPosition {
-            x: frame.x + 300.0,
-            y: frame.y,
+            // Clear of every other node, which would give way otherwise.
+            x: frame.x,
+            y: frame.y + 2000.0,
         },
     )]));
     for (key, before) in &laid_out.frames {
@@ -1972,8 +1986,8 @@ fn a_moved_node_takes_what_it_holds_along_and_unmoved_nodes_keep_their_place() {
             laid_out.frames[*key].parent.as_deref()
         })
         .any(|ancestor| ancestor == container);
-        let shift = if inside { 300.0 } else { 0.0 };
-        assert_eq!((after.x, after.y), (before.x + shift, before.y), "{key}");
+        let shift = if inside { 2000.0 } else { 0.0 };
+        assert_eq!((after.x, after.y), (before.x, before.y + shift), "{key}");
     }
     assert_ne!(moved.svg, laid_out.svg);
 }
@@ -1989,8 +2003,15 @@ fn a_moved_interconnection_part_takes_its_parts_ports_and_connector_ends_along()
     ));
     let theme = diagram_draw::theme::theme_for_scheme("light");
     let draw = |positions: &BTreeMap<String, ManualPosition>| {
-        render_svg_with_manual_layout(&product, theme, 800.0, 600.0, None, positions)
-            .expect("drawing")
+        render_svg_with_manual_layout(
+            &product,
+            theme,
+            800.0,
+            600.0,
+            &Default::default(),
+            positions,
+        )
+        .expect("drawing")
     };
     let laid_out = draw(&BTreeMap::new());
     let (assembly, frame) = laid_out

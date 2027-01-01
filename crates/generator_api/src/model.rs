@@ -1578,6 +1578,8 @@ impl GeneratorModelView {
                 conjugated: element.conjugated,
                 required_constraint_text: element.required_constraint_text.as_deref().map(str::to_owned),
                 objective_text: element.objective_text.as_deref().map(str::to_owned),
+                documentation: element.documentation.as_deref().map(str::to_owned),
+                action_text: element.action_text.as_deref().map(str::to_owned),
                 state_subaction: element.state_subaction.map(|kind| match kind {
                     sysml_query::resolved_slice::StateSubactionKind::Entry => "entry",
                     sysml_query::resolved_slice::StateSubactionKind::Do => "do",
@@ -3094,6 +3096,28 @@ fn diagram_metadata(
                     .map(|element| element.occurrence.clone())
                     .collect::<Vec<_>>()
             };
+            // A state usage is an action (SysML 8.3.17), so one among the steps of an action is a
+            // node of its flow. The states of a state machine are not steps of a flow.
+            let in_state_machine = |element: &DiagramElement| {
+                element.owner.as_ref().is_some_and(|owner| {
+                    elements.iter().any(|candidate| {
+                        candidate.occurrence == *owner
+                            && matches!(
+                                candidate.metaclass.as_str(),
+                                "StateDefinition" | "StateUsage" | "ExhibitStateUsage"
+                            )
+                    })
+                })
+            };
+            let states = elements
+                .iter()
+                .filter(|element| {
+                    matches!(
+                        element.metaclass.as_str(),
+                        "StateUsage" | "ExhibitStateUsage"
+                    ) && !in_state_machine(element)
+                })
+                .map(|element| element.occurrence.clone());
             DiagramViewMetadata::ActionFlow {
                 actions: named(&[
                     "ActionDefinition",
@@ -3107,7 +3131,10 @@ fn diagram_metadata(
                     "WhileLoopActionUsage",
                     "ForLoopActionUsage",
                     "TerminateActionUsage",
-                ]),
+                ])
+                .into_iter()
+                .chain(states)
+                .collect(),
                 control_nodes: named(&["DecisionNode", "MergeNode", "ForkNode", "JoinNode"]),
             }
         }

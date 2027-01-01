@@ -430,6 +430,11 @@ impl SemanticModelBuilder {
                 via,
                 body,
             } => {
+                let payload_text = self.guard_text(document, payload);
+                let payload_text = self.typed_payload_text(document, &payload_text, *type_name);
+                let text =
+                    self.transfer_text(document, "accept", &payload_text, via.as_ref(), None);
+                self.record_action_text(declaration, text);
                 self.lower_payload_type(document, declaration, *type_name)?;
                 if type_name.is_none() {
                     self.lower_accept_payload_expression(document, declaration, family, payload)?;
@@ -454,6 +459,11 @@ impl SemanticModelBuilder {
                 to,
                 body,
             } => {
+                let payload_text = self.guard_text(document, payload);
+                let payload_text = self.typed_payload_text(document, &payload_text, *type_name);
+                let text =
+                    self.transfer_text(document, "send", &payload_text, via.as_ref(), to.as_ref());
+                self.record_action_text(declaration, text);
                 self.lower_payload_type(document, declaration, *type_name)?;
                 if type_name.is_none() {
                     self.lower_constraint_expression(document, declaration, family, payload)?;

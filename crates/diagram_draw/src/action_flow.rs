@@ -344,7 +344,7 @@ fn draw_action_node(
                 .attr("data-original-width", "2px")
                 .attr_f("width", layout.width)
                 .attr_f("height", layout.height)
-                .attr("rx", "8")
+                .attr("rx", if is_state(node) { "14" } else { "8" })
                 .style("fill", theme.node_fill)
                 .style("stroke", theme.node_border)
                 .style("stroke-width", "2px")
@@ -403,6 +403,8 @@ fn draw_action_node(
         }
     }
 
+    let action_text = attr_text(&node.attributes, "actionText");
+    let text_line = !action_text.is_empty() && action_text != node.label;
     let label_y = if is_fork(&kind) {
         layout.height + 14.0
     } else {
@@ -421,20 +423,96 @@ fn draw_action_node(
             .style("font-size", "12px")
             .style("font-weight", "600")
             .style("fill", theme.text_primary)
-            .text(truncate_label(&node.label, 24)),
+            .text(truncate_label(&node.label, label_characters(layout.width))),
     );
+    if text_line {
+        // A named accept, send or assignment action also says what it does.
+        g = g.child(
+            Element::new("text")
+                .attr("class", "action-text")
+                .attr_f("x", layout.width / 2.0)
+                .attr_f("y", label_y + 14.0)
+                .attr("text-anchor", "middle")
+                .style("font-size", "10px")
+                .style("fill", theme.text_secondary)
+                .text(truncate_label(
+                    &action_text,
+                    ((layout.width - 16.0) / 6.0) as usize,
+                )),
+        );
+    }
+    let closed = node
+        .attributes
+        .get("closedParts")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    if closed > 0 {
+        // SysML 8.2.3.2: content that is left out is marked by an ellipsis in the lower left
+        // corner.
+        g = g.child(
+            Element::new("text")
+                .attr("class", "elided-content")
+                .attr_f("x", 8.0)
+                .attr_f("y", layout.height - 6.0)
+                .text("...")
+                .style("font-size", "12px")
+                .style("font-weight", "bold")
+                .style("fill", theme.text_secondary)
+                .child(Element::new("title").text(format!(
+                    "{closed} inner action{} not shown",
+                    if closed == 1 { "" } else { "s" }
+                ))),
+        );
+    }
 
     if !is_initial(&kind) && !is_final(&kind) && !is_decision(&kind) && !is_fork(&kind) {
         g = draw_parameters(g, inputs, "input", false, top_and_bottom, layout, theme);
         g = draw_parameters(g, outputs, "output", false, top_and_bottom, layout, theme);
     }
 
-    g
+    with_node_title(g, node)
+}
+
+/// How many characters of an action's name fit in its box: 12 px semi-bold text. The usual box
+/// is 220 px wide; one for a longer accept, send or assignment text is wider.
+fn label_characters(width: f64) -> usize {
+    if width <= 220.0 {
+        24
+    } else {
+        ((width - 24.0) / crate::layout::ACTION_LABEL_CHARACTER) as usize
+    }
+}
+
+/// The tooltip of an action that has more to say than its box shows: its full name, what it
+/// does and its documentation.
+fn with_node_title(g: Element, node: &PreparedNode) -> Element {
+    let documentation = attr_text(&node.attributes, "documentation");
+    let action_text = attr_text(&node.attributes, "actionText");
+    if documentation.is_empty() && action_text.is_empty() {
+        return g;
+    }
+    let mut lines = vec![node.label.clone()];
+    if !action_text.is_empty() && action_text != node.label {
+        lines.push(action_text);
+    }
+    if !documentation.is_empty() {
+        lines.push(documentation);
+    }
+    g.child(Element::new("title").text(lines.join("\n")))
+}
+
+/// A state usage among the steps of an action: drawn closed, as a state.
+fn is_state(node: &PreparedNode) -> bool {
+    matches!(node.kind.as_str(), "StateUsage" | "ExhibitStateUsage")
 }
 
 /// The keyword shown in a typed action's name compartment.
 fn action_keyword(node: &PreparedNode, is_perform: bool) -> &'static str {
-    if is_perform {
+    if node.kind == "ExhibitStateUsage" {
+        "«exhibit state»"
+    } else if is_state(node) {
+        "«state»"
+    } else if is_perform {
         "«perform action»"
     } else if attr_text(&node.attributes, "notationRole") == "definition" {
         "«action def»"
@@ -510,7 +588,8 @@ fn draw_action_container(
     let inputs = attr_array(&node.attributes, "inputs", "inputParameters");
     let outputs = attr_array(&node.attributes, "outputs", "outputParameters");
     let g = draw_parameters(g, inputs, "input", true, false, layout, theme);
-    draw_parameters(g, outputs, "output", true, false, layout, theme)
+    let g = draw_parameters(g, outputs, "output", true, false, layout, theme);
+    with_node_title(g, node)
 }
 
 struct LaneExtent {
@@ -682,6 +761,7 @@ pub fn render_action_flow_view(
             edge.attributes.get("streamingFlow"),
             Some(Value::Bool(true))
         ) || guard == "flow";
+        let binding = matches!(edge.attributes.get("binding"), Some(Value::Bool(true)));
         let conditional = matches!(edge.attributes.get("conditional"), Some(Value::Bool(true)));
         let path = path_from_sections(sections).unwrap_or_else(|| fallback.path.clone());
 
@@ -691,6 +771,8 @@ pub fn render_action_flow_view(
             } else {
                 "activity-flow action-flow-edge aflow-succession"
             }
+        } else if binding {
+            "activity-flow action-flow-edge aflow-binding"
         } else if streaming_flow {
             "activity-flow action-flow-edge aflow-streaming"
         } else {
@@ -698,6 +780,8 @@ pub fn render_action_flow_view(
         };
         let flow_kind = if succession {
             "succession"
+        } else if binding {
+            "binding"
         } else if streaming_flow {
             "streaming"
         } else {
@@ -710,17 +794,34 @@ pub fn render_action_flow_view(
             .attr("d", path.clone())
             .style("fill", "none")
             .style("stroke", theme.edge_default)
-            .style("stroke-width", "2px")
-            .style("stroke-dasharray", if succession { "7,4" } else { "none" })
+            .style("stroke-width", if binding { "1.5px" } else { "2px" })
+            // A binding states that two features are equal; nothing moves along it. It has no
+            // arrow and is dotted, so that it reads neither as a flow nor as a succession.
+            .style(
+                "stroke-dasharray",
+                if succession {
+                    "7,4"
+                } else if binding {
+                    "2,3"
+                } else {
+                    "none"
+                },
+            )
             .style(
                 "marker-end",
-                if succession && typed_projection {
+                if binding {
+                    "none"
+                } else if succession && typed_projection {
                     "url(#action-succession-arrow)"
                 } else {
                     "url(#action-flow-arrow)"
                 },
             );
-        flow_layer = flow_layer.child(mark_visible_edge(visible, &edge.id, "2"));
+        flow_layer = flow_layer.child(mark_visible_edge(
+            visible,
+            &edge.id,
+            if binding { "1.5" } else { "2" },
+        ));
 
         let tooltip_text = tooltip_fallback_text(&behavior_edge_tooltip_descriptor(
             "action-flow-view",
