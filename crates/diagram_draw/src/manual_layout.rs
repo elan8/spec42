@@ -87,6 +87,14 @@ fn clear_place(rect: Rect, others: &[Rect]) -> (f64, f64) {
         .unwrap_or((rect.0, rect.1))
 }
 
+/// What a node no one placed gives way to, in the order the passes run.
+#[derive(Clone, Copy)]
+enum GiveWay {
+    ToPlaced,
+    ToGrown,
+    GrownToGrown,
+}
+
 /// Apply `positions`, keyed by node id, to a laid-out scene in place. A node no one placed gives
 /// way to a placed one it would overlap. Returns the pairs of placed nodes that overlap each
 /// other, which stay where they were put.
@@ -180,23 +188,26 @@ pub fn apply_manual_positions(
                     }
                 }
             }
-            // First the nodes a placed one covers, then those a container grew over.
-            for grown_only in [false, true] {
+            // First the nodes a placed one covers, then those a container grew over, and last
+            // the containers that grew over each other.
+            for pass in [GiveWay::ToPlaced, GiveWay::ToGrown, GiveWay::GrownToGrown] {
                 for id in siblings.iter().filter(|id| !placed(id)) {
                     let grew = |id: &String| {
                         let (_, _, width, height) = boxes[id];
                         laid_out_size.get(id.as_str()) != Some(&(width, height))
                     };
-                    if grown_only && grew(id) {
-                        continue;
-                    }
+                    // Of two containers that grew, the one further right and down gives way.
+                    let after = |other: &String| {
+                        let corner = |id: &String| boxes[id].0 + boxes[id].1;
+                        (corner(other), other) < (corner(id), id)
+                    };
                     let covered = siblings.iter().any(|other| {
                         other != id
-                            && (if grown_only {
-                                grew(other)
-                            } else {
-                                placed(other)
-                            })
+                            && match pass {
+                                GiveWay::ToPlaced => placed(other),
+                                GiveWay::ToGrown => grew(other) && !grew(id),
+                                GiveWay::GrownToGrown => grew(other) && grew(id) && after(other),
+                            }
                             && overlap(boxes[id], boxes[other])
                     });
                     if !covered {
@@ -527,5 +538,22 @@ mod tests {
         assert!(!overlap(grown, next), "{grown:?} {next:?}");
         let inner = rect(&scene, "inner");
         assert_eq!((inner.0 - next.0, inner.1 - next.1), (20.0, 40.0));
+    }
+
+    #[test]
+    fn two_containers_that_both_grow_do_not_cover_each_other() {
+        let mut scene = scene(&[
+            ("left", None, (0.0, 0.0, 200.0, 100.0)),
+            ("a", Some("left"), (20.0, 40.0, 60.0, 40.0)),
+            ("right", None, (240.0, 0.0, 200.0, 100.0)),
+            ("b", Some("right"), (260.0, 40.0, 60.0, 40.0)),
+        ]);
+        let overlaps = place(&mut scene, &[("a", 300.0, 40.0), ("b", 300.0, 40.0)]);
+        assert!(overlaps.is_empty());
+        let (left, right) = (rect(&scene, "left"), rect(&scene, "right"));
+        assert!(!overlap(left, right), "{left:?} {right:?}");
+        assert_eq!((left.0, left.1), (0.0, 0.0));
+        let b = rect(&scene, "b");
+        assert_eq!((b.0 - right.0, b.1 - right.1), (300.0, 40.0));
     }
 }
